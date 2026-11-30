@@ -211,7 +211,7 @@ inside `run:`, so no branch name can become part of a script:
     git --attr-source="origin/$BASE_REF" \
         diff --text --no-ext-diff --no-textconv --no-color "origin/$BASE_REF...HEAD" \
       | .build/release/steward filter build.log --diff - \
-          --repo-root "$GITHUB_WORKSPACE" --format github --fail-on error
+          --repo-root "$(git rev-parse --show-toplevel)" --format github --fail-on error
 ```
 
 The diff is the pull request's own input, so the step reads it the way
@@ -226,8 +226,10 @@ Steward's diagnostics rule does:
 - `--text` diffs every file as text, so a source file git would take for
   binary still shows its lines. `--no-ext-diff`, `--no-textconv` and
   `--no-color` keep the output a plain patch.
-- `--repo-root "$GITHUB_WORKSPACE"` strips the checkout's own path from
-  the log's paths, so each names its changed file exactly.
+- `--repo-root "$(git rev-parse --show-toplevel)"` strips the checkout's
+  top level from the log's paths, so each names its changed file exactly.
+  It is `$GITHUB_WORKSPACE` only in the default layout: with
+  `actions/checkout`'s `path:`, the workspace is the directory above.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)
