@@ -116,6 +116,8 @@ struct DiagnosticPathResolverTests {
         ("Sources/App/x:1:note:y/Greeter.swift", true),
         ("Sources/App/x:1:2: warning: y/Greeter.swift", true),
         ("a:10:fatal error:b.c", true),
+        // Read back with a column, but without one the parser ends the path before `:7`.
+        ("Sources/notes.txt:7", true),
         ("Sources/App/a\u{1B}]b/Greeter.swift", true),
         ("Sources/App/a\nb.swift", true),
         ("Sources/App/a\r\nb.swift", true),
@@ -133,7 +135,7 @@ struct DiagnosticPathResolverTests {
     ]
 
     @Test(
-        "a path with a line feed, an escape or a part that reads as a line and severity can't be read back from a log",
+        "a path with a line feed, an escape, or a part that reads as a line number can't be read back from a log",
         arguments: readability
     )
     func unreadableInLogs(path: String, isUnreadable: Bool) {
@@ -141,20 +143,22 @@ struct DiagnosticPathResolverTests {
     }
 
     @Test(
-        "a path is unreadable in logs exactly when a warning a log gives in it doesn't match its changed line",
+        "a path is unreadable in logs exactly when a warning in it, with a column or without, misses its line",
         arguments: readability.map(\.0)
     )
     func unreadableOracle(path: String) {
-        var parser = ClangStyleLogParser()
-        parser.consume("/ci/\(path):3:1: warning: w\n")
-        let matched = DiagnosticMatcher.match(
-            parser.finalize(),
-            against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])])
-        )
-        #expect(matched.isEmpty == DiagnosticPathResolver.isUnreadableInLogs(path))
+        let missed = ["3:1", "3"].contains { place in
+            var parser = ClangStyleLogParser()
+            parser.consume("/ci/\(path):\(place): warning: w\n")
+            return DiagnosticMatcher.match(
+                parser.finalize(),
+                against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])])
+            ).isEmpty
+        }
+        #expect(missed == DiagnosticPathResolver.isUnreadableInLogs(path))
     }
 
-    @Test("a path through `..` resolves to the file the system opens for it, after a symbolic link too")
+    @Test("a path through `..` resolves to the file the system opens for it, after a link to a sibling directory too")
     func dotDotOracle() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

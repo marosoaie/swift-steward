@@ -15,16 +15,14 @@ struct Filter: ParsableCommand {
             ignored. Terminal colours are removed first, so a coloured log \
             parses like a plain one. Pick a --tool to additionally extract the violated rule \
             (SwiftLint rule identifier, SwiftFormat rule name, clang warning \
-            flag) into the output. Absolute log paths are matched to \
-            repo-relative diff paths once the repository root, by default \
-            the one that holds the current directory, is stripped from \
-            them; a path that \
-            doesn't start with it, or then names no diff path, is matched \
-            by component-aligned suffix of the whole path, to every diff \
-            path it ends with. A changed file whose path a \
+            flag) into the output. A log path is matched to the diff path \
+            it names once --repo-root is stripped from it; a path that \
+            doesn't start with the root, or then names no diff path, is \
+            matched by component-aligned suffix of the whole path, to every \
+            diff path it ends with. A changed file whose path a \
             log can't name so as to be read back, one with a line feed, an \
-            escape character, or a part that reads as a line number and a \
-            severity, is named on standard error, and fails the command \
+            escape character, or a part that reads as a line number, is \
+            named on standard error, and fails the command \
             under --fail-on; a sonar report, which is JSON, can name any.
 
             Example:
@@ -77,10 +75,12 @@ struct Filter: ParsableCommand {
     var format: OutputFormat = .json
 
     @Option(help: """
-        The repository's root, stripped from absolute log paths before \
-        matching, as given and with its symbolic links resolved. Defaults \
-        to the nearest directory at or above the current one that holds \
-        .git.
+        The top level of the repository the diff is of, as `git rev-parse \
+        --show-toplevel` prints it, stripped from absolute log paths before \
+        matching, as given and with its symbolic links resolved. A directory \
+        above or below it can send a file's diagnostics to another file. \
+        Without it, a log path is checked against every diff path it ends \
+        with.
         """)
     var repoRoot: String?
 
@@ -142,32 +142,10 @@ struct Filter: ParsableCommand {
         }
     }
 
-    /// The repository root's spellings to strip from log paths: the one
-    /// given, or the repository's that holds the current directory, each
-    /// also with its symbolic links resolved.
+    /// The repository root's spellings to strip from log paths: as given,
+    /// and with its symbolic links resolved. None without `--repo-root`.
     private var repoRoots: [String] {
-        (repoRoot.map { [$0] } ?? Self.repositoryRoot).flatMap(DiagnosticPathResolver.spellings(of:))
-    }
-
-    /// The nearest directory at or above the current one that holds `.git`,
-    /// as the system names it, and as the shell does when `PWD`, climbed as
-    /// far, names the same directory: a process that changes directory can
-    /// leave the `PWD` it inherited behind. None outside a repository: a
-    /// subdirectory taken for the root would strip part of a diff's path.
-    private static var repositoryRoot: [String] {
-        let resolved = { URL(fileURLWithPath: $0, isDirectory: true).resolvingSymlinksInPath().path }
-        let up = { (path: String, levels: Int) in
-            (0..<levels).reduce(URL(fileURLWithPath: path, isDirectory: true)) { url, _ in
-                url.deletingLastPathComponent()
-            }.path
-        }
-        let current = FileManager.default.currentDirectoryPath
-        guard let levels = URL(fileURLWithPath: current).pathComponents.indices.first(where: { levels in
-            FileManager.default.fileExists(atPath: "\(up(current, levels))/.git")
-        }) else { return [] }
-        let root = up(current, levels)
-        let shell = ProcessInfo.processInfo.environment["PWD"].map { up($0, levels) }
-        return [shell.flatMap { resolved($0) == resolved(root) ? $0 : nil }, root].compactMap(\.self)
+        repoRoot.map(DiagnosticPathResolver.spellings(of:)) ?? []
     }
 
     /// Formats a diagnostic as a GitHub Actions workflow command; GitHub

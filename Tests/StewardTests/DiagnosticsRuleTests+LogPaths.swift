@@ -54,7 +54,7 @@ extension DiagnosticsRuleTests {
                 text: """
                     A build log can't name these files so that their diagnostics are found, so Steward can't tell \
                     whether any is on the lines the pull request adds: each path holds a line feed, an escape \
-                    character, or a part that reads as a diagnostic's line and severity. Rename them.
+                    character, or a part that reads as a diagnostic's line number. Rename them.
                     `Sources/App/a\\u{1B}]b/Other.swift`
                     `Sources/App/x:1:note:y/Greeter.swift`
                     """,

@@ -158,7 +158,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format json` | Structured output for your own PR-comment bot (default) |
 | `--format github` | `::warning file=…,line=…::…` workflow commands — GitHub renders these as PR annotations automatically |
 | `--format text` | clang-style lines, for humans, escaped as below |
-| `--repo-root <path>` | Strip this prefix, as given and with its symbolic links resolved, from absolute log paths. Defaults to the repository's root that holds the current directory, the nearest directory at or above it with `.git`; a path that doesn't start with it, or names no changed file once it's stripped, falls back to component-aligned suffix matching on the whole path |
+| `--repo-root <path>` | The top level of the repository the diff is of, as `git rev-parse --show-toplevel` prints it: stripped, as given and with its symbolic links resolved, from absolute log paths, so each names its changed file exactly. A directory above or below it can send a file's diagnostics to another file. Without it, or for a path that doesn't start with it or then names no changed file, a log path is checked against every changed path it ends with, on component boundaries |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
 | `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only |
 
@@ -292,20 +292,24 @@ let kept = DiagnosticMatcher.match(
 
 - Log paths are usually absolute (`/Users/ci/checkout/Sources/App/Foo.swift`)
   while diff paths are repo-relative (`Sources/App/Foo.swift`). The matcher
-  reads a log path lexically (`src/../include/a.h` is `include/a.h`), strips
-  the repository root, as given and with its symbolic links resolved
-  (`--repo-root`; by default the nearest directory at or above the current
-  one that holds `.git`), and tries an exact match. A
-  path that still matches no changed path exactly falls back to suffixes of
-  the whole path, as a root below the repository's own strips too much,
-  aligned on `/` boundaries — so `FooBar.swift` never matches `Bar.swift` —
-  and is checked against every changed path it ends with, so a file named
-  like another can't take its diagnostics. A path with `..` is also
-  matched as written, by suffix: after a symbolic link, `..` climbs from
-  the link's target, which the lexical reading can't know.
+  reads a log path lexically (`src/../include/a.h` is `include/a.h`),
+  strips `--repo-root`, as given and with its symbolic links resolved, and
+  tries an exact match. A path that still matches no changed path exactly,
+  or a log read without `--repo-root`, falls back to suffixes of the whole
+  path, aligned on `/` boundaries — so `FooBar.swift` never matches
+  `Bar.swift` — and is checked against every changed path it ends with, so
+  a file named like another can't take its diagnostics. The root must be
+  the top level of the repository the diff is of: under a directory above
+  or below it, a file named after the checkout's directory, or one at the
+  path a deeper root leaves, matches exactly and takes the real file's
+  diagnostics. After a symbolic link, `..` climbs from the link's target,
+  so a path with `..` is also matched as written, by suffix: a file named
+  by what follows the last `..` is a candidate whatever the link. A link
+  to a deeper directory isn't followed.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
-  number and a severity (`:<line>: warning:`), is named on standard error,
+  number and a severity (`:<line>: warning:`) or, at its end, as a line
+  number (`notes.txt:7`), is named on standard error,
   and fails the command under `--fail-on`. A `--tool sonar` report is JSON,
   which can name any path.
 - Duplicate diagnostics are collapsed on their complete value — same
