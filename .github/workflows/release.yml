@@ -1,5 +1,10 @@
 name: Release
+run-name: Release v${{ inputs.version }}
 
+# Run by hand, from main, with the version to release: the workflow tests
+# and builds the arm64 binary, tags the commit it runs on `v<version>`,
+# publishes a release there with the binary, and pins the Homebrew formula
+# to it.
 on:
   workflow_dispatch:
     inputs:
@@ -7,15 +12,34 @@ on:
         description: "Semantic version to release, e.g. 1.2.0 (must match the CLI's --version)"
         required: true
 
-permissions:
-  contents: write
+# No permissions but what each job asks for.
+permissions: {}
+
+# One release at a time; a second waits for the first instead of racing it
+# to the same tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# bash with pipefail, so that a failed command in a pipeline fails the step.
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  release:
+  # The checks, the tests and the build, with a read-only token: nothing
+  # they run should hold a token that can write. The release job takes the
+  # zip from here, checked against the digest this job outputs.
+  test:
+    name: test
     runs-on: macos-26
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       VERSION: ${{ inputs.version }}
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
     steps:
       # A release tags and publishes what main holds; the run's branch is
       # whatever the dispatch chose.
@@ -24,18 +48,21 @@ jobs:
           [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "Releases run from main, not $GITHUB_REF"; exit 1; }
 
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Select newest Xcode (Swift 6.2+ required)
         run: |
           sudo xcode-select -s "$(printf '%s\n' /Applications/Xcode*.app | sort -V | tail -1)"
           swift --version
 
+      # The listing is taken apart from the test, so that a failed
+      # `git ls-remote` fails the step rather than reading as no such tag.
       - name: Validate version
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "'$VERSION' is not MAJOR.MINOR.PATCH"; exit 1; }
-          if git ls-remote --tags origin "refs/tags/v$VERSION" | grep -q .; then
-            echo "tag v$VERSION already exists"; exit 1
-          fi
+          tags=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          [[ -z "$tags" ]] || { echo "tag v$VERSION already exists"; exit 1; }
 
       - name: Run tests
         run: swift test
@@ -51,32 +78,106 @@ jobs:
           [[ "$actual" == "$VERSION" ]] || { echo "--version prints $actual, expected $VERSION"; exit 1; }
 
       - name: Package
+        id: package
         run: |
-          name="steward-$VERSION-macos-arm64"
           mkdir dist
           cp .build/release/steward dist/
           cd dist
-          zip -q "$name.zip" steward
-          shasum -a 256 "$name.zip" > "$name.zip.sha256"
+          zip -q "steward-$VERSION-macos-arm64.zip" steward
+          digest=$(shasum -a 256 "steward-$VERSION-macos-arm64.zip" | cut -d ' ' -f 1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: steward
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # Tags and publishes the commit the tests ran on, with the zip the test
+  # job built. The only job with a token that can write, and it builds
+  # nothing and runs nothing from the checkout.
+  release:
+    name: release
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Again, just before the tag is made: a tag can have been pushed
+      # while the tests ran.
+      - name: Check the version
+        run: |
+          tags=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          [[ -z "$tags" ]] || { echo "tag v$VERSION already exists"; exit 1; }
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: steward
+          path: dist
+
+      # The zip must be the one the test job built, and the checksum
+      # published beside it is that job's digest.
+      - name: Check the zip against the test job's digest
+        env:
+          DIGEST: ${{ needs.test.outputs.digest }}
+        run: |
+          cd dist
+          zip="steward-$VERSION-macos-arm64.zip"
+          actual=$(sha256sum "$zip" | cut -d ' ' -f 1)
+          [[ "$actual" == "$DIGEST" ]] || { echo "$zip has digest $actual, not $DIGEST, which the test job built"; exit 1; }
+          echo "$DIGEST  $zip" > "$zip.sha256"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "v$VERSION" \
             --generate-notes \
             dist/*.zip dist/*.sha256
 
-      # Pins Formula/steward.rb in marosoaie/homebrew-tap to this release.
-      # Requires the TAP_DEPLOY_KEY secret (a write deploy key on the tap
-      # repo); skips quietly when it is not configured. Never touches the old
-      # Formula/git-diff-parser.rb: it installs .build/release/git-diff-parser,
-      # which releases since the rename don't produce.
-      # The key and the clone stay in the job's own temporary directory, and
-      # ssh accepts only GitHub's published host keys (api.github.com/meta),
-      # so the key can't be offered to a host that merely claims the name.
+      # A tag pushed by hand between the check and the publish would be
+      # released where it points, not at --target. This can't prevent
+      # that, but it fails the run if it happened, and shows in the log that
+      # the tag is the commit the tests ran on. If it fails, the release is
+      # already published, and a re-run stops at the version check as
+      # "already exists": the tag needs a look by hand.
+      - name: Check that the tag is the tested commit
+        run: |
+          git fetch --quiet --depth=1 origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
+          tagged=$(git rev-parse "refs/tags/v$VERSION^{commit}")
+          [[ "$tagged" == "$GITHUB_SHA" ]] || { echo "v$VERSION is at $tagged, not at $GITHUB_SHA, which the tests ran on"; exit 1; }
+          echo "v$VERSION is at $GITHUB_SHA, the commit the tests ran on."
+
+  # Pins Formula/steward.rb in marosoaie/homebrew-tap to this release. The
+  # only job that gets TAP_DEPLOY_KEY, a write deploy key on the tap: it
+  # has no token and no checkout. The key belongs to the homebrew-tap
+  # environment, which only main can use, so no other workflow or branch
+  # can read it. The step skips quietly when the key isn't configured.
+  # Never touches the old Formula/git-diff-parser.rb: it installs
+  # .build/release/git-diff-parser, which releases since the rename don't
+  # produce. The key and the clone stay in the job's own temporary
+  # directory, and ssh accepts only GitHub's published host keys
+  # (api.github.com/meta), so the key can't be offered to a host that
+  # merely claims the name.
+  homebrew-tap:
+    name: homebrew-tap
+    needs: release
+    runs-on: macos-26
+    timeout-minutes: 10
+    environment: homebrew-tap
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
       - name: Bump Homebrew formula
         env:
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
