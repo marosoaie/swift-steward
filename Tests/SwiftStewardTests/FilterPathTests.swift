@@ -144,6 +144,24 @@ struct FilterPathTests {
         #expect(result.output == "Sources/A.swift:3:1: warning: w\n")
     }
 
+    @Test("run from a subdirectory, a log path still matches the changed file it ends with")
+    func subdirectory() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        let sources = directory.url.appendingPathComponent("Sources", isDirectory: true)
+        try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+        try directory.write(Self.newFile("Sources/App/Foo.swift"), to: "pr.diff")
+        try directory.write("\(directory.url.path)/Sources/App/Foo.swift:3:1: warning: w\n", to: "build.log")
+
+        // The current directory, `Sources`, leaves `App/Foo.swift`, which names no changed file.
+        let result = try CommandLineTool.outputs(
+            arguments: ["filter", "../build.log", "--diff", "../pr.diff", "--format", "text", "--fail-on", "warning"],
+            in: sources,
+            exitCode: 1
+        )
+        #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
+    }
+
     @Test("the current directory is stripped from log paths, so a file named like another can't add to its reports")
     func currentDirectoryRoot() throws {
         let directory = try Directory()

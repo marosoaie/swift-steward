@@ -63,14 +63,16 @@ package struct DiagnosticPathResolver: Sendable {
         return Set(lexical).union(candidates(for: logPath)).sorted()
     }
 
-    /// The known paths `logPath` names, once a root is stripped from it:
-    /// itself, when known; none, when it names another file in the
-    /// checkout; and otherwise every known path it ends with.
+    /// The known paths `logPath` names: what follows a root, when known;
+    /// none, when that names another file in the checkout; and otherwise
+    /// every known path the whole of `logPath` ends with, since a root
+    /// below the repository's own, as a current directory can be, strips
+    /// part of a known path.
     private func candidates(for logPath: String) -> [String] {
         let path = roots.first { logPath.hasPrefix($0) }.map { String(logPath.dropFirst($0.count)) } ?? logPath
         if paths.contains(path) { return [path] }
         if existsInCheckout?(path) == true { return [] }
-        return paths.filter { path == $0 || path.hasSuffix("/" + $0) }.sorted()
+        return paths.filter { logPath == $0 || logPath.hasSuffix("/" + $0) }.sorted()
     }
 
     /// `path` read lexically: `.` and empty components dropped, and each

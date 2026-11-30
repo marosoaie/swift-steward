@@ -18,8 +18,9 @@ struct Filter: ParsableCommand {
             flag) into the output. Absolute log paths are matched to \
             repo-relative diff paths once the repository root, by default \
             the current directory, is stripped from them; a path that \
-            doesn't start with it is matched by component-aligned suffix, \
-            to every diff path it ends with. A changed file whose path a \
+            doesn't start with it, or then names no diff path, is matched \
+            by component-aligned suffix of the whole path, to every diff \
+            path it ends with. A changed file whose path a \
             log can't name so as to be read back, one with a line feed, an \
             escape character, or a part that reads as a line number and a \
             severity, is named on standard error, and fails the command \

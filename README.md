@@ -158,7 +158,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format json` | Structured output for your own PR-comment bot (default) |
 | `--format github` | `::warning file=…,line=…::…` workflow commands — GitHub renders these as PR annotations automatically |
 | `--format text` | clang-style lines, for humans, escaped as below |
-| `--repo-root <path>` | Strip this prefix, as given and with its symbolic links resolved, from absolute log paths. Defaults to the current directory; a path that doesn't start with it falls back to component-aligned suffix matching |
+| `--repo-root <path>` | Strip this prefix, as given and with its symbolic links resolved, from absolute log paths. Defaults to the current directory; a path that doesn't start with it, or names no changed file once it's stripped, falls back to component-aligned suffix matching on the whole path |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
 | `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only |
 
@@ -295,7 +295,8 @@ let kept = DiagnosticMatcher.match(
   reads a log path lexically (`src/../include/a.h` is `include/a.h`), strips
   the repository root (`--repo-root`, by default the current directory, as
   given and with its symbolic links resolved), and tries an exact match. A
-  path that still matches no changed path exactly falls back to suffixes
+  path that still matches no changed path exactly falls back to suffixes of
+  the whole path, as a root below the repository's own strips too much,
   aligned on `/` boundaries — so `FooBar.swift` never matches `Bar.swift` —
   and is checked against every changed path it ends with, so a file named
   like another can't take its diagnostics. A path with `..` is also
