@@ -298,7 +298,9 @@ let kept = DiagnosticMatcher.match(
   path that still matches no changed path exactly falls back to suffixes
   aligned on `/` boundaries — so `FooBar.swift` never matches `Bar.swift` —
   and is checked against every changed path it ends with, so a file named
-  like another can't take its diagnostics.
+  like another can't take its diagnostics. A path with `..` is also
+  matched as written, by suffix: after a symbolic link, `..` climbs from
+  the link's target, which the lexical reading can't know.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`), is named on standard error,

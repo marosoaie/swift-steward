@@ -127,4 +127,27 @@ struct DiagnosticsPathResolutionTests {
         )
         #expect(matches.onChangedLines.isEmpty)
     }
+
+    @Test("a path whose `..` follows a symbolic link lands on the file the system opens, not the namesake")
+    func dotDotAfterLink() throws {
+        let checkout = try Checkout()
+        defer { checkout.remove() }
+        // `Other/link/..` is `Sources/..`, the checkout's root, where the
+        // lexical reading gives `Other`.
+        try FileManager.default.createDirectory(atPath: "\(checkout.path)/Sources", withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: "\(checkout.path)/Other/link",
+            withDestinationPath: "../Sources"
+        )
+        let logPath = "\(checkout.path)/Other/link/../Foo.swift"
+        #expect(try String(contentsOfFile: logPath, encoding: .utf8) == "let foo = 1\n")
+
+        let matches = ChangedLineDiagnostics.matched(
+            [diagnostic(logPath, 2)],
+            lineMap: .identity,
+            changes: Self.changes,
+            workspace: checkout.path
+        )
+        #expect(locations(matches.onChangedLines) == ["Foo.swift:2"])
+    }
 }

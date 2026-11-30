@@ -1,5 +1,7 @@
+import BuildLogKit
 import DiffDiagnostics
 import Foundation
+import GitDiffKit
 import Testing
 
 @Suite("DiagnosticPathResolver")
@@ -109,28 +111,79 @@ struct DiagnosticPathResolverTests {
         #expect(resolver.resolve("/ci/Foo.swift").isEmpty)
     }
 
+    /// Paths, and whether a log can't name them so as to be read back.
+    static let readability = [
+        ("Sources/App/x:1:note:y/Greeter.swift", true),
+        ("Sources/App/x:1:2: warning: y/Greeter.swift", true),
+        ("a:10:fatal error:b.c", true),
+        ("Sources/App/a\u{1B}]b/Greeter.swift", true),
+        ("Sources/App/a\nb.swift", true),
+        ("Sources/App/a\r\nb.swift", true),
+        // The log parser reads every other control character as part of a path.
+        ("Sources/App/a\tb.swift", false),
+        ("Sources/App/a\rb.swift", false),
+        // A message can't hold a carriage return, so the parser looks past the first part.
+        ("a:1:note:x\rb.swift", false),
+        ("Sources/App/a\u{9B}b.swift", false),
+        ("Sources/App/a\u{2028}b.swift", false),
+        ("Sources/App/Greeter.swift", false),
+        ("Docs/Read Me.md", false),
+        ("Notes/12:30:note.txt", false),
+        ("Sources/Café.swift", false),
+    ]
+
     @Test(
         "a path with a line feed, an escape or a part that reads as a line and severity can't be read back from a log",
-        arguments: [
-            ("Sources/App/x:1:note:y/Greeter.swift", true),
-            ("Sources/App/x:1:2: warning: y/Greeter.swift", true),
-            ("a:10:fatal error:b.c", true),
-            ("Sources/App/a\u{1B}]b/Greeter.swift", true),
-            ("Sources/App/a\nb.swift", true),
-            ("Sources/App/a\r\nb.swift", true),
-            // The log parser reads every other control character as part of a path.
-            ("Sources/App/a\tb.swift", false),
-            ("Sources/App/a\rb.swift", false),
-            ("Sources/App/a\u{9B}b.swift", false),
-            ("Sources/App/a\u{2028}b.swift", false),
-            ("Sources/App/Greeter.swift", false),
-            ("Docs/Read Me.md", false),
-            ("Notes/12:30:note.txt", false),
-            ("Sources/Café.swift", false),
-        ]
+        arguments: readability
     )
     func unreadableInLogs(path: String, isUnreadable: Bool) {
         #expect(DiagnosticPathResolver.isUnreadableInLogs(path) == isUnreadable)
+    }
+
+    @Test(
+        "a path is unreadable in logs exactly when a warning a log gives in it doesn't match its changed line",
+        arguments: readability.map(\.0)
+    )
+    func unreadableOracle(path: String) {
+        var parser = ClangStyleLogParser()
+        parser.consume("/ci/\(path):3:1: warning: w\n")
+        let matched = DiagnosticMatcher.match(
+            parser.finalize(),
+            against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])])
+        )
+        #expect(matched.isEmpty == DiagnosticPathResolver.isUnreadableInLogs(path))
+    }
+
+    @Test("a path through `..` resolves to the file the system opens for it, after a symbolic link too")
+    func dotDotOracle() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Each file holds its own path.
+        let files = ["Foo.h", "vendor/Foo.h", "include/helper.h", "lib/include/helper.h"]
+        for file in files {
+            let url = root.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data(file.utf8).write(to: url)
+        }
+        for directory in ["Sources", "lib/src"] {
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appendingPathComponent("vendor/link").path,
+            withDestinationPath: "../Sources"
+        )
+        var resolver = DiagnosticPathResolver(paths: files, repoRoots: [root.path])
+
+        for logPath in ["vendor/link/../Foo.h", "lib/src/../include/helper.h", "vendor/../Foo.h"] {
+            let opened = try String(contentsOfFile: "\(root.path)/\(logPath)", encoding: .utf8)
+            #expect(resolver.resolve("\(root.path)/\(logPath)").contains(opened), "\(logPath) opens \(opened)")
+        }
     }
 
     @Test("a directory's spellings are as given and with its symbolic links resolved")

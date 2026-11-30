@@ -1,3 +1,4 @@
+import BuildLogKit
 import Foundation
 
 /// Resolves the paths diagnostics carry, usually absolute, to the
@@ -7,7 +8,9 @@ import Foundation
 ///
 /// A log path is read lexically first: `.` and empty components are
 /// dropped and each `..` takes back the component before it, so a header a
-/// compiler names as `src/../include/a.h` is `include/a.h`.
+/// compiler names as `src/../include/a.h` is `include/a.h`. A path with
+/// `..` is matched as written too, since after a symbolic link `..` climbs
+/// from the link's target.
 /// It then resolves to itself, once a repository root is stripped from its
 /// start, when that is one of the known paths. Otherwise it resolves to
 /// every known path it ends with, aligned on a `/` so that `Bar.swift`
@@ -52,8 +55,19 @@ package struct DiagnosticPathResolver: Sendable {
     }
 
     private func resolvedUncached(_ logPath: String) -> [String] {
-        let normalized = Self.normalized(logPath)
-        let path = roots.first { normalized.hasPrefix($0) }.map { String(normalized.dropFirst($0.count)) } ?? normalized
+        let lexical = candidates(for: Self.normalized(logPath))
+        // After a symbolic link, `..` climbs from the link's target, which
+        // the lexical reading can't know: the path as written is matched
+        // too, so the file the system opens is among the candidates.
+        guard logPath.split(separator: "/").contains("..") else { return lexical }
+        return Set(lexical).union(candidates(for: logPath)).sorted()
+    }
+
+    /// The known paths `logPath` names, once a root is stripped from it:
+    /// itself, when known; none, when it names another file in the
+    /// checkout; and otherwise every known path it ends with.
+    private func candidates(for logPath: String) -> [String] {
+        let path = roots.first { logPath.hasPrefix($0) }.map { String(logPath.dropFirst($0.count)) } ?? logPath
         if paths.contains(path) { return [path] }
         if existsInCheckout?(path) == true { return [] }
         return paths.filter { path == $0 || path.hasSuffix("/" + $0) }.sorted()
@@ -91,16 +105,17 @@ package struct DiagnosticPathResolver: Sendable {
         return resolved == path ? [path] : [path, resolved]
     }
 
-    /// Whether a line-oriented log that names `path` can be read back as
-    /// naming it. It can't when the path holds a line feed, which ends the
-    /// log's line, or an escape character, which starts a terminal escape
-    /// that is removed with what follows; or a part that reads as a
-    /// diagnostic's line and severity (`:<line>: warning:`), where a reader
-    /// ends the path. A diagnostic in such a file goes to another path or
-    /// to none, so it can't be matched to the file's lines. Other control
-    /// characters, such as a tab, are read as part of the path.
+    /// Whether a line-oriented log that names `path` can't be read back as
+    /// naming it: whether a diagnostic line naming it, as a compiler writes
+    /// one, doesn't parse to that path. So it is when the path holds a line
+    /// feed, which ends the log's line, an escape character, which starts a
+    /// terminal escape that is removed with what follows, or a part that
+    /// reads as a diagnostic's line and severity (`:<line>: warning:`),
+    /// where the parser ends the path. A diagnostic in such a file goes to
+    /// another path or to none, so it can't be matched to the file's lines.
     package static func isUnreadableInLogs(_ path: String) -> Bool {
-        path.unicodeScalars.contains { $0 == "\n" || $0 == "\u{1B}" }
-            || path.contains(#/:\d+(?::\d+)?:\s*(?:fatal error|error|warning|note|remark):/#)
+        var parser = ClangStyleLogParser()
+        parser.consume("/\(path):1:1: warning: w\n")
+        return parser.finalize().map(\.path) != ["/\(path)"]
     }
 }

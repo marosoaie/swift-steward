@@ -816,7 +816,9 @@ at the edge:
   diagnostic in an untouched `Other/Foo.swift` never lands on a changed
   `Foo.swift`; any other path resolves as `filter --repo-root
   <workspace>` resolves it, to every known path it ends with (question
-  32). Paths are read lexically first, and the workspace is tried as
+  32). Paths are read lexically first, and one with `..` also as
+  written, since after a symbolic link `..` climbs from the link's
+  target; the workspace is tried as
   given and with its symbolic links resolved. A changed file whose path
   a log can't name so as to be read back is a failure, unless every
   source is a Sonar report.

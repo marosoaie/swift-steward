@@ -60,7 +60,9 @@ public enum DiagnosticMatcher {
     ///   - changes: Added/modified lines from the PR diff.
     ///   - repoRoot: If set, this prefix is stripped from absolute log paths
     ///     before comparing (e.g. the CI checkout directory). Paths are read
-    ///     lexically first, so `src/../include/a.h` is `include/a.h`. Paths
+    ///     lexically first, so `src/../include/a.h` is `include/a.h`, and a
+    ///     path with `..` is also matched as written, since after a symbolic
+    ///     link `..` climbs from its target. Paths
     ///     that still don't match exactly fall back to suffix matching, so in
     ///     most setups you can omit it; a path that ends with several changed
     ///     paths is checked against each of them.
