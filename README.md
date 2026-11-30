@@ -207,10 +207,27 @@ inside `run:`, so no branch name can become part of a script:
 - env:
     BASE_REF: ${{ github.base_ref }}
   run: |
-    git diff "origin/$BASE_REF...HEAD" \
+    set -o pipefail
+    git --attr-source="origin/$BASE_REF" \
+        diff --text --no-ext-diff --no-textconv --no-color "origin/$BASE_REF...HEAD" \
       | .build/release/steward filter build.log --diff - \
-          --format github --fail-on error
+          --repo-root "$GITHUB_WORKSPACE" --format github --fail-on error
 ```
+
+The diff is the pull request's own input, so the step reads it the way
+Steward's diagnostics rule does:
+
+- `set -o pipefail` fails the step when `git diff` fails, rather than
+  filtering an empty diff and passing. The three-dot diff needs the merge
+  base, so check out with `fetch-depth: 0`: in a shallow checkout it fails.
+- `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
+  later), not from the pull request, which could add one that marks its
+  files `-diff` and hide every line it changes.
+- `--text` diffs every file as text, so a source file git would take for
+  binary still shows its lines. `--no-ext-diff`, `--no-textconv` and
+  `--no-color` keep the output a plain patch.
+- `--repo-root "$GITHUB_WORKSPACE"` strips the checkout's own path from
+  the log's paths, so each names its changed file exactly.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)

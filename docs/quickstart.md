@@ -228,7 +228,12 @@ jobs:
 
 **Pinning the Action.** Pin an exact tag, as above, or a full commit
 SHA: under 0.x a minor release may break, and a branch name would run
-whatever lands there next. A moving `v1` tag waits for 1.0.
+whatever lands there next. A moving `v1` tag waits for 1.0. For any
+action, a SHA is the stricter pin: a tag stays where its owner leaves
+it, and a major version tag such as `actions/checkout@v7` moves with
+each release. Write the version in a comment beside the SHA
+(`@<sha> # v7.0.0`), and Dependabot's `github-actions` updates move
+both.
 
 With the package at `Dangerfile/` and its executable called `Dangerfile`,
 as the template has them, the Action needs no `with:`; its
