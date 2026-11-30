@@ -17,7 +17,8 @@ struct Filter: ParsableCommand {
             (SwiftLint rule identifier, SwiftFormat rule name, clang warning \
             flag) into the output. Absolute log paths are matched to \
             repo-relative diff paths once the repository root, by default \
-            the current directory, is stripped from them; a path that \
+            the one that holds the current directory, is stripped from \
+            them; a path that \
             doesn't start with it, or then names no diff path, is matched \
             by component-aligned suffix of the whole path, to every diff \
             path it ends with. A changed file whose path a \
@@ -78,7 +79,8 @@ struct Filter: ParsableCommand {
     @Option(help: """
         The repository's root, stripped from absolute log paths before \
         matching, as given and with its symbolic links resolved. Defaults \
-        to the current directory.
+        to the nearest directory at or above the current one that holds \
+        .git.
         """)
     var repoRoot: String?
 
@@ -141,20 +143,31 @@ struct Filter: ParsableCommand {
     }
 
     /// The repository root's spellings to strip from log paths: the one
-    /// given, or the current directory, each also with its symbolic links
-    /// resolved.
+    /// given, or the repository's that holds the current directory, each
+    /// also with its symbolic links resolved.
     private var repoRoots: [String] {
-        (repoRoot.map { [$0] } ?? Self.currentDirectory).flatMap(DiagnosticPathResolver.spellings(of:))
+        (repoRoot.map { [$0] } ?? Self.repositoryRoot).flatMap(DiagnosticPathResolver.spellings(of:))
     }
 
-    /// The current directory as the system names it, and as the shell does
-    /// (`PWD`) when that names the same directory: a process that changes
-    /// directory can leave the `PWD` it inherited behind.
-    private static var currentDirectory: [String] {
-        let path = FileManager.default.currentDirectoryPath
+    /// The nearest directory at or above the current one that holds `.git`,
+    /// as the system names it, and as the shell does when `PWD`, climbed as
+    /// far, names the same directory: a process that changes directory can
+    /// leave the `PWD` it inherited behind. None outside a repository: a
+    /// subdirectory taken for the root would strip part of a diff's path.
+    private static var repositoryRoot: [String] {
         let resolved = { URL(fileURLWithPath: $0, isDirectory: true).resolvingSymlinksInPath().path }
-        let shell = ProcessInfo.processInfo.environment["PWD"].flatMap { resolved($0) == resolved(path) ? $0 : nil }
-        return [shell, path].compactMap(\.self)
+        let up = { (path: String, levels: Int) in
+            (0..<levels).reduce(URL(fileURLWithPath: path, isDirectory: true)) { url, _ in
+                url.deletingLastPathComponent()
+            }.path
+        }
+        let current = FileManager.default.currentDirectoryPath
+        guard let levels = URL(fileURLWithPath: current).pathComponents.indices.first(where: { levels in
+            FileManager.default.fileExists(atPath: "\(up(current, levels))/.git")
+        }) else { return [] }
+        let root = up(current, levels)
+        let shell = ProcessInfo.processInfo.environment["PWD"].map { up($0, levels) }
+        return [shell.flatMap { resolved($0) == resolved(root) ? $0 : nil }, root].compactMap(\.self)
     }
 
     /// Formats a diagnostic as a GitHub Actions workflow command; GitHub

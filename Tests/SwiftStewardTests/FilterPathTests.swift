@@ -19,6 +19,15 @@ struct FilterPathTests {
             try Data(contents.utf8).write(to: url.appendingPathComponent(name))
         }
 
+        /// Makes the directory a repository's root, as far as `steward`
+        /// looks: it holds `.git`.
+        func makeRepository() throws {
+            try FileManager.default.createDirectory(
+                at: url.appendingPathComponent(".git", isDirectory: true),
+                withIntermediateDirectories: true
+            )
+        }
+
         func remove() {
             try? FileManager.default.removeItem(at: url)
         }
@@ -127,6 +136,7 @@ struct FilterPathTests {
     func stalePWD() throws {
         let directory = try Directory()
         defer { directory.remove() }
+        try directory.makeRepository()
         // `A.swift` adds only line 1, so a log path read against
         // `Sources/` as the root lands on none of its changed lines.
         try directory.write(Self.newFile("Sources/A.swift") + Self.newFile("A.swift", lines: 1), to: "pr.diff")
@@ -144,28 +154,53 @@ struct FilterPathTests {
         #expect(result.output == "Sources/A.swift:3:1: warning: w\n")
     }
 
-    @Test("run from a subdirectory, a log path still matches the changed file it ends with")
+    @Test("run from a subdirectory, the repository's root above it is stripped, not the subdirectory")
     func subdirectory() throws {
         let directory = try Directory()
         defer { directory.remove() }
+        try directory.makeRepository()
         let sources = directory.url.appendingPathComponent("Sources", isDirectory: true)
         try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
-        try directory.write(Self.newFile("Sources/App/Foo.swift"), to: "pr.diff")
+        // `Sources/` as the root would leave `App/Foo.swift`, a changed
+        // file of its own whose line 3 isn't changed.
+        try directory.write(
+            Self.newFile("Sources/App/Foo.swift") + Self.newFile("App/Foo.swift", lines: 1),
+            to: "pr.diff"
+        )
         try directory.write("\(directory.url.path)/Sources/App/Foo.swift:3:1: warning: w\n", to: "build.log")
 
-        // The current directory, `Sources`, leaves `App/Foo.swift`, which names no changed file.
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "../build.log", "--diff", "../pr.diff", "--format", "text", "--fail-on", "warning"],
             in: sources,
+            environment: ["PWD": sources.path],
             exitCode: 1
         )
         #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
     }
 
-    @Test("the current directory is stripped from log paths, so a file named like another can't add to its reports")
+    @Test("under a root below the repository's own, a log path still matches the changed file it ends with")
+    func rootBelowRepository() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        try directory.write(Self.newFile("Sources/App/Foo.swift"), to: "pr.diff")
+        try directory.write("\(directory.url.path)/Sources/App/Foo.swift:3:1: warning: w\n", to: "build.log")
+
+        // `Sources/` as the root leaves `App/Foo.swift`, which names no changed file.
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "build.log", "--diff", "pr.diff", "--format", "text",
+                "--repo-root", directory.url.appendingPathComponent("Sources").path,
+            ],
+            in: directory.url
+        )
+        #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
+    }
+
+    @Test("the repository's root is stripped from log paths, so a file named like another can't add to its reports")
     func currentDirectoryRoot() throws {
         let directory = try Directory()
         defer { directory.remove() }
+        try directory.makeRepository()
         // The look-alike adds line 3 too, so a suffix match would report there as well.
         try directory.write(
             Self.newFile("Sources/App/Greeter.swift")
