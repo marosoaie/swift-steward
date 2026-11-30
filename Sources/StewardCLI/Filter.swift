@@ -16,8 +16,14 @@ struct Filter: ParsableCommand {
             parses like a plain one. Pick a --tool to additionally extract the violated rule \
             (SwiftLint rule identifier, SwiftFormat rule name, clang warning \
             flag) into the output. Absolute log paths are matched to \
-            repo-relative diff paths by longest component-aligned suffix, so \
-            a --repo-root is rarely needed.
+            repo-relative diff paths once the repository root, by default \
+            the current directory, is stripped from them; a path that \
+            doesn't start with it is matched by component-aligned suffix, \
+            to every diff path it ends with. A changed file whose path a \
+            log can't name so as to be read back, one with a control \
+            character or a part that reads as a line number and a \
+            severity, is named on standard \
+            error, and fails the command under --fail-on.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -68,7 +74,11 @@ struct Filter: ParsableCommand {
         """)
     var format: OutputFormat = .json
 
-    @Option(help: "Prefix to strip from absolute log paths before matching.")
+    @Option(help: """
+        The repository's root, stripped from absolute log paths before \
+        matching, as given and with its symbolic links resolved. Defaults \
+        to the current directory.
+        """)
     var repoRoot: String?
 
     @Option(help: "Also match diagnostics within this many lines of a change.")
@@ -93,9 +103,18 @@ struct Filter: ParsableCommand {
         let matched = DiagnosticMatcher.match(
             logParser.finalize(),
             against: changes,
-            repoRoot: repoRoot,
+            repoRoots: repoRoots,
             tolerance: tolerance
         )
+        // A changed file a log can't name: its diagnostics can't be matched,
+        // so say so rather than print nothing for it.
+        let unreadable = changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
+        unreadable.forEach { path in
+            writeError(readable("""
+                steward: a log can't name '\(path)' so that its diagnostics are found; \
+                none of them can be matched to its changed lines
+                """))
+        }
 
         switch format {
         case .json:
@@ -114,9 +133,18 @@ struct Filter: ParsableCommand {
             }
         }
 
-        if let failOn, matched.contains(where: { $0.severity >= failOn }) {
+        if let failOn, !unreadable.isEmpty || matched.contains(where: { $0.severity >= failOn }) {
             throw ExitCode(1)
         }
+    }
+
+    /// The repository root's spellings to strip from log paths: the one
+    /// given, or the current directory as the shell names it (`PWD`) and as
+    /// the system does, each also with its symbolic links resolved.
+    private var repoRoots: [String] {
+        let roots = repoRoot.map { [$0] }
+            ?? [ProcessInfo.processInfo.environment["PWD"], FileManager.default.currentDirectoryPath].compactMap(\.self)
+        return roots.flatMap(DiagnosticPathResolver.spellings(of:))
     }
 
     /// Formats a diagnostic as a GitHub Actions workflow command; GitHub

@@ -158,7 +158,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format json` | Structured output for your own PR-comment bot (default) |
 | `--format github` | `::warning file=…,line=…::…` workflow commands — GitHub renders these as PR annotations automatically |
 | `--format text` | clang-style lines, for humans, escaped as below |
-| `--repo-root <path>` | Strip this prefix from absolute log paths. Usually unnecessary: unmatched absolute paths fall back to longest component-aligned suffix matching |
+| `--repo-root <path>` | Strip this prefix, as given and with its symbolic links resolved, from absolute log paths. Defaults to the current directory; a path that doesn't start with it falls back to component-aligned suffix matching |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
 | `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only |
 
@@ -292,10 +292,17 @@ let kept = DiagnosticMatcher.match(
 
 - Log paths are usually absolute (`/Users/ci/checkout/Sources/App/Foo.swift`)
   while diff paths are repo-relative (`Sources/App/Foo.swift`). The matcher
-  tries an exact match, then `--repo-root` stripping, then falls back to the
-  longest suffix match aligned on `/` boundaries — so `FooBar.swift` never
-  matches `Bar.swift`, and an ambiguous basename resolves to the most specific
-  changed path.
+  reads a log path lexically (`src/../include/a.h` is `include/a.h`), strips
+  the repository root (`--repo-root`, by default the current directory, as
+  given and with its symbolic links resolved), and tries an exact match. A
+  path that still matches no changed path exactly falls back to suffixes
+  aligned on `/` boundaries — so `FooBar.swift` never matches `Bar.swift` —
+  and is checked against every changed path it ends with, so a file named
+  like another can't take its diagnostics.
+- A changed file whose path a log can't name so as to be read back, one
+  holding a control character or a part that reads as a line number and a
+  severity (`:<line>: warning:`), is named on standard error, and fails the
+  command under `--fail-on`.
 - Duplicate diagnostics are collapsed on their complete value — same
   location but a different message or violated rule stays distinct.
 - Inputs stream in constant memory, with two caveats: single lines are
