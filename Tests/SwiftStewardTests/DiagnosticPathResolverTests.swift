@@ -198,4 +198,23 @@ struct DiagnosticPathResolverTests {
         #expect(spellings.first == link.path)
         #expect(spellings.contains { $0.hasSuffix("/target") })
     }
+
+    @Test(
+        "a root's physical spelling, which on macOS starts with /private, is stripped too",
+        .enabled(if: FileManager.default.fileExists(atPath: "/private/tmp"))
+    )
+    func physicalSpelling() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // As a shell started there prints it, without /private.
+        let root = directory.resolvingSymlinksInPath().path
+        #expect(!root.hasPrefix("/private/"))
+        var resolver = DiagnosticPathResolver(
+            paths: ["Foo.swift", "Sources/Foo.swift"],
+            repoRoots: DiagnosticPathResolver.spellings(of: root)
+        )
+        #expect(resolver.resolve("/private\(root)/Sources/Foo.swift") == ["Sources/Foo.swift"])
+    }
 }

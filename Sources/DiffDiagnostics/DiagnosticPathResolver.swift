@@ -100,11 +100,17 @@ package struct DiagnosticPathResolver: Sendable {
 
     /// The spellings a log may give the directory at `path`: as given, and
     /// with its symbolic links resolved. On macOS, Foundation's resolution
-    /// also drops a leading `/private`, so `/private/tmp/x` gives `/tmp/x`
-    /// too, the spelling a shell started in `/tmp/x` prints.
+    /// also drops a leading `/private`, so `/private/tmp/x` gives `/tmp/x`,
+    /// the spelling a shell started in `/tmp/x` prints; the physical one,
+    /// `/private/tmp/x`, is a spelling too.
     package static func spellings(of path: String) -> [String] {
-        let resolved = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath().path
-        return resolved == path ? [path] : [path, resolved]
+        let resolve = { URL(fileURLWithPath: $0, isDirectory: true).resolvingSymlinksInPath().path }
+        let resolved = resolve(path)
+        let physical = "/private" + resolved
+        let isPhysical = resolve(physical) == resolved && FileManager.default.fileExists(atPath: physical)
+        return [path, resolved, isPhysical ? physical : path].reduce(into: []) { spellings, spelling in
+            if !spellings.contains(spelling) { spellings.append(spelling) }
+        }
     }
 
     /// Whether a line-oriented log that names `path` can't be read back as
