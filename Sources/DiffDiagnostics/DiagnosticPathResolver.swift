@@ -91,15 +91,16 @@ package struct DiagnosticPathResolver: Sendable {
         return resolved == path ? [path] : [path, resolved]
     }
 
-    /// Whether a log that names `path` can be read back as naming it. It
-    /// can't when the path holds a control character, which ends a log's
-    /// line or is taken for a terminal escape and removed with what
-    /// follows, or a part that reads as a diagnostic's line and severity
-    /// (`:<line>: warning:`), where a reader ends the path. A diagnostic in
-    /// such a file goes to another path or to none, so it can't be matched
-    /// to the file's lines.
+    /// Whether a line-oriented log that names `path` can be read back as
+    /// naming it. It can't when the path holds a line feed, which ends the
+    /// log's line, or an escape character, which starts a terminal escape
+    /// that is removed with what follows; or a part that reads as a
+    /// diagnostic's line and severity (`:<line>: warning:`), where a reader
+    /// ends the path. A diagnostic in such a file goes to another path or
+    /// to none, so it can't be matched to the file's lines. Other control
+    /// characters, such as a tab, are read as part of the path.
     package static func isUnreadableInLogs(_ path: String) -> Bool {
-        path.unicodeScalars.contains { $0.properties.generalCategory == .control }
+        path.unicodeScalars.contains { $0 == "\n" || $0 == "\u{1B}" }
             || path.contains(#/:\d+(?::\d+)?:\s*(?:fatal error|error|warning|note|remark):/#)
     }
 }

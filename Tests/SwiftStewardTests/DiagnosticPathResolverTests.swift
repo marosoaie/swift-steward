@@ -110,14 +110,19 @@ struct DiagnosticPathResolverTests {
     }
 
     @Test(
-        "a path with a control character or a part that reads as a line and severity can't be read back from a log",
+        "a path with a line feed, an escape or a part that reads as a line and severity can't be read back from a log",
         arguments: [
             ("Sources/App/x:1:note:y/Greeter.swift", true),
             ("Sources/App/x:1:2: warning: y/Greeter.swift", true),
             ("a:10:fatal error:b.c", true),
             ("Sources/App/a\u{1B}]b/Greeter.swift", true),
             ("Sources/App/a\nb.swift", true),
-            ("Sources/App/a\u{9B}b.swift", true),
+            ("Sources/App/a\r\nb.swift", true),
+            // The log parser reads every other control character as part of a path.
+            ("Sources/App/a\tb.swift", false),
+            ("Sources/App/a\rb.swift", false),
+            ("Sources/App/a\u{9B}b.swift", false),
+            ("Sources/App/a\u{2028}b.swift", false),
             ("Sources/App/Greeter.swift", false),
             ("Docs/Read Me.md", false),
             ("Notes/12:30:note.txt", false),

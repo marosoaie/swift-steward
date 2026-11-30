@@ -53,8 +53,8 @@ extension DiagnosticsRuleTests {
                 kind: .failure,
                 text: """
                     A build log can't name these files so that their diagnostics are found, so Steward can't tell \
-                    whether any is on the lines the pull request adds: each path holds a control character, or a \
-                    part that reads as a diagnostic's line and severity. Rename them.
+                    whether any is on the lines the pull request adds: each path holds a line feed, an escape \
+                    character, or a part that reads as a diagnostic's line and severity. Rename them.
                     `Sources/App/a\\u{1B}]b/Other.swift`
                     `Sources/App/x:1:note:y/Greeter.swift`
                     """,
@@ -62,6 +62,20 @@ extension DiagnosticsRuleTests {
             ),
         ])
         #expect(log.last == "Diagnostics on changed lines: 1 finding, 1 failing")
+    }
+
+    @Test("with only Sonar reports, whose JSON carries any path, such a file is matched and fails nothing")
+    func sonarOnly() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let path = try reports.write(#"""
+            {"issues": [{"component": "app:Sources/App/a\u001b]b/Other.swift", "line": 1, "severity": "MINOR",
+                         "message": "m", "rule": "swift:S1"}]}
+            """#, to: "sonar.json")
+
+        let (findings, _) = try await run([.sonar(path)], in: .stub(diff: Self.unreadableDiff))
+        #expect(findings.map(\.kind) == [.warning])
+        #expect(findings.map(\.location) == [Location(path: "Sources/App/a\u{1B}]b/Other.swift", line: 1)])
     }
 
     @Test("a header a compiler names through `..` is matched to its changed lines")

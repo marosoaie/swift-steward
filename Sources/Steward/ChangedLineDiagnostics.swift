@@ -26,7 +26,7 @@ enum ChangedLineDiagnostics {
     ) async throws -> [Finding] {
         let changes = context.git.changedLineNumbers
         let lineMaps = await lineMaps(for: sources, in: context)
-        var findings = unreadableInLogs(changes).map { [$0] } ?? []
+        var findings = unreadableInLogs(changes, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
         // Imperative: each source awaits its read, which `reduce` can't.
@@ -208,7 +208,13 @@ enum ChangedLineDiagnostics {
         let located = diagnostics.compactMap { diagnostic -> (Diagnostic, [Location?])? in
             guard let path = diagnostic.path, let line = diagnostic.line else { return nil }
             let paths = resolver.resolve(path)
-            return paths.isEmpty ? nil : (diagnostic, paths.map { lineMap.headLocation(ofLine: line, inFile: $0) })
+            // Two built paths can be one head path, when the base renamed
+            // the file: each place counts once.
+            let locations = paths.map { lineMap.headLocation(ofLine: line, inFile: $0) }
+                .reduce(into: [Location?]()) { unique, location in
+                    if !unique.contains(location) { unique.append(location) }
+                }
+            return paths.isEmpty ? nil : (diagnostic, locations)
         }
         let mapped = located.flatMap { diagnostic, locations in
             locations.compactMap { location -> (original: Diagnostic, atHead: Diagnostic)? in
@@ -272,19 +278,22 @@ enum ChangedLineDiagnostics {
     }
 
     /// A failure naming the files the pull request adds lines to whose paths
-    /// a log can't name so as to be read back, one with a control character
-    /// or a part that reads as a line number and a severity, or nil when
-    /// there are none. A diagnostic in such a file goes to another path or
-    /// to none, so the rule can't tell whether one is on its changed lines.
-    static func unreadableInLogs(_ changes: ChangedLineNumbers) -> Finding? {
+    /// a log can't name so as to be read back, one with a line feed, an
+    /// escape character, or a part that reads as a line number and a
+    /// severity, or nil when there are none or every source is a Sonar
+    /// report, whose JSON carries any path. A diagnostic in such a file goes
+    /// to another path or to none, so the rule can't tell whether one is on
+    /// its changed lines.
+    static func unreadableInLogs(_ changes: ChangedLineNumbers, for sources: [DiagnosticSource]) -> Finding? {
+        guard sources.contains(where: { $0.tool != .sonar }) else { return nil }
         let paths = changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
         guard !paths.isEmpty else { return nil }
         let listed = paths.prefix(5).map { Markdown.codeSpan($0.escapedForReading(keeping: [])) }
         let more = paths.count > listed.count ? ["and \(paths.count - listed.count) more"] : []
         let subject = """
             A build log can't name these files so that their diagnostics are found, so Steward can't tell \
-            whether any is on the lines the pull request adds: each path holds a control character, or a part \
-            that reads as a diagnostic's line and severity. Rename them.
+            whether any is on the lines the pull request adds: each path holds a line feed, an escape \
+            character, or a part that reads as a diagnostic's line and severity. Rename them.
             """
         return .failure(([subject] + listed + more).joined(separator: "\n"))
     }

@@ -26,12 +26,14 @@ enum CommandLineTool {
         return nil
     }
 
-    /// The tool's standard output and standard error, run in `directory`,
-    /// throwing unless it exits with `exitCode`. For small outputs only: it
-    /// reads one pipe to its end before the other.
+    /// The tool's standard output and standard error, run in `directory`
+    /// with `environment` over the tests' own, throwing unless it exits
+    /// with `exitCode`. For small outputs only: it reads one pipe to its end
+    /// before the other.
     static func outputs(
         arguments: [String],
         in directory: URL,
+        environment: [String: String] = [:],
         exitCode: Int32 = 0
     ) throws -> (output: String, error: String) {
         guard let tool = url else {
@@ -41,6 +43,7 @@ enum CommandLineTool {
         process.executableURL = tool
         process.arguments = arguments
         process.currentDirectoryURL = directory
+        process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
         let (stdout, stderr) = (Pipe(), Pipe())
         process.standardOutput = stdout
         process.standardError = stderr

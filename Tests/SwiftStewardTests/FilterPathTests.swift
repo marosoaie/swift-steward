@@ -37,6 +37,14 @@ struct FilterPathTests {
         """ + (1...lines).map { "+line \($0)\n" }.joined()
     }
 
+    /// `newFile(_:)` for a name git quotes, as it writes one with a control
+    /// character: `name` holds the escapes git writes, such as `\t`.
+    static func quotedNewFile(_ name: String) -> String {
+        newFile(name)
+            .replacingOccurrences(of: "a/\(name)", with: "\"a/\(name)\"")
+            .replacingOccurrences(of: "b/\(name)", with: "\"b/\(name)\"")
+    }
+
     @Test("a changed file whose path a log can't name is named on standard error, and fails under --fail-on")
     func unreadablePath() throws {
         let directory = try Directory()
@@ -65,16 +73,11 @@ struct FilterPathTests {
         #expect(warning.error == failing.error)
     }
 
-    @Test("a control character in a changed file's path is named escaped")
+    @Test("an escape character in a changed file's path is named escaped")
     func escapedPath() throws {
         let directory = try Directory()
         defer { directory.remove() }
-        // Git quotes a name with a control character, and writes it escaped.
-        let name = "Sources/App/a\\033]b/Greeter.swift"
-        let quoted = Self.newFile(name)
-            .replacingOccurrences(of: "a/\(name)", with: "\"a/\(name)\"")
-            .replacingOccurrences(of: "b/\(name)", with: "\"b/\(name)\"")
-        try directory.write(quoted, to: "pr.diff")
+        try directory.write(Self.quotedNewFile("Sources/App/a\\033]b/Greeter.swift"), to: "pr.diff")
         try directory.write("", to: "build.log")
 
         let result = try CommandLineTool.outputs(
@@ -84,6 +87,61 @@ struct FilterPathTests {
         )
         #expect(result.error.contains("'Sources/App/a\\u{1B}]b/Greeter.swift'"))
         #expect(!result.error.contains("\u{1B}"))
+    }
+
+    @Test("a tab in a changed file's path is read from the log, so a note there is matched and fails nothing")
+    func tabPath() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        try directory.write(Self.quotedNewFile("Sources/App/a\\tb/Greeter.swift"), to: "pr.diff")
+        try directory.write("/ci/Sources/App/a\tb/Greeter.swift:3:1: note: a note\n", to: "build.log")
+
+        let result = try CommandLineTool.outputs(
+            arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text", "--fail-on", "error"],
+            in: directory.url
+        )
+        // Text output keeps a tab, which moves nothing off its line.
+        #expect(result.output == "Sources/App/a\tb/Greeter.swift:3:1: note: a note\n")
+        #expect(result.error.isEmpty)
+    }
+
+    @Test("a Sonar report, which is JSON, can name any changed file, so none is named on standard error")
+    func sonarPath() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        try directory.write(Self.quotedNewFile("Sources/App/a\\033]b/Greeter.swift"), to: "pr.diff")
+        try directory.write(#"""
+            {"issues": [{"component": "app:Sources/App/a\u001b]b/Greeter.swift", "line": 3, "severity": "INFO",
+                         "message": "m"}]}
+            """#, to: "sonar.json")
+
+        let result = try CommandLineTool.outputs(
+            arguments: ["filter", "sonar.json", "--diff", "pr.diff", "--tool", "sonar", "--fail-on", "error"],
+            in: directory.url
+        )
+        #expect(result.output.contains(#""line" : 3"#))
+        #expect(result.error.isEmpty)
+    }
+
+    @Test("a PWD that names another directory isn't taken for the current one")
+    func stalePWD() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        // `A.swift` adds only line 1, so a log path read against
+        // `Sources/` as the root lands on none of its changed lines.
+        try directory.write(Self.newFile("Sources/A.swift") + Self.newFile("A.swift", lines: 1), to: "pr.diff")
+        try directory.write("\(directory.url.path)/Sources/A.swift:3:1: warning: w\n", to: "build.log")
+        try FileManager.default.createDirectory(
+            at: directory.url.appendingPathComponent("Sources"),
+            withIntermediateDirectories: true
+        )
+
+        let result = try CommandLineTool.outputs(
+            arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text"],
+            in: directory.url,
+            environment: ["PWD": directory.url.appendingPathComponent("Sources").path]
+        )
+        #expect(result.output == "Sources/A.swift:3:1: warning: w\n")
     }
 
     @Test("the current directory is stripped from log paths, so a file named like another can't add to its reports")

@@ -300,9 +300,10 @@ let kept = DiagnosticMatcher.match(
   and is checked against every changed path it ends with, so a file named
   like another can't take its diagnostics.
 - A changed file whose path a log can't name so as to be read back, one
-  holding a control character or a part that reads as a line number and a
-  severity (`:<line>: warning:`), is named on standard error, and fails the
-  command under `--fail-on`.
+  holding a line feed, an escape character, or a part that reads as a line
+  number and a severity (`:<line>: warning:`), is named on standard error,
+  and fails the command under `--fail-on`. A `--tool sonar` report is JSON,
+  which can name any path.
 - Duplicate diagnostics are collapsed on their complete value — same
   location but a different message or violated rule stays distinct.
 - Inputs stream in constant memory, with two caveats: single lines are

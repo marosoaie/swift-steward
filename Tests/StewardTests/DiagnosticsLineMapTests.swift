@@ -70,6 +70,26 @@ struct DiagnosticsLineMapTests {
         #expect(matches.dropped == 0)
     }
 
+    @Test("a log path that ends with a renamed file's built and head paths is matched once")
+    func renamedSuffixes() {
+        // The base moved `Foo.swift` into `Dir/` and changed none of its lines.
+        var parser = DiffEventParser(consumer: LineMap.Collector())
+        parser.consume("""
+            diff --git a/Foo.swift b/Dir/Foo.swift
+            similarity index 100%
+            rename from Foo.swift
+            rename to Dir/Foo.swift
+
+            """)
+        let matches = ChangedLineDiagnostics.matched(
+            [diagnostic("/elsewhere/Dir/Foo.swift", 3)],
+            lineMap: parser.finalize().map,
+            changes: ChangedLineNumbers(files: ["Foo.swift": LineRangeSet([3...3])]),
+            workspace: "/w"
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Foo.swift:3"])
+    }
+
     @Test("line numbers at the extremes neither trap nor match", arguments: [Int.min, -1, 0, Int.max])
     func extremeLines(line: Int) {
         let matches = ChangedLineDiagnostics.matched(

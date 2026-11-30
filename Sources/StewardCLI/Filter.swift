@@ -20,10 +20,10 @@ struct Filter: ParsableCommand {
             the current directory, is stripped from them; a path that \
             doesn't start with it is matched by component-aligned suffix, \
             to every diff path it ends with. A changed file whose path a \
-            log can't name so as to be read back, one with a control \
-            character or a part that reads as a line number and a \
-            severity, is named on standard \
-            error, and fails the command under --fail-on.
+            log can't name so as to be read back, one with a line feed, an \
+            escape character, or a part that reads as a line number and a \
+            severity, is named on standard error, and fails the command \
+            under --fail-on; a sonar report, which is JSON, can name any.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -107,8 +107,9 @@ struct Filter: ParsableCommand {
             tolerance: tolerance
         )
         // A changed file a log can't name: its diagnostics can't be matched,
-        // so say so rather than print nothing for it.
-        let unreadable = changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
+        // so say so rather than print nothing for it. A Sonar report is
+        // JSON, which carries any path.
+        let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
         unreadable.forEach { path in
             writeError(readable("""
                 steward: a log can't name '\(path)' so that its diagnostics are found; \
@@ -139,12 +140,20 @@ struct Filter: ParsableCommand {
     }
 
     /// The repository root's spellings to strip from log paths: the one
-    /// given, or the current directory as the shell names it (`PWD`) and as
-    /// the system does, each also with its symbolic links resolved.
+    /// given, or the current directory, each also with its symbolic links
+    /// resolved.
     private var repoRoots: [String] {
-        let roots = repoRoot.map { [$0] }
-            ?? [ProcessInfo.processInfo.environment["PWD"], FileManager.default.currentDirectoryPath].compactMap(\.self)
-        return roots.flatMap(DiagnosticPathResolver.spellings(of:))
+        (repoRoot.map { [$0] } ?? Self.currentDirectory).flatMap(DiagnosticPathResolver.spellings(of:))
+    }
+
+    /// The current directory as the system names it, and as the shell does
+    /// (`PWD`) when that names the same directory: a process that changes
+    /// directory can leave the `PWD` it inherited behind.
+    private static var currentDirectory: [String] {
+        let path = FileManager.default.currentDirectoryPath
+        let resolved = { URL(fileURLWithPath: $0, isDirectory: true).resolvingSymlinksInPath().path }
+        let shell = ProcessInfo.processInfo.environment["PWD"].flatMap { resolved($0) == resolved(path) ? $0 : nil }
+        return [shell, path].compactMap(\.self)
     }
 
     /// Formats a diagnostic as a GitHub Actions workflow command; GitHub
