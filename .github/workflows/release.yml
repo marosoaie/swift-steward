@@ -87,11 +87,13 @@ jobs:
           digest=$(shasum -a 256 "steward-$VERSION-macos-arm64.zip" | cut -d ' ' -f 1)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
+      # Kept a day: the release asset is the copy that lasts.
       - uses: actions/upload-artifact@v7
         with:
           name: steward
           path: dist/*.zip
           if-no-files-found: error
+          retention-days: 1
 
   # Tags and publishes the commit the tests ran on, with the zip the test
   # job built. The only job with a token that can write, and it builds
@@ -143,7 +145,8 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "v$VERSION" \
             --generate-notes \
-            dist/*.zip dist/*.sha256
+            "dist/steward-$VERSION-macos-arm64.zip" \
+            "dist/steward-$VERSION-macos-arm64.zip.sha256"
 
       # A tag pushed by hand between the check and the publish would be
       # released where it points, not at --target. This can't prevent
@@ -160,9 +163,10 @@ jobs:
 
   # Pins Formula/steward.rb in marosoaie/homebrew-tap to this release. The
   # only job that gets TAP_DEPLOY_KEY, a write deploy key on the tap: it
-  # has no token and no checkout. The key belongs to the homebrew-tap
-  # environment, which only main can use, so no other workflow or branch
-  # can read it. The step skips quietly when the key isn't configured.
+  # has no token and no checkout. The key is meant to be the homebrew-tap
+  # environment's secret, with the environment restricted to main in the
+  # repository's settings: that is what keeps other workflows and branches
+  # from it. The step skips quietly when the key isn't configured.
   # Never touches the old Formula/git-diff-parser.rb: it installs
   # .build/release/git-diff-parser, which releases since the rename don't
   # produce. The key and the clone stay in the job's own temporary
