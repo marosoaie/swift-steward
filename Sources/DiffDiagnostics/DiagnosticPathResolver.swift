@@ -21,6 +21,10 @@ import Foundation
 /// caller that can see the checkout passes `existsInCheckout`, so that a
 /// path naming a file of its own resolves exactly, and never by suffix: an
 /// untouched `Other/Foo.swift` then can't land on a changed `Foo.swift`.
+/// One that can also follow symbolic links passes `realPathInCheckout`: a
+/// path naming a file in the checkout, its links followed as the system
+/// follows them, is then that file, and the lexical reading is the
+/// fallback for a path that names none.
 /// Results are cached per log path, so a long log costs one scan of the
 /// known paths for each distinct path it names.
 package struct DiagnosticPathResolver: Sendable {
@@ -30,6 +34,7 @@ package struct DiagnosticPathResolver: Sendable {
     /// The repository roots, each ending in `/`, longest first.
     private let roots: [String]
     private let existsInCheckout: (@Sendable (String) -> Bool)?
+    private let realPathInCheckout: (@Sendable (String) -> String?)?
     private var resolved: [String: [String]] = [:]
 
     /// Creates a resolver that resolves log paths to `paths`, stripping
@@ -38,18 +43,29 @@ package struct DiagnosticPathResolver: Sendable {
     /// path, once the root is stripped, names a file in the checkout; one
     /// that does and isn't among `paths` resolves to nothing. A path in
     /// `exactPaths` resolves only when a log path names it exactly, never
-    /// by suffix.
+    /// by suffix. `realPathInCheckout` gives the checkout's path of the
+    /// file a log path names, its symbolic links followed, or nil when
+    /// there's none.
     package init(
         paths: some Sequence<String>,
         exactPaths: some Sequence<String> = [],
         repoRoots: [String] = [],
-        existsInCheckout: (@Sendable (String) -> Bool)? = nil
+        existsInCheckout: (@Sendable (String) -> Bool)? = nil,
+        realPathInCheckout: (@Sendable (String) -> String?)? = nil
     ) {
         self.paths = Set(paths)
         self.exactPaths = Set(exactPaths)
         roots = Set(repoRoots.map { Self.normalized($0) }.map { $0.hasSuffix("/") ? $0 : $0 + "/" })
             .sorted { $0.count > $1.count }
         self.existsInCheckout = existsInCheckout
+        self.realPathInCheckout = realPathInCheckout
+    }
+
+    /// `logPath` read lexically, with a repository root stripped from its
+    /// start when it starts with one.
+    package func lexicalPath(of logPath: String) -> String {
+        let path = Self.normalized(logPath)
+        return roots.first { path.hasPrefix($0) }.map { String(path.dropFirst($0.count)) } ?? path
     }
 
     /// The known paths `logPath` names: one, when it names it exactly, and
@@ -63,6 +79,7 @@ package struct DiagnosticPathResolver: Sendable {
     }
 
     private func resolvedUncached(_ logPath: String) -> [String] {
+        if let real = realPathInCheckout?(logPath) { return candidates(for: real) }
         let lexical = candidates(for: Self.normalized(logPath))
         // After a symbolic link, `..` climbs from the link's target, which
         // the lexical reading can't know: the path as written is matched

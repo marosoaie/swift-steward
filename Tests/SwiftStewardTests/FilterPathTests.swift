@@ -74,6 +74,39 @@ struct FilterPathTests {
         #expect(warning.error == failing.error)
     }
 
+    @Test("a file the diff shows as binary keeps its diagnostics whatever their line, and is named on standard error")
+    func binaryFile() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        try directory.write("""
+            diff --git a/Sources/App/b.swift b/Sources/App/b.swift
+            new file mode 100644
+            index 0000000..1111111
+            Binary files /dev/null and b/Sources/App/b.swift differ
+
+            """ + Self.newFile("Sources/App/c.swift"), to: "pr.diff")
+        try directory.write("""
+            /ci/Sources/App/b.swift:12:3: warning: in a binary file
+            /ci/Sources/App/c.swift:9:1: warning: off the changed lines
+
+            """, to: "build.log")
+
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
+                "--fail-on", "warning",
+            ],
+            in: directory.url,
+            exitCode: 1
+        )
+        #expect(result.output == "Sources/App/b.swift:12:3: warning: in a binary file\n")
+        #expect(result.error == """
+            steward: the diff shows 'Sources/App/b.swift' as binary, so its changed lines aren't known; its \
+            diagnostics are kept whatever their line
+
+            """)
+    }
+
     @Test("an escape character in a changed file's path is named escaped")
     func escapedPath() throws {
         let directory = try Directory()

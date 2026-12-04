@@ -151,8 +151,8 @@ struct DiagnosticsRuleEndToEndTests {
         #expect(outcome.status == (report.hasFailures ? 1 : 0))
         #expect(report.findings.filter { $0.rule == Self.rule } == expected)
         #expect(outcome.log.contains("""
-            SwiftLint output \(builtLog): 12 diagnostics, 4 on changed lines, 5 dropped for lines the head commit \
-            doesn't have
+            SwiftLint output \(builtLog): 12 diagnostics, 4 on changed lines, 2 elsewhere in changed files, 5 dropped \
+            for lines the head commit doesn't have
             """))
     }
 
@@ -176,6 +176,6 @@ struct DiagnosticsRuleEndToEndTests {
         let report = try JSONDecoder().decode(Report.self, from: Data(contentsOf: reportURL))
         #expect(outcome.status == 0)
         #expect(report.findings.filter { $0.rule == Self.rule } == expected)
-        #expect(outcome.log.contains("12 diagnostics, 4 on changed lines, 5 dropped"))
+        #expect(outcome.log.contains("12 diagnostics, 4 on changed lines, 2 elsewhere in changed files, 5 dropped"))
     }
 }

@@ -61,6 +61,66 @@ extension ChangedLineNumbers {
     }
 }
 
+/// A diff's changed lines, and the new paths of the files it shows as
+/// binary, which have none, read as `ChangedLineNumbers(streamingFrom:)`
+/// reads the lines.
+struct StreamedChanges {
+    var lineNumbers: ChangedLineNumbers
+    var binaryPaths: [String]
+
+    init(streamingFrom pathArgument: String) throws {
+        var parser = DiffEventParser(consumer: Collector())
+        try forEachChunk(ofInput: pathArgument) { parser.consume([UInt8]($0)) }
+        let collector = parser.finalize()
+        lineNumbers = collector.lineNumbers.changedLineNumbers
+        binaryPaths = collector.binaryPaths.sorted()
+    }
+
+    /// `ChangedLineNumbers.Collector`, given every event, and the new path
+    /// of each binary file.
+    private struct Collector: DiffEventConsumer {
+        var lineNumbers = ChangedLineNumbers.Collector()
+        var binaryPaths: Set<String> = []
+
+        mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
+            if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
+            lineNumbers.beginFile(header, rawHeader: rawHeader)
+        }
+
+        mutating func beginHunk(_ header: HunkHeader, heading: Span<UInt8>) {
+            lineNumbers.beginHunk(header, heading: heading)
+        }
+
+        mutating func line(_ line: LineInfo, content: Span<UInt8>) {
+            lineNumbers.line(line, content: content)
+        }
+
+        mutating func noNewlineAtEndOfFile(endsWithCarriageReturn: Bool) {
+            lineNumbers.noNewlineAtEndOfFile(endsWithCarriageReturn: endsWithCarriageReturn)
+        }
+
+        mutating func binaryPatchLine(_ content: Span<UInt8>, endsWithCarriageReturn: Bool) {
+            lineNumbers.binaryPatchLine(content, endsWithCarriageReturn: endsWithCarriageReturn)
+        }
+
+        mutating func endFile() {
+            lineNumbers.endFile()
+        }
+
+        mutating func unrecognizedLine(_ content: Span<UInt8>, endsWithCarriageReturn: Bool) {
+            lineNumbers.unrecognizedLine(content, endsWithCarriageReturn: endsWithCarriageReturn)
+        }
+
+        mutating func damage(_ report: DamageReport) {
+            lineNumbers.damage(report)
+        }
+
+        mutating func noNewlineAtEndOfInput() {
+            lineNumbers.noNewlineAtEndOfInput()
+        }
+    }
+}
+
 /// `text` as the start of an output line people read: tabs as they are,
 /// any other control character, line breaks included, escaped, and a
 /// workflow command's syntax broken, so a path or a message from the input

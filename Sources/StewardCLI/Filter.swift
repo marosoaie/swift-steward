@@ -23,7 +23,10 @@ struct Filter: ParsableCommand {
             log can't name so as to be read back, one with a line feed, an \
             escape character, or a part that reads as a line number, is \
             named on standard error, and fails the command \
-            under --fail-on; a sonar report, which is JSON, can name any.
+            under --fail-on; a sonar report, which is JSON, can name any. \
+            A file the diff shows as binary has no lines to match, so its \
+            diagnostics are kept whatever their line, and it is named on \
+            standard error.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -100,7 +103,11 @@ struct Filter: ParsableCommand {
     }
 
     func run() throws {
-        let changes = try ChangedLineNumbers(streamingFrom: diff)
+        let streamed = try StreamedChanges(streamingFrom: diff)
+        // A binary file's changed lines aren't known, so all of its
+        // diagnostics are kept.
+        let every = streamed.binaryPaths.map { ($0, LineRangeSet([1...Int.max])) }
+        let changes = ChangedLineNumbers(files: streamed.lineNumbers.files.merging(every) { _, all in all })
         var logParser = tool.makeParser()
         try forEachChunk(ofInput: logPath) { logParser.consume($0) }
         let matched = DiagnosticMatcher.match(
@@ -113,6 +120,12 @@ struct Filter: ParsableCommand {
         // so say so rather than print nothing for it. A Sonar report is
         // JSON, which carries any path.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
+        streamed.binaryPaths.forEach { path in
+            writeError(readable("""
+                steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
+                its diagnostics are kept whatever their line
+                """))
+        }
         unreadable.forEach { path in
             writeError(readable("""
                 steward: a log can't name '\(path)' so that its diagnostics are found; \

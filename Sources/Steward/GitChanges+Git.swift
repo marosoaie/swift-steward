@@ -16,7 +16,7 @@ extension GitChanges {
             throw ContextError.noMergeBase(base: base, head: head, isShallow: try await git.isShallow())
         }
         // Three lines of context, as GitHub shows, whatever `diff.context` says.
-        let diff = try await git.diff(
+        let binaryDiff = try await git.diff(
             from: mergeBase,
             to: head,
             attributesFrom: mergeBase,
@@ -24,6 +24,12 @@ extension GitChanges {
             into: Diff.Collector(),
             parsing: .fullModel
         ).diff
+        let (diff, binaryByAttributes) = try await Self.readingText(
+            in: binaryDiff,
+            mergeBase: mergeBase,
+            head: head,
+            git: git
+        )
         // Oldest first, and a commit never before its parents.
         let log = try await git.output([
             "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--date-order", "--reverse",
@@ -34,6 +40,7 @@ extension GitChanges {
             try await Self.requireUncut(commits, base: base, head: head, git: git)
         }
         self.init(diff: diff, commits: commits, mergeBase: mergeBase, head: head)
+        filesBinaryByAttributes = binaryByAttributes
     }
 
     /// Throws `ContextError.truncatedHistory` unless the shallow clone's

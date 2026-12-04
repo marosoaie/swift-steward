@@ -68,8 +68,8 @@ struct DiagnosticsRuleRepositoryTests {
             warning("moved.swift", 5, "changed 5"),
         ])
         #expect(log.first == """
-            SwiftLint output reports/swiftlint.log: 8 diagnostics, 4 on changed lines, 2 dropped for lines the head \
-            commit doesn't have
+            SwiftLint output reports/swiftlint.log: 8 diagnostics, 4 on changed lines, 1 elsewhere in changed files, \
+            2 dropped for lines the head commit doesn't have
             """)
     }
 
@@ -85,7 +85,10 @@ struct DiagnosticsRuleRepositoryTests {
             "moved.swift:5:1: warning: changed 5 (r)",
         ], builtAt: byName ? "pr-head" : fixture.head)
         #expect(findings == [warning("a.swift", 10, "changed 10"), warning("moved.swift", 5, "changed 5")])
-        let counts = "3 diagnostics, 2 on changed lines, 0 dropped for lines the head commit doesn't have"
+        let counts = """
+            3 diagnostics, 2 on changed lines, 1 elsewhere in changed files, 0 dropped for lines the head commit \
+            doesn't have
+            """
         #expect(log.first == "SwiftLint output reports/swiftlint.log: \(counts)")
     }
 

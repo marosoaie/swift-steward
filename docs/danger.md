@@ -822,7 +822,16 @@ at the edge:
   the workspace is tried as
   given and with its symbolic links resolved. A changed file whose path
   a log can't name so as to be read back is a failure, unless every
-  source is a Sonar report.
+  source is a Sonar report. Before the lexical reading, a path naming a
+  file in the checkout is read as the system reads it, its symbolic
+  links followed (question 106), so a diagnostic through an untouched
+  link lands on its target's changed lines.
+  Where a file's changed lines aren't known, the rule keeps every
+  diagnostic in it (question 106): a file the pull request adds, one git
+  shows as binary for what it holds, one the line map can't map, and a
+  path through a link the pull request adds or changes. The log counts,
+  besides the matched and the dropped, the diagnostics elsewhere in
+  files with changed lines.
   A diagnostic at or above `failingOn:` is a failure, as one fails
   `filter --fail-on`; below it, a warning is a warning and a note a
   message. The default, `.error`, fails on errors alone, and `.warning`
@@ -1976,6 +1985,29 @@ views, for the maintainer to overturn in review.
      `invalidComponent` before it went public, and `unescapedBracket`'s
      doc comment says it may retire once classes come.
      `PathPattern.description` became a `let`.
+106. **Changed lines a diff doesn't show (S2, S3). Decided 2026-12-04,
+     checked by Fable.** Git diffs some text files as binary, and a
+     binary file shows no lines, so the rules that read changed lines
+     found none in it. `GitChanges` diffs such a file again with
+     `--text` when its head contents are UTF-8 of at most 1 MiB, with
+     the old path too for a rename and `--literal-pathspecs`; one the
+     merge base's `.gitattributes` mark `-diff` or `binary` (one `git
+     check-attr --source=<merge base>`) stays binary, as the base
+     decided. The built-in rule keeps every diagnostic where a file's
+     changed lines aren't known: a file the pull request adds, whose
+     every line is its own (a diagnostic past its end included); a file
+     that stays binary for what it holds; a changed file the line map
+     can't map; and a path through a link the pull request adds or
+     changes, or through a directory one. Otherwise a path naming a file
+     in the checkout is read with its links followed, kept when it stays
+     under the workspace, so an untouched link's diagnostics land on its
+     target's changed lines. So the rule reports more than before.
+     `steward filter` can't diff again, so it keeps the diagnostics of a
+     file the diff it's given shows as binary, and says so on standard
+     error. A summary line counting the diagnostics off the changed
+     lines was considered and left out: it would show on every pull
+     request that touches a file with old warnings; the count is in the
+     log instead.
 
 ## Checks
 

@@ -306,6 +306,9 @@ let kept = DiagnosticMatcher.match(
   so a path with `..` is also matched as written, by suffix: a file named
   by what follows the last `..` is a candidate whatever the link. A link
   to a deeper directory isn't followed.
+- A file the diff shows as binary has no changed lines to match, so
+  every diagnostic in such a file is kept, whatever its line, and the
+  file is named on standard error.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line

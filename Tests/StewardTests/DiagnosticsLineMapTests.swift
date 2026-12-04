@@ -118,6 +118,67 @@ struct DiagnosticsLineMapTests {
         #expect(matches.dropped == 1)
     }
 
+    @Test("a changed file the line map can't map keeps its diagnostics at their built lines; an unchanged one doesn't")
+    func unmappedFile() {
+        // The base changed both files, which git diffs as binary, so no
+        // line of either maps.
+        var parser = DiffEventParser(consumer: LineMap.Collector())
+        parser.consume("""
+            diff --git a/n.swift b/n.swift
+            index 1111111..2222222 100644
+            Binary files a/n.swift and b/n.swift differ
+            diff --git a/u.swift b/u.swift
+            index 3333333..4444444 100644
+            Binary files a/u.swift and b/u.swift differ
+
+            """)
+        let matches = ChangedLineDiagnostics.matched(
+            [diagnostic("/w/n.swift", 7), diagnostic("/w/u.swift", 7)],
+            lineMap: parser.finalize().map,
+            changes: ChangedLineNumbers(files: ["n.swift": LineRangeSet([3...3])]),
+            workspace: "/w"
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["n.swift:7"])
+        #expect(matches.dropped == 1)
+    }
+
+    @Test("a file kept whole, such as one the pull request adds, keeps a diagnostic past its changed lines")
+    func wholeFile() {
+        let changes = ChangedLineNumbers(files: [
+            "added.swift": LineRangeSet([1...3]),
+            "edited.swift": LineRangeSet([2...2]),
+        ])
+        let diagnostics = [diagnostic("added.swift", 9), diagnostic("edited.swift", 9), diagnostic("binary.swift", 4)]
+        let plain = ChangedLineDiagnostics.matched(diagnostics, lineMap: .identity, changes: changes, workspace: "/w")
+        let kept = ChangedLineDiagnostics.matched(
+            diagnostics,
+            lineMap: .identity,
+            changes: changes,
+            workspace: "/w",
+            wholeFiles: ["added.swift", "binary.swift"]
+        )
+        #expect(plain.onChangedLines.isEmpty)
+        #expect(plain.offChangedLines == 2)
+        #expect(kept.onChangedLines.map { "\($0.path):\($0.line)" } == ["added.swift:9", "binary.swift:4"])
+        #expect(kept.offChangedLines == 1)
+    }
+
+    @Test("a diagnostic through a link the pull request adds or changes is kept at the path the log gives")
+    func throughChangedLink() {
+        let matches = ChangedLineDiagnostics.matched(
+            [
+                diagnostic("/w/App/e.swift", 2),
+                diagnostic("/w/App/Extra/x.swift", 5),
+                diagnostic("/w/App/Extras/y.swift", 5),
+            ],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["App/e.swift": LineRangeSet([1...1])]),
+            workspace: "/w",
+            links: ["App/e.swift", "App/Extra"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["App/Extra/x.swift:5", "App/e.swift:2"])
+    }
+
     @Test("line numbers at the extremes neither trap nor match", arguments: [Int.min, -1, 0, Int.max])
     func extremeLines(line: Int) {
         let matches = ChangedLineDiagnostics.matched(

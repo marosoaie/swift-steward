@@ -26,6 +26,25 @@ struct DiagnosticPathResolverTests {
         #expect(resolver.resolve("/ci/MyFoo.swift").isEmpty)
     }
 
+    @Test("a path the checkout resolves, its links followed, is that file; one it doesn't is read lexically")
+    func realPathInCheckout() {
+        // As if `include/a.h` were a link to `src/a.h` in the checkout.
+        let real: @Sendable (String) -> String? = { path in
+            ["/ci/include/a.h": "src/a.h", "include/a.h": "src/a.h"][path]
+        }
+        var resolver = DiagnosticPathResolver(
+            paths: ["src/a.h", "include/a.h"],
+            repoRoots: ["/ci"],
+            existsInCheckout: { _ in true },
+            realPathInCheckout: real
+        )
+        #expect(resolver.resolve("/ci/include/a.h") == ["src/a.h"])
+        #expect(resolver.resolve("include/a.h") == ["src/a.h"])
+        #expect(resolver.resolve("/ci/lib/../include/a.h") == ["include/a.h"])
+        #expect(resolver.lexicalPath(of: "/ci/lib/../include/a.h") == "include/a.h")
+        #expect(resolver.lexicalPath(of: "/elsewhere/./a.h") == "/elsewhere/a.h")
+    }
+
     @Test("the repository root is stripped first, with or without its trailing slash")
     func repositoryRoot() {
         var withSlash = DiagnosticPathResolver(paths: Self.paths, repoRoots: ["/ci/checkout/"])
