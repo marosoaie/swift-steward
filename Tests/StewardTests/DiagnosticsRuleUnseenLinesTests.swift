@@ -1,3 +1,4 @@
+import BuildLogKit
 import Foundation
 import GitDiffKit
 @testable import Steward
@@ -13,7 +14,9 @@ struct DiagnosticsRuleUnseenLinesTests {
 
     /// A repository whose pull request edits `a.swift`, adds `b.swift` and
     /// a name with pathspec magic, edits `latin.c`, which isn't UTF-8, and
-    /// renames and edits `r.swift`, so that git diffs each as binary; edits
+    /// renames and edits `r.swift`, so that git diffs each as binary;
+    /// renames `Api.generated.swift`, which the base marks `-diff`, and
+    /// adds to it; shrinks `big.swift`, past the limit at the base; edits
     /// `gen.swift`, which the
     /// base's attributes mark `-diff`, edits `src/x.h`, which the untouched
     /// link `include/x.h` names, and adds a link to a file and one to a
@@ -30,7 +33,9 @@ struct DiagnosticsRuleUnseenLinesTests {
             let lines = (1...5).map { "let v\($0) = \($0)\n" }
             try repository.write(lines.joined(), to: "a.swift")
             try repository.write("let g = 1\nlet h = 2\nlet i = 3\n", to: "gen.swift")
-            try repository.write("gen.swift -diff\n", to: ".gitattributes")
+            try repository.write("gen.swift -diff\n*.generated.swift -diff\n", to: ".gitattributes")
+            try repository.write(lines.joined() + lines.joined(), to: "Api.generated.swift")
+            try repository.write(String(repeating: "let big = 1\n", count: 100_000), to: "big.swift")
             try repository.write((1...5).map { "int x\($0);\n" }.joined(), to: "src/x.h")
             try repository.write("one\ntwo\nthree\n", to: "Other/payload.txt")
             // Not UTF-8, as a Latin-1 C file isn't.
@@ -47,6 +52,11 @@ struct DiagnosticsRuleUnseenLinesTests {
             try repository.write(Data("int a; /* \0 */\nint caf".utf8) + Data([0xE9]) + Data(";\n".utf8), to: "latin.c")
             try repository.write("let c = 1 // \u{0}\n", to: ":(glob)c*.swift")
             try repository.git(["mv", "r.swift", "moved.swift"])
+            // Renamed away from a path the base marks `-diff`, and added to.
+            try repository.git(["mv", "Api.generated.swift", "Api.swift"])
+            try repository.write(lines.joined() + lines.joined() + "let added = 1\n", to: "Api.swift")
+            // Large on the base's side only.
+            try repository.write("let small = 1 // \u{0}\n", to: "big.swift")
             var moved = lines
             moved[1] = "let v2 = 22 // \u{0}\n"
             try repository.write(moved.joined(), to: "moved.swift")
@@ -107,11 +117,14 @@ struct DiagnosticsRuleUnseenLinesTests {
         #expect(changed.files["b.swift"] == LineRangeSet([1...3]))
         #expect(changed.files[":(glob)c*.swift"] == LineRangeSet([1...1]))
         #expect(changed.files["moved.swift"] == LineRangeSet([2...2]))
-        #expect(changes.renamedFiles == [GitChanges.Rename(from: "r.swift", to: "moved.swift")])
+        #expect(changes.renamedFiles.contains(GitChanges.Rename(from: "r.swift", to: "moved.swift")))
+        #expect(changes.renamedFiles.contains(GitChanges.Rename(from: "Api.generated.swift", to: "Api.swift")))
+        #expect(changed.files["Api.swift"] == LineRangeSet([11...11]))
+        #expect(changes.file(at: "big.swift")?.header.isBinary == true)
         #expect(changes.file(at: "latin.c")?.header.isBinary == true)
         #expect(changes.file(at: "gen.swift")?.header.isBinary == true)
         #expect(changes.filesBinaryByAttributes == ["gen.swift"])
-        #expect(changes.filesBinaryByContent == ["latin.c"])
+        #expect(changes.filesBinaryByContent == ["big.swift", "latin.c"])
         #expect(changes.changedLinks == ["Sources/App/e.swift", "Sources/App/Extra"])
     }
 
@@ -127,7 +140,7 @@ struct DiagnosticsRuleUnseenLinesTests {
 
             """
         }
-        let calls = GitChanges.calls(for: Diff(diff: renames.joined()).files)
+        let calls = GitChanges.calls(for: Diff(diff: renames.joined()).files.map { ($0, 0) })
         #expect(calls.map(\.count) == [2_000, 1_000])
         let pairs = calls.flatMap { call in
             stride(from: 0, to: call.count, by: 2).map { (call[$0], call[$0 + 1]) }
@@ -138,7 +151,65 @@ struct DiagnosticsRuleUnseenLinesTests {
             let path = "\(long)\(index)"
             return "diff --git a/\(path) b/\(path)\nBinary files a/\(path) and b/\(path) differ\n"
         }
-        #expect(GitChanges.calls(for: Diff(diff: longNames.joined()).files).map(\.count) == [1, 1, 1])
+        #expect(GitChanges.calls(for: Diff(diff: longNames.joined()).files.map { ($0, 0) }).map(\.count) == [1, 1, 1])
+        let sized = Diff(diff: renames.prefix(3).joined()).files.map { ($0, GitChanges.contentBytesPerCall / 2) }
+        #expect(GitChanges.calls(for: sized).map(\.count) == [4, 2])
+    }
+
+    @Test("a name that isn't UTF-8, or is decomposed, is read again by its bytes")
+    func namesByBytes() async throws {
+        let repository = try TestRepository()
+        defer { repository.remove() }
+        let base = try repository.commit("Start", at: Self.time)
+        let contents = Array("let a = 1 // \u{0}\nlet b = 2\n".utf8)
+        let notUTF8: [UInt8] = Array("a".utf8) + [0xFF] + Array(".swift".utf8)
+        let decomposed = Array("nai\u{0308}ve.swift".utf8)
+        let head = try repository.commit(
+            [
+                .file(notUTF8, contents, in: repository),
+                .file(decomposed, contents, in: repository),
+                .file(Array("a\u{FFFD}.swift".utf8), Array("let other = 1 // \u{0}\n".utf8), in: repository),
+            ],
+            "Add files",
+            at: Self.time + 100
+        )
+        let changes = try await GitChanges(base: base, head: head, git: Git(directory: repository.path))
+        #expect(!changes.diff.files.contains { $0.header.isBinary })
+        let lines = changes.diff.files.map { file in
+            (file.header.newPath?.bytes ?? [], file.lines.count { $0.info.kind == .addition })
+        }
+        #expect(lines.first { $0.0 == notUTF8 }?.1 == 2)
+        #expect(lines.first { $0.0 == decomposed }?.1 == 2)
+        #expect(lines.first { $0.0 == Array("a\u{FFFD}.swift".utf8) }?.1 == 1)
+    }
+
+    @Test("a path through `..` that names an untouched file in the checkout doesn't land on a changed namesake")
+    func dotDotToUntouchedFile() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("lib/src"),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("lib/include"),
+            withIntermediateDirectories: true
+        )
+        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("lib/include/a.h"))
+        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("a.h"))
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(
+                path: "\(workspace.path)/lib/src/../include/a.h",
+                line: 3,
+                column: nil,
+                severity: .warning,
+                message: "m"
+            )],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["a.h": LineRangeSet([3...3])]),
+            workspace: workspace.path
+        )
+        #expect(matches.onChangedLines.isEmpty)
     }
 
     @Test("diagnostics in text git took for binary, in added files and through changed links are found")
