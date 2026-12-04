@@ -88,7 +88,12 @@ package struct DiagnosticPathResolver: Sendable {
         // the lexical reading can't know: the path as written is matched
         // too, so a file named by what follows the last `..` is a candidate.
         guard logPath.split(separator: "/").contains("..") else { return lexical }
-        return Set(lexical).union(candidates(for: logPath)).sorted()
+        return Set(lexical).union(candidates(for: Self.withoutDots(logPath))).sorted()
+    }
+
+    /// `path` with its `.` and empty components dropped and its `..` kept.
+    package static func withoutDots(_ path: String) -> String {
+        (path.hasPrefix("/") ? "/" : "") + path.split(separator: "/").filter { $0 != "." }.joined(separator: "/")
     }
 
     /// The known paths `logPath` names: what follows a root, when known;
