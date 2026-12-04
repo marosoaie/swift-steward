@@ -1,5 +1,6 @@
 import BuildLogKit
 import DiffDiagnostics
+import Foundation
 import GitDiffKit
 @testable import Steward
 import Testing
@@ -164,16 +165,23 @@ struct DiagnosticsLineMapTests {
     }
 
     @Test("a diagnostic through a link the pull request adds or changes is kept at the path the log gives")
-    func throughChangedLink() {
+    func throughChangedLink() throws {
+        // The checkout has what leads to the links, as a head checkout does.
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("App"),
+            withIntermediateDirectories: true
+        )
         let matches = ChangedLineDiagnostics.matched(
             [
-                diagnostic("/w/App/e.swift", 2),
-                diagnostic("/w/App/Extra/x.swift", 5),
-                diagnostic("/w/App/Extras/y.swift", 5),
+                diagnostic("\(workspace.path)/App/e.swift", 2),
+                diagnostic("\(workspace.path)/App/Extra/x.swift", 5),
+                diagnostic("\(workspace.path)/App/Extras/y.swift", 5),
             ],
             lineMap: .identity,
             changes: ChangedLineNumbers(files: ["App/e.swift": LineRangeSet([1...1])]),
-            workspace: "/w",
+            workspace: workspace.path,
             links: ["App/e.swift", "App/Extra"]
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["App/Extra/x.swift:5", "App/e.swift:2"])

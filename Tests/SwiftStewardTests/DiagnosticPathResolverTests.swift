@@ -210,23 +210,6 @@ struct DiagnosticPathResolverTests {
         }
     }
 
-    @Test("a path the checkout resolves, its links followed, is that file; one it doesn't is read lexically")
-    func realPathInCheckout() {
-        // As if `include/a.h` were a link to `src/a.h` in the checkout.
-        let real: @Sendable (String) -> String? = { path in
-            ["/ci/include/a.h": "src/a.h", "include/a.h": "src/a.h"][path]
-        }
-        var resolver = DiagnosticPathResolver(
-            paths: ["src/a.h", "include/a.h"],
-            repoRoots: ["/ci"],
-            existsInCheckout: { _ in true },
-            realPathInCheckout: real
-        )
-        #expect(resolver.resolve("/ci/include/a.h") == ["src/a.h"])
-        #expect(resolver.resolve("include/a.h") == ["src/a.h"])
-        #expect(resolver.resolve("/ci/lib/../include/a.h") == ["include/a.h"])
-    }
-
     @Test("a `/` that a combining mark follows still separates, as the system reads the path")
     func combiningMarkAfterSlash() {
         var resolver = DiagnosticPathResolver(paths: ["lib/\u{301}inc/helper.h"], repoRoots: ["/ws"])

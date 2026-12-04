@@ -1993,7 +1993,10 @@ views, for the maintainer to overturn in review.
      the old path too for a rename and `--literal-pathspecs`; one the
      merge base's `.gitattributes` mark `-diff` or `binary` (one `git
      check-attr --source=<merge base>`) stays binary, as the base
-     decided. The built-in rule keeps every diagnostic where a file's
+     decided. A UTF-8 file that stays binary anyway, because its base
+     side is over the limit or the second diff pairs its rename
+     otherwise, has every line changed for `Rule.changedFiles`. The
+     built-in rule keeps every diagnostic where a file's
      changed lines aren't known: a file the pull request adds, whose
      every line is its own (a diagnostic past its end included); a file
      that stays binary for what it holds; a changed file the line map
@@ -2001,7 +2004,10 @@ views, for the maintainer to overturn in review.
      changes, or through a directory one. Otherwise a path naming a file
      in the checkout is read with its links followed, kept when it stays
      under the workspace, so an untouched link's diagnostics land on its
-     target's changed lines. So the rule reports more than before.
+     target's changed lines; the walk stops at a place the checkout
+     doesn't have, and a path from another checkout is matched against
+     the links in one pass, so a log path costs time in proportion to
+     its length. So the rule reports more than before.
      `steward filter` can't diff again, so it keeps the diagnostics of a
      file the diff it's given shows as binary, and says so on standard
      error. A summary line counting the diagnostics off the changed

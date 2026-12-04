@@ -215,7 +215,11 @@ struct DiagnosticsRuleUnseenLinesTests {
             "Moved/file.swift:2:1: warning: through a moved link (r)",
             "Moved/dir/payload.txt:3:1: warning: through a moved directory link (r)",
         ])
-        #expect(findings == [
+        // The name with pathspec magic starts with a colon, which no log
+        // from the top level can carry.
+        #expect(findings.first?.kind == .failure)
+        #expect(findings.first?.text.hasSuffix("\n`:(glob)c*.swift`") == true)
+        #expect(findings.dropFirst().elementsEqual([
             warning("Moved/dir/payload.txt", 3, "through a moved directory link"),
             warning("Moved/file.swift", 2, "through a moved link"),
             warning("Sources/App/Extra/payload.txt", 3, "through an added directory link"),
@@ -225,7 +229,7 @@ struct DiagnosticsRuleUnseenLinesTests {
             warning("b.swift", 9, "past the added file's end"),
             warning("latin.c", 2, "in a file that stays binary"),
             warning("src/x.h", 3, "through an untouched link"),
-        ])
+        ]))
         #expect(log.first == """
             SwiftLint output reports/swiftlint.log: 13 diagnostics, 9 on changed lines, 2 elsewhere in changed \
             files, 0 dropped for lines the head commit doesn't have

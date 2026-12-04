@@ -101,4 +101,32 @@ struct DiagnosticsRuleLinkPathTests {
         )
         #expect(matches.onChangedLines.isEmpty)
     }
+
+    @Test("long log paths take linear time against a changed link")
+    func longPaths() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("a"),
+            withIntermediateDirectories: true
+        )
+        let paths = [
+            String(repeating: "a/../", count: 800) + "x.swift",
+            "/q/" + String(repeating: "a/", count: 2_000) + "x.swift",
+            String(repeating: "a/", count: 40_000) + "x.swift",
+        ]
+        let clock = ContinuousClock()
+        let start = clock.now
+        let matches = ChangedLineDiagnostics.matched(
+            paths.map { Diagnostic(path: $0, line: 2, column: nil, severity: .warning, message: "m") },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["App/Extra": LineRangeSet([1...1])]),
+            workspace: workspace.path,
+            links: ["App/Extra"]
+        )
+        // Each took minutes when the checks grew with the path's square or
+        // cube.
+        #expect(clock.now - start < .seconds(5))
+        #expect(matches.onChangedLines.isEmpty)
+    }
 }

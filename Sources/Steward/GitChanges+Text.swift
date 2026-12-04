@@ -17,7 +17,8 @@ extension GitChanges {
     /// too when it isn't UTF-8, when either side is more than
     /// `FileContents.defaultLimit` bytes or isn't a regular file, so the
     /// text diff stays as small as the files, or when its second diff
-    /// doesn't make the same change.
+    /// doesn't make the same change; `Rule.changedFiles` then counts every
+    /// line of one that is UTF-8 as changed.
     ///
     /// Paths reach git byte for byte and literally (`--literal-pathspecs`,
     /// and on macOS without composing a decomposed name), a renamed file's

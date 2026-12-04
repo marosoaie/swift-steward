@@ -118,9 +118,11 @@ extension ChangedLineDiagnostics {
         workspace: String
     ) -> [String: String] {
         guard !links.isEmpty else { return [:] }
+        let matcher = ComponentMatcher(links)
         return Dictionary(
             Set(diagnostics.compactMap(\.path)).compactMap { path in
-                placeThroughLink(path, links: links, resolver: resolver, workspace: workspace).map { (path, $0) }
+                placeThroughLink(path, links: links, matcher: matcher, resolver: resolver, workspace: workspace)
+                    .map { (path, $0) }
             },
             uniquingKeysWith: { first, _ in first }
         )
@@ -131,49 +133,53 @@ extension ChangedLineDiagnostics {
     /// the path from the repository's top level. A path in the checkout is
     /// walked as the system walks it; one from another checkout counts
     /// when a link is part of it, on component boundaries, as the suffix
-    /// match reads such a path.
+    /// match reads such a path, found by `matcher`, which holds `links`.
     private static func placeThroughLink(
         _ logPath: String,
         links: Set<String>,
+        matcher: ComponentMatcher,
         resolver: DiagnosticPathResolver,
         workspace: String
     ) -> String? {
         if let path = resolver.pathFromRoot(of: logPath) {
-            let root = URL(fileURLWithPath: workspace, isDirectory: true)
-            return walksThroughLink(path, links: links, in: root) ? DiagnosticPathResolver.normalized(path) : nil
+            return walksThroughLink(path, links: links, in: workspace) ? DiagnosticPathResolver.normalized(path) : nil
         }
-        let components = DiagnosticPathResolver.normalized(logPath).split(separator: "/")
-        return components.indices.first { start in
-            components[start...].indices.contains { links.contains(components[start...$0].joined(separator: "/")) }
-        }
-        .map { components[$0...].joined(separator: "/") }
+        let components = DiagnosticPathResolver.components(of: DiagnosticPathResolver.normalized(logPath))
+        return matcher.firstStart(in: components).map { components[$0...].joined(separator: "/") }
     }
 
-    /// Whether `path`, from the checkout at `root`, goes through one of
-    /// `links` as the system walks it: a component at a time, each `..`
+    /// Whether `path`, from the checkout at `workspace`, goes through one
+    /// of `links` as the system walks it: a component at a time, each `..`
     /// back from where the walk is, through the checkout's own links to
-    /// where they lead, at most 40 of them, and never above `root`.
-    private static func walksThroughLink(_ path: String, links: Set<String>, in root: URL) -> Bool {
-        var pending = path.split(separator: "/").map(String.init)
-        var walked: [String] = []
+    /// where they lead, at most 40 of them, and never above the checkout.
+    /// A place the checkout doesn't have ends the walk, since nothing
+    /// below it can be a link. Each step reads one place.
+    private static func walksThroughLink(_ path: String, links: Set<String>, in workspace: String) -> Bool {
+        let root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
+        // The components still to walk, the next one last, and the places
+        // walked, from the top level, the current one last.
+        var pending = Array(DiagnosticPathResolver.components(of: path).reversed())
+        var places: [String] = []
         var hops = 0
         // Imperative: each step depends on what the checkout holds.
-        while !pending.isEmpty {
-            let component = pending.removeFirst()
+        while let component = pending.popLast() {
+            if component == "." { continue }
             if component == ".." {
-                guard walked.popLast() != nil else { return false }
+                guard places.popLast() != nil else { return false }
                 continue
             }
-            walked.append(component)
-            let place = walked.joined(separator: "/")
+            let place = places.last.map { $0 + "/" + component } ?? String(component)
             if links.contains(place) { return true }
-            guard let target = try? FileManager.default.destinationOfSymbolicLink(
-                atPath: root.appendingPathComponent(place).path
-            ) else { continue }
-            hops += 1
-            guard hops <= 40, !target.hasPrefix("/") else { return false }
-            walked.removeLast()
-            pending = target.split(separator: "/").map(String.init).filter { $0 != "." } + pending
+            switch CheckoutEntry(at: root + "/" + place) {
+            case .missing:
+                return false
+            case .other:
+                places.append(place)
+            case .link(let target):
+                hops += 1
+                guard hops <= 40, !target.hasPrefix("/") else { return false }
+                pending += DiagnosticPathResolver.components(of: target).reversed()
+            }
         }
         return false
     }
