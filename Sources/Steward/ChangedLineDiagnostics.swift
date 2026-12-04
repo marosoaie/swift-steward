@@ -223,7 +223,8 @@ enum ChangedLineDiagnostics {
 
     /// A failure naming the files the pull request adds lines to whose paths
     /// a log can't name so as to be read back, one with a line feed, an
-    /// escape character, or a part that reads as a line number, or nil when there are none or every source is a Sonar
+    /// escape character, or a part that reads as a line number, or starts
+    /// with `:`, or nil when there are none or every source is a Sonar
     /// report, whose JSON carries any path. A diagnostic in such a file goes
     /// to another path or to none, so the rule can't tell whether one is on
     /// its changed lines.
@@ -236,7 +237,7 @@ enum ChangedLineDiagnostics {
         let subject = """
             A build log can't name these files so that their diagnostics are found, so Steward can't tell \
             whether any is on the lines the pull request adds: each path holds a line feed, an escape \
-            character, or a part that reads as a diagnostic's line number. Rename them.
+            character, or a part that reads as a diagnostic's line number, or starts with a colon. Rename them.
             """
         return .failure(([subject] + listed + more).joined(separator: "\n"))
     }

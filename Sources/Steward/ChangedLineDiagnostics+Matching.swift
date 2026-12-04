@@ -10,9 +10,11 @@ extension ChangedLineDiagnostics {
     /// the line map knows, so a file the base renamed is found under its
     /// built path. Its head path, which the built commit doesn't have, is
     /// matched only when a log names it exactly: a log from the built
-    /// commit that ends with it names another file. Once `workspace` is
-    /// stripped, as given or with its symbolic links resolved, a path
-    /// naming a file in the checkout is that file; any other resolves as
+    /// commit that ends with it names another file. A path naming a file in
+    /// the checkout, its symbolic links followed and each `..` taken as the
+    /// system takes it, is that file, and so is one that names it once
+    /// `workspace` is stripped, as given or with its symbolic links
+    /// resolved; any other resolves as
     /// `steward filter --repo-root <workspace>` resolves it, to every known
     /// path it ends with, each checked.
     static func matched(

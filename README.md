@@ -315,7 +315,7 @@ let kept = DiagnosticMatcher.match(
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
-  number (`notes.txt:7`), is named on standard error,
+  number (`notes.txt:7`), or starting with `:`, is named on standard error,
   and fails the command under `--fail-on`. A `--tool sonar` report is JSON,
   which can name any path.
 - Duplicate diagnostics are collapsed on their complete value — same

@@ -12,7 +12,8 @@ import Foundation
 /// symbolic link, though, `..` climbs from the link's target, so a path
 /// with `..` is matched as written too, by suffix: a file whose path is
 /// what follows the last `..` is then a candidate whatever the link. A
-/// link to a deeper directory isn't followed.
+/// link to a deeper directory isn't followed, unless the caller can follow
+/// it (below).
 /// It then resolves to itself, once a repository root is stripped from its
 /// start, when that is one of the known paths. Otherwise it resolves to
 /// every known path it ends with, aligned on a `/` so that `Bar.swift`
@@ -71,7 +72,7 @@ package struct DiagnosticPathResolver: Sendable {
     package func pathFromRoot(of logPath: String) -> String? {
         let path = Self.withoutDots(logPath)
         if let root = roots.first(where: { path.hasPrefix($0) }) { return String(path.dropFirst(root.count)) }
-        return path.hasPrefix("/") ? nil : path
+        return Self.isAbsolute(path) ? nil : path
     }
 
     /// The known paths `logPath` names: one, when it names it exactly, and
@@ -90,13 +91,24 @@ package struct DiagnosticPathResolver: Sendable {
         // After a symbolic link, `..` climbs from the link's target, which
         // the lexical reading can't know: the path as written is matched
         // too, so a file named by what follows the last `..` is a candidate.
-        guard logPath.split(separator: "/").contains("..") else { return lexical }
+        guard Self.components(of: logPath).contains("..") else { return lexical }
         return Set(lexical).union(candidates(for: Self.withoutDots(logPath))).sorted()
     }
 
     /// `path` with its `.` and empty components dropped and its `..` kept.
     package static func withoutDots(_ path: String) -> String {
-        (path.hasPrefix("/") ? "/" : "") + path.split(separator: "/").filter { $0 != "." }.joined(separator: "/")
+        (isAbsolute(path) ? "/" : "") + components(of: path).filter { $0 != "." }.joined(separator: "/")
+    }
+
+    /// The parts of `path` between its `/`s, split as the system splits
+    /// it, by byte: a `/` that a combining mark follows, which with it is
+    /// one `Character`, still separates.
+    package static func components(of path: String) -> [Substring] {
+        path.unicodeScalars.split(separator: "/").map { Substring($0) }
+    }
+
+    private static func isAbsolute(_ path: String) -> Bool {
+        path.utf8.first == UInt8(ascii: "/")
     }
 
     /// The known paths `logPath` names: what follows a root, when known;
@@ -118,8 +130,8 @@ package struct DiagnosticPathResolver: Sendable {
     /// it stays in a relative path and goes in an absolute one, as at `/`,
     /// so a path never climbs above where it starts.
     package static func normalized(_ path: String) -> String {
-        let isAbsolute = path.hasPrefix("/")
-        let components = path.split(separator: "/").reduce(into: [Substring]()) { kept, component in
+        let isAbsolute = isAbsolute(path)
+        let components = components(of: path).reduce(into: [Substring]()) { kept, component in
             switch component {
             case ".":
                 break
@@ -152,20 +164,27 @@ package struct DiagnosticPathResolver: Sendable {
     }
 
     /// Whether a line-oriented log that names `path` can't be read back as
-    /// naming it: whether a diagnostic line naming it, with a column or
-    /// without one, as SwiftLint writes a violation that has none, doesn't
-    /// parse to that path. So it is when the path holds a line feed, which
-    /// ends the log's line, an escape character, which starts a terminal
-    /// escape that is removed with what follows, or a part that reads as a
-    /// diagnostic's place and severity (`:<line>: warning:`), or as its
-    /// line (`notes.txt:7`), where the parser ends the path. A diagnostic in
-    /// such a file goes to another path or to none, so it can't be matched
-    /// to the file's lines.
+    /// naming it: whether a diagnostic line naming it, absolute or from the
+    /// top level, with a column or without one, as SwiftLint writes a
+    /// violation that has none, doesn't parse to that path. So it is when
+    /// the path holds a line feed, which ends the log's line, an escape
+    /// character, which starts a terminal escape that is removed with what
+    /// follows, or a part that reads as a diagnostic's place and severity
+    /// (`:<line>: warning:`), or as its line (`notes.txt:7`), where the
+    /// parser ends the path, or when it starts with `:`, where no path
+    /// starts. A diagnostic in such a file goes to another path or to none,
+    /// so it can't be matched to the file's lines.
     package static func isUnreadableInLogs(_ path: String) -> Bool {
-        ["1:1", "1"].contains { place in
-            var parser = ClangStyleLogParser()
-            parser.consume("/\(path):\(place): warning: w\n")
-            return parser.finalize().map(\.path) != ["/\(path)"]
+        // Printable ASCII without a colon is read back whole, each byte a
+        // character of its own, without a parser and its regex for each.
+        guard !path.utf8.allSatisfy({ (0x20...0x7E).contains($0) && $0 != UInt8(ascii: ":") }) else {
+            return false
         }
+        let spellings = ["/\(path)", path]
+        var parser = ClangStyleLogParser()
+        for spelling in spellings {
+            parser.consume("\(spelling):1:1: warning: w\n\(spelling):1: warning: w\n")
+        }
+        return parser.finalize().map(\.path) != spellings.flatMap { [$0, $0] }
     }
 }

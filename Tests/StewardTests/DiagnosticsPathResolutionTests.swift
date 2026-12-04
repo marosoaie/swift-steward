@@ -150,4 +150,46 @@ struct DiagnosticsPathResolutionTests {
         )
         #expect(locations(matches.onChangedLines) == ["Foo.swift:2"])
     }
+
+    @Test("a path through `..` that names an untouched file doesn't land on a changed namesake")
+    func dotDotToUntouchedFile() throws {
+        let checkout = try Checkout()
+        defer { checkout.remove() }
+        // `Other/Sub/../Foo.swift` is the untouched `Other/Foo.swift`.
+        try FileManager.default.createDirectory(atPath: "\(checkout.path)/Other/Sub", withIntermediateDirectories: true)
+
+        let matches = ChangedLineDiagnostics.matched(
+            [diagnostic("\(checkout.path)/Other/Sub/../Foo.swift", 2)],
+            lineMap: .identity,
+            changes: Self.changes,
+            workspace: checkout.path
+        )
+        #expect(matches.onChangedLines.isEmpty)
+    }
+
+    @Test("a path whose `..` follows a link to a deeper directory lands on the file the system opens")
+    func dotDotAfterDeepLink() throws {
+        let checkout = try Checkout()
+        defer { checkout.remove() }
+        // `Other/deep/..` is `a/b`, where the lexical reading gives `Other`.
+        try FileManager.default.createDirectory(atPath: "\(checkout.path)/a/b/c", withIntermediateDirectories: true)
+        try Data("let deep = 1\n".utf8).write(to: URL(fileURLWithPath: "\(checkout.path)/a/b/Foo.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: "\(checkout.path)/Other/deep",
+            withDestinationPath: "../a/b/c"
+        )
+        let logPath = "\(checkout.path)/Other/deep/../Foo.swift"
+        #expect(try String(contentsOfFile: logPath, encoding: .utf8) == "let deep = 1\n")
+
+        let matches = ChangedLineDiagnostics.matched(
+            [diagnostic(logPath, 2)],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [
+                "Foo.swift": LineRangeSet([1...3]),
+                "a/b/Foo.swift": LineRangeSet([1...3]),
+            ]),
+            workspace: checkout.path
+        )
+        #expect(locations(matches.onChangedLines) == ["a/b/Foo.swift:2"])
+    }
 }

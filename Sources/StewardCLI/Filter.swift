@@ -22,7 +22,8 @@ struct Filter: ParsableCommand {
             by suffix of the whole path, to every diff path it ends with. \
             A changed file whose path a \
             log can't name so as to be read back, one with a line feed, an \
-            escape character, or a part that reads as a line number, is \
+            escape character, or a part that reads as a line number, or a \
+            leading colon, is \
             named on standard error, and fails the command \
             under --fail-on; a sonar report, which is JSON, can name any. \
             A file the diff shows as binary has no lines to match, and a \

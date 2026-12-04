@@ -103,6 +103,8 @@ struct DiagnosticPathResolverTests {
             ("/ci/lib/src/../../x", "/ci/x"),
             ("..", ".."),
             ("/", "/"),
+            ("a/b/../\u{301}c", "a/\u{301}c"),
+            ("/\u{301}a/../b", "/b"),
         ]
     )
     func normalized(path: String, expected: String) {
@@ -158,6 +160,11 @@ struct DiagnosticPathResolverTests {
         ("Docs/Read Me.md", false),
         ("Notes/12:30:note.txt", false),
         ("Sources/Café.swift", false),
+        // A path from the top level can't start with a colon.
+        (":a.c", true),
+        (":d/x.c", true),
+        // A prepended mark joins the colon after it into one character.
+        ("Sources/a.c\u{600}", true),
     ]
 
     @Test(
@@ -169,19 +176,62 @@ struct DiagnosticPathResolverTests {
     }
 
     @Test(
-        "a path is unreadable in logs exactly when a warning in it, with a column or without, misses its line",
+        "a path is unreadable in logs exactly when a warning in it, absolute or from the top level, misses its line",
         arguments: readability.map(\.0)
     )
     func unreadableOracle(path: String) {
-        let missed = ["3:1", "3"].contains { place in
-            var parser = ClangStyleLogParser()
-            parser.consume("/ci/\(path):\(place): warning: w\n")
-            return DiagnosticMatcher.match(
-                parser.finalize(),
-                against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])])
-            ).isEmpty
+        #expect(Self.missesItsLine(path) == DiagnosticPathResolver.isUnreadableInLogs(path))
+    }
+
+    @Test(
+        "a path of printable ASCII without a colon is read back, as the parser reads it, wherever the character",
+        arguments: (0x20...0x7E).filter { $0 != UInt8(ascii: ":") && $0 != UInt8(ascii: "/") }
+            .map { String(UnicodeScalar(UInt8($0))) }
+    )
+    func printableASCII(character: String) {
+        for path in ["\(character)a.c", "d/a\(character)b.c", "a.c\(character)"] {
+            #expect(!DiagnosticPathResolver.isUnreadableInLogs(path), "\(path.debugDescription)")
+            #expect(!Self.missesItsLine(path), "\(path.debugDescription)")
         }
-        #expect(missed == DiagnosticPathResolver.isUnreadableInLogs(path))
+    }
+
+    /// Whether a warning in `path`, named absolute or from the top level,
+    /// with a column or without, misses its line.
+    static func missesItsLine(_ path: String) -> Bool {
+        ["/ci/\(path)", path].contains { spelling in
+            ["3:1", "3"].contains { place in
+                var parser = ClangStyleLogParser()
+                parser.consume("\(spelling):\(place): warning: w\n")
+                return DiagnosticMatcher.match(
+                    parser.finalize(),
+                    against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])])
+                ).isEmpty
+            }
+        }
+    }
+
+    @Test("a path the checkout resolves, its links followed, is that file; one it doesn't is read lexically")
+    func realPathInCheckout() {
+        // As if `include/a.h` were a link to `src/a.h` in the checkout.
+        let real: @Sendable (String) -> String? = { path in
+            ["/ci/include/a.h": "src/a.h", "include/a.h": "src/a.h"][path]
+        }
+        var resolver = DiagnosticPathResolver(
+            paths: ["src/a.h", "include/a.h"],
+            repoRoots: ["/ci"],
+            existsInCheckout: { _ in true },
+            realPathInCheckout: real
+        )
+        #expect(resolver.resolve("/ci/include/a.h") == ["src/a.h"])
+        #expect(resolver.resolve("include/a.h") == ["src/a.h"])
+        #expect(resolver.resolve("/ci/lib/../include/a.h") == ["include/a.h"])
+    }
+
+    @Test("a `/` that a combining mark follows still separates, as the system reads the path")
+    func combiningMarkAfterSlash() {
+        var resolver = DiagnosticPathResolver(paths: ["lib/\u{301}inc/helper.h"], repoRoots: ["/ws"])
+        #expect(resolver.resolve("/ws/lib/src/../\u{301}inc/helper.h") == ["lib/\u{301}inc/helper.h"])
+        #expect(DiagnosticPathResolver.components(of: "a/\u{301}b") == ["a", "\u{301}b"])
     }
 
     @Test("a path through `..` resolves to the file the system opens for it, after a link to a sibling directory too")
