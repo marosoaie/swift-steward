@@ -81,13 +81,16 @@ package struct DiagnosticPathResolver: Sendable {
 
     /// The known paths `logPath` names: what follows a root, when known;
     /// none, when that names another file in the checkout; and otherwise
-    /// every known path the whole of `logPath` ends with, since a root
-    /// below the repository's top level strips part of a known path.
+    /// every known path what follows the root ends with, or the whole of
+    /// `logPath` when it starts with no root. A path under the root never
+    /// reaches into the root's own components, so a file at the top level
+    /// can't take the diagnostics of a changed file of the same name in a
+    /// directory named like the root's last.
     private func candidates(for logPath: String) -> [String] {
         let path = roots.first { logPath.hasPrefix($0) }.map { String(logPath.dropFirst($0.count)) } ?? logPath
         if paths.contains(path) || exactPaths.contains(path) { return [path] }
         if existsInCheckout?(path) == true { return [] }
-        return paths.filter { logPath == $0 || logPath.hasSuffix("/" + $0) }.sorted()
+        return paths.filter { path == $0 || path.hasSuffix("/" + $0) }.sorted()
     }
 
     /// `path` read lexically: `.` and empty components dropped, and each

@@ -158,7 +158,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format json` | Structured output for your own PR-comment bot (default) |
 | `--format github` | `::warning file=…,line=…::…` workflow commands — GitHub renders these as PR annotations automatically |
 | `--format text` | clang-style lines, for humans, escaped as below |
-| `--repo-root <path>` | The top level of the repository the diff is of, as `git rev-parse --show-toplevel` prints it: stripped, as given and with its symbolic links resolved, from absolute log paths, so each names its changed file exactly. A directory above or below it can send a file's diagnostics to another file. Without it, or for a path that doesn't start with it or then names no changed file, a log path is checked against every changed path it ends with, on component boundaries |
+| `--repo-root <path>` | The top level of the repository the diff is of, as `git rev-parse --show-toplevel` prints it: stripped, as given and with its symbolic links resolved, from absolute log paths, so each names its changed file exactly. A directory above it can send a file's diagnostics to another file, and one below it matches nothing under it. A path under it that then names no changed file is checked against every changed path what follows the root ends with; without it, or for a path that doesn't start with it, a log path is checked against every changed path it ends with, on component boundaries |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
 | `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only |
 
@@ -294,15 +294,16 @@ let kept = DiagnosticMatcher.match(
   while diff paths are repo-relative (`Sources/App/Foo.swift`). The matcher
   reads a log path lexically (`src/../include/a.h` is `include/a.h`),
   strips `--repo-root`, as given and with its symbolic links resolved, and
-  tries an exact match. A path that still matches no changed path exactly,
-  or a log read without `--repo-root`, falls back to suffixes of the whole
-  path, aligned on `/` boundaries — so `FooBar.swift` never matches
+  tries an exact match. A path that still matches no changed path exactly
+  falls back to suffixes of what follows the root, or of the whole path
+  for a log read without `--repo-root` or a path that doesn't start with
+  it, aligned on `/` boundaries — so `FooBar.swift` never matches
   `Bar.swift` — and is checked against every changed path it ends with, so
   a file named like another can't take its diagnostics. The root must be
   the top level of the repository the diff is of: under a directory above
-  or below it, a file named after the checkout's directory, or one at the
-  path a deeper root leaves, matches exactly and takes the real file's
-  diagnostics. After a symbolic link, `..` climbs from the link's target,
+  it, a file named after the checkout's directory matches exactly and
+  takes the real file's diagnostics, and under one below it, what follows
+  the root is too short to name a changed file, so nothing matches. After a symbolic link, `..` climbs from the link's target,
   so a path with `..` is also matched as written, by suffix: a file named
   by what follows the last `..` is a candidate whatever the link. A link
   to a deeper directory isn't followed.
