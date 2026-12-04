@@ -811,11 +811,18 @@ at the edge:
   `steward filter --tool swiftlint` does; a parser for SwiftLint's JSON
   reporter is a later addition (question 27). A relative path starts
   from the workspace (question 28). Log paths resolve against the pull
-  request's paths and the built paths the map knows. Once the workspace
-  is stripped, a path naming a file in the checkout is that file, so a
-  diagnostic in an untouched `Other/Foo.swift` never lands on a changed
-  `Foo.swift`; any other path resolves as `filter --repo-root
-  <workspace>` resolves it, by its longest known suffix (question 32).
+  request's paths and the built paths the map knows. A path naming a
+  file in the checkout, its symbolic links followed and each `..` taken
+  as the system takes it, is that file, so a diagnostic in an untouched
+  `Other/Foo.swift` never lands on a changed `Foo.swift`, and one
+  through a link and `..` lands on the file the compiler read. Any other
+  path resolves as `filter --repo-root <workspace>` resolves it, to
+  every known path it ends with (question 32): read lexically first,
+  and with `..` also as written, so a file named by what follows the
+  last `..` is a candidate; the workspace is tried as given and with its
+  symbolic links resolved. A changed file whose path
+  a log can't name so as to be read back is a failure, unless every
+  source is a Sonar report.
   A diagnostic at or above `failingOn:` is a failure, as one fails
   `filter --fail-on`; below it, a warning is a warning and a note a
   message. The default, `.error`, fails on errors alone, and `.warning`

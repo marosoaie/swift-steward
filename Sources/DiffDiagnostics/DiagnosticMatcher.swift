@@ -58,10 +58,17 @@ public enum DiagnosticMatcher {
     /// - Parameters:
     ///   - diagnostics: All diagnostics found in the log.
     ///   - changes: Added/modified lines from the PR diff.
-    ///   - repoRoot: If set, this prefix is stripped from absolute log paths
-    ///     before comparing (e.g. the CI checkout directory). Paths that
-    ///     still don't match exactly fall back to suffix matching, so in
-    ///     most setups you can omit it.
+    ///   - repoRoot: If set, the top level of the repository the diff is of,
+    ///     stripped from absolute log paths before comparing; a directory
+    ///     above it can send a file's diagnostics to another file, and one
+    ///     below it matches nothing under it.
+    ///     Paths are read lexically first, so `src/../include/a.h` is
+    ///     `include/a.h`, and a path with `..` is also matched as written,
+    ///     since after a symbolic link `..` climbs from its target. Paths
+    ///     that still don't match exactly fall back to suffix matching, on
+    ///     what follows the root or, for a path not under it, the whole
+    ///     path, so in most setups you can omit it; a path that ends with
+    ///     several changed paths is checked against each of them.
     ///   - tolerance: Also match diagnostics within this many lines of a
     ///     changed line. 0 (exact) is the right default for compiler
     ///     warnings; 1–2 can help for whole-declaration lints that anchor a
@@ -73,20 +80,32 @@ public enum DiagnosticMatcher {
         repoRoot: String? = nil,
         tolerance: Int = 0
     ) -> [MatchedDiagnostic] {
-        var resolver = DiagnosticPathResolver(paths: changes.files.keys, repoRoot: repoRoot)
-        return diagnostics.compactMap { diagnostic -> MatchedDiagnostic? in
-            guard let logPath = diagnostic.path, let line = diagnostic.line,
-                  let path = resolver.resolve(logPath),
-                  changes.contains(line: line, in: path, tolerance: tolerance)
-            else { return nil }
-            return MatchedDiagnostic(
-                path: path,
-                line: line,
-                column: diagnostic.column,
-                severity: diagnostic.severity,
-                message: diagnostic.message,
-                rule: diagnostic.rule
-            )
+        match(diagnostics, against: changes, repoRoots: repoRoot.map { [$0] } ?? [], tolerance: tolerance)
+    }
+
+    /// `match(_:against:repoRoot:tolerance:)` with each of `repoRoots`, the
+    /// checkout's directory as logs may spell it, tried as the prefix.
+    package static func match(
+        _ diagnostics: [Diagnostic],
+        against changes: ChangedLineNumbers,
+        repoRoots: [String],
+        tolerance: Int = 0
+    ) -> [MatchedDiagnostic] {
+        var resolver = DiagnosticPathResolver(paths: changes.files.keys, repoRoots: repoRoots)
+        return diagnostics.flatMap { diagnostic -> [MatchedDiagnostic] in
+            guard let logPath = diagnostic.path, let line = diagnostic.line else { return [] }
+            return resolver.resolve(logPath)
+                .filter { changes.contains(line: line, in: $0, tolerance: tolerance) }
+                .map { path in
+                    MatchedDiagnostic(
+                        path: path,
+                        line: line,
+                        column: diagnostic.column,
+                        severity: diagnostic.severity,
+                        message: diagnostic.message,
+                        rule: diagnostic.rule
+                    )
+                }
         }
         .sorted {
             ($0.path, $0.line, $0.column ?? 0, $0.message)
