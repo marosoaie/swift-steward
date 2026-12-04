@@ -32,18 +32,20 @@ extension ChangedLineDiagnostics {
         // known.
         let unmapped = Set(lineMap.files.values.compactMap { $0.shifts == nil ? $0.headPath : nil })
             .intersection(changed)
+        // Where each log path through a link the pull request adds or
+        // changes is kept: the pull request put that code there, whatever
+        // the link's target.
+        let linkPlaces = placesThroughLinks(of: diagnostics, links: links, resolver: resolver, workspace: workspace)
+        let linked = Set(linkPlaces.values)
         let isKept = { (path: String) in
-            wholeFiles.contains(path) || unmapped.contains(path) || Self.isThroughLink(path, links)
+            wholeFiles.contains(path) || unmapped.contains(path) || linked.contains(path)
         }
         // A diagnostic whose path resolves to none of these is in a file
         // that neither side changed: its lines are the head's, and none of
         // them is on a changed line.
         let located = diagnostics.compactMap { diagnostic -> (Diagnostic, [Location?])? in
             guard let path = diagnostic.path, let line = diagnostic.line else { return nil }
-            // Through a link the pull request adds or changes, the pull
-            // request put the code there, whatever the link's target.
-            let lexical = resolver.lexicalPath(of: path)
-            if Self.isThroughLink(lexical, links) { return (diagnostic, [Location(path: lexical, line: line)]) }
+            if let place = linkPlaces[path] { return (diagnostic, [Location(path: place, line: line)]) }
             let paths = resolver.resolve(path)
             // Two built paths can be one head path, when the base renamed
             // the file: each place counts once.
@@ -105,11 +107,73 @@ extension ChangedLineDiagnostics {
         )
     }
 
-    /// Whether `path` is one of `links`, or a path inside one.
-    private static func isThroughLink(_ path: String, _ links: Set<String>) -> Bool {
-        guard !links.isEmpty else { return false }
-        let components = path.split(separator: "/", omittingEmptySubsequences: false)
-        return components.indices.contains { links.contains(components[...$0].joined(separator: "/")) }
+    /// Where each distinct path of `diagnostics` that goes through one of
+    /// `links` is kept, by the path.
+    private static func placesThroughLinks(
+        of diagnostics: [Diagnostic],
+        links: Set<String>,
+        resolver: DiagnosticPathResolver,
+        workspace: String
+    ) -> [String: String] {
+        guard !links.isEmpty else { return [:] }
+        return Dictionary(
+            Set(diagnostics.compactMap(\.path)).compactMap { path in
+                placeThroughLink(path, links: links, resolver: resolver, workspace: workspace).map { (path, $0) }
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    /// Where a diagnostic at `logPath` is kept, when the path goes
+    /// through one of `links`, the links the pull request adds or changes:
+    /// the path from the repository's top level. A path in the checkout is
+    /// walked as the system walks it; one from another checkout counts
+    /// when a link is part of it, on component boundaries, as the suffix
+    /// match reads such a path.
+    private static func placeThroughLink(
+        _ logPath: String,
+        links: Set<String>,
+        resolver: DiagnosticPathResolver,
+        workspace: String
+    ) -> String? {
+        if let path = resolver.pathFromRoot(of: logPath) {
+            let root = URL(fileURLWithPath: workspace, isDirectory: true)
+            return walksThroughLink(path, links: links, in: root) ? DiagnosticPathResolver.normalized(path) : nil
+        }
+        let components = DiagnosticPathResolver.normalized(logPath).split(separator: "/")
+        return components.indices.first { start in
+            components[start...].indices.contains { links.contains(components[start...$0].joined(separator: "/")) }
+        }
+        .map { components[$0...].joined(separator: "/") }
+    }
+
+    /// Whether `path`, from the checkout at `root`, goes through one of
+    /// `links` as the system walks it: a component at a time, each `..`
+    /// back from where the walk is, through the checkout's own links to
+    /// where they lead, at most 40 of them, and never above `root`.
+    private static func walksThroughLink(_ path: String, links: Set<String>, in root: URL) -> Bool {
+        var pending = path.split(separator: "/").map(String.init)
+        var walked: [String] = []
+        var hops = 0
+        // Imperative: each step depends on what the checkout holds.
+        while !pending.isEmpty {
+            let component = pending.removeFirst()
+            if component == ".." {
+                guard walked.popLast() != nil else { return false }
+                continue
+            }
+            walked.append(component)
+            let place = walked.joined(separator: "/")
+            if links.contains(place) { return true }
+            guard let target = try? FileManager.default.destinationOfSymbolicLink(
+                atPath: root.appendingPathComponent(place).path
+            ) else { continue }
+            hops += 1
+            guard hops <= 40, !target.hasPrefix("/") else { return false }
+            walked.removeLast()
+            pending = target.split(separator: "/").map(String.init).filter { $0 != "." } + pending
+        }
+        return false
     }
 
     /// The path, from the checkout at `workspace`, of the file a log path

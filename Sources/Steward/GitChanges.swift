@@ -43,6 +43,10 @@ public struct GitChanges: Sendable, Equatable {
     /// merge base's `.gitattributes` say so (`-diff`, `binary`), and not
     /// for what they hold. Empty for changes built from their parts.
     var filesBinaryByAttributes: Set<String> = []
+    /// The head paths of the symbolic links the diff gives no mode for,
+    /// as a rename with no change to the target, by the head's tree.
+    /// Empty for changes built from their parts.
+    var linksWithoutModeLines: Set<String> = []
 
     /// Creates the changes from their parts.
     public init(diff: Diff, commits: [Commit], mergeBase: String, head: String) {
@@ -105,6 +109,14 @@ public struct GitChanges: Sendable, Equatable {
     /// changes.
     var changedLinks: Set<String> {
         Set(diff.files.compactMap { $0.header.newMode == .symlink ? $0.header.newPath?.string : nil })
+            .union(linksWithoutModeLines)
+    }
+
+    /// The head paths of the files whose every line counts as changed:
+    /// the ones the pull request adds, and the ones the diff shows as
+    /// binary for what they hold, whose changed lines aren't known.
+    var filesKeptWhole: Set<String> {
+        Set(createdFiles).union(filesBinaryByContent)
     }
 
     /// The diff of the file at `path` in the head commit, or, when no file

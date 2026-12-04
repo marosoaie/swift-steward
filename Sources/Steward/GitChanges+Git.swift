@@ -41,6 +41,17 @@ extension GitChanges {
         }
         self.init(diff: diff, commits: commits, mergeBase: mergeBase, head: head)
         filesBinaryByAttributes = binaryByAttributes
+        // A rename that leaves the contents alone has no mode line, so
+        // the head's tree says whether it's a link.
+        let modeless = diff.files.compactMap { $0.header.newMode == nil ? $0.header.newPath : nil }
+        if !modeless.isEmpty {
+            let entries = try await GitRepository(git: git).entries(
+                named: Set(modeless.map(\.bytes)),
+                in: head,
+                pathBytesPerCall: GitRepository.pathBytesPerCall
+            )
+            linksWithoutModeLines = Set(modeless.filter { entries[$0.bytes]?.mode == "120000" }.map(\.string))
+        }
     }
 
     /// Throws `ContextError.truncatedHistory` unless the shallow clone's

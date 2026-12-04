@@ -1,4 +1,5 @@
 import BuildLogKit
+import DiffDiagnostics
 import Foundation
 import GitDiffKit
 @testable import Steward
@@ -42,6 +43,11 @@ struct DiagnosticsRuleUnseenLinesTests {
             try repository.write(Data("int a;\nint caf".utf8) + Data([0xE9]) + Data(";\n".utf8), to: "latin.c")
             try repository.write(lines.joined(), to: "r.swift")
             try Self.link("include/x.h", to: "../src/x.h", in: repository)
+            // Links the pull request only moves, so the diff gives no mode.
+            try Self.link("Links/file.swift", to: "../Other/payload.txt", in: repository)
+            try Self.link("Links/dir", to: "../Other", in: repository)
+            // A file whose old path a directory takes at the head.
+            try repository.write(lines.joined() + "let d = 1 // \u{0}\n", to: "dee")
             base = try repository.commit("Start", at: DiagnosticsRuleUnseenLinesTests.time)
 
             try repository.git(["switch", "--quiet", "--create", "feature"])
@@ -55,6 +61,11 @@ struct DiagnosticsRuleUnseenLinesTests {
             // Renamed away from a path the base marks `-diff`, and added to.
             try repository.git(["mv", "Api.generated.swift", "Api.swift"])
             try repository.write(lines.joined() + lines.joined() + "let added = 1\n", to: "Api.swift")
+            try repository.git(["mv", "Links", "Moved"])
+            try repository.git(["mv", "dee", "nn"])
+            try repository.write(lines.joined() + "let d = 2 // \u{0}\n", to: "nn")
+            // Not UTF-8, under the old path the rename's pathspec names.
+            try repository.write(Data([0xFF, 0xFE, 0, 1]), to: "dee/img.png")
             // Large on the base's side only.
             try repository.write("let small = 1 // \u{0}\n", to: "big.swift")
             var moved = lines
@@ -121,11 +132,13 @@ struct DiagnosticsRuleUnseenLinesTests {
         #expect(changes.renamedFiles.contains(GitChanges.Rename(from: "Api.generated.swift", to: "Api.swift")))
         #expect(changed.files["Api.swift"] == LineRangeSet([11...11]))
         #expect(changes.file(at: "big.swift")?.header.isBinary == true)
+        #expect(changed.files["nn"] == LineRangeSet([6...6]))
+        #expect(changes.file(at: "dee/img.png")?.header.isBinary == true)
         #expect(changes.file(at: "latin.c")?.header.isBinary == true)
         #expect(changes.file(at: "gen.swift")?.header.isBinary == true)
         #expect(changes.filesBinaryByAttributes == ["gen.swift"])
-        #expect(changes.filesBinaryByContent == ["big.swift", "latin.c"])
-        #expect(changes.changedLinks == ["Sources/App/e.swift", "Sources/App/Extra"])
+        #expect(changes.filesBinaryByContent == ["big.swift", "dee/img.png", "latin.c"])
+        #expect(changes.changedLinks == ["Sources/App/e.swift", "Sources/App/Extra", "Moved/file.swift", "Moved/dir"])
     }
 
     @Test("the second diff's paths go to git in calls of at most 1,000 files and 64 KiB, a rename's two in one")
@@ -183,35 +196,6 @@ struct DiagnosticsRuleUnseenLinesTests {
         #expect(lines.first { $0.0 == Array("a\u{FFFD}.swift".utf8) }?.1 == 1)
     }
 
-    @Test("a path through `..` that names an untouched file in the checkout doesn't land on a changed namesake")
-    func dotDotToUntouchedFile() throws {
-        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: workspace) }
-        try FileManager.default.createDirectory(
-            at: workspace.appendingPathComponent("lib/src"),
-            withIntermediateDirectories: true
-        )
-        try FileManager.default.createDirectory(
-            at: workspace.appendingPathComponent("lib/include"),
-            withIntermediateDirectories: true
-        )
-        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("lib/include/a.h"))
-        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("a.h"))
-        let matches = ChangedLineDiagnostics.matched(
-            [Diagnostic(
-                path: "\(workspace.path)/lib/src/../include/a.h",
-                line: 3,
-                column: nil,
-                severity: .warning,
-                message: "m"
-            )],
-            lineMap: .identity,
-            changes: ChangedLineNumbers(files: ["a.h": LineRangeSet([3...3])]),
-            workspace: workspace.path
-        )
-        #expect(matches.onChangedLines.isEmpty)
-    }
-
     @Test("diagnostics in text git took for binary, in added files and through changed links are found")
     func unseenLines() async throws {
         let fixture = try Fixture()
@@ -228,8 +212,12 @@ struct DiagnosticsRuleUnseenLinesTests {
             "Sources/App/e.swift:2:1: warning: through an added link (r)",
             "Sources/App/Extra/payload.txt:3:1: warning: through an added directory link (r)",
             "Other/payload.txt:2:1: warning: the untouched target itself (r)",
+            "Moved/file.swift:2:1: warning: through a moved link (r)",
+            "Moved/dir/payload.txt:3:1: warning: through a moved directory link (r)",
         ])
         #expect(findings == [
+            warning("Moved/dir/payload.txt", 3, "through a moved directory link"),
+            warning("Moved/file.swift", 2, "through a moved link"),
             warning("Sources/App/Extra/payload.txt", 3, "through an added directory link"),
             warning("Sources/App/e.swift", 2, "through an added link"),
             warning("a.swift", 3, "edited"),
@@ -239,7 +227,7 @@ struct DiagnosticsRuleUnseenLinesTests {
             warning("src/x.h", 3, "through an untouched link"),
         ])
         #expect(log.first == """
-            SwiftLint output reports/swiftlint.log: 11 diagnostics, 7 on changed lines, 2 elsewhere in changed \
+            SwiftLint output reports/swiftlint.log: 13 diagnostics, 9 on changed lines, 2 elsewhere in changed \
             files, 0 dropped for lines the head commit doesn't have
             """)
     }

@@ -52,9 +52,13 @@ extension GitChanges {
                 if let path = file.header.newPath?.bytes { rediffed[path] = file }
             }
         }
+        // A pathspec takes in what is under it too, so the second diff can
+        // print files that weren't vetted: only those that were are read.
+        let vetted = Set(text.compactMap { $0.file.header.newPath?.bytes })
         var read = diff
         read.files = diff.files.map { file in
-            guard file.header.isBinary, let path = file.header.newPath, let text = rediffed[path.bytes],
+            guard file.header.isBinary, let path = file.header.newPath, vetted.contains(path.bytes),
+                  let text = rediffed[path.bytes],
                   !text.header.isBinary, text.header.newPath == path, text.header.oldPath == file.header.oldPath,
                   isSameKind(text.header.change, file.header.change)
             else { return file }

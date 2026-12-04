@@ -64,11 +64,14 @@ package struct DiagnosticPathResolver: Sendable {
         self.realPathInCheckout = realPathInCheckout
     }
 
-    /// `logPath` read lexically, with a repository root stripped from its
-    /// start when it starts with one.
-    package func lexicalPath(of logPath: String) -> String {
-        let path = Self.normalized(logPath)
-        return roots.first { path.hasPrefix($0) }.map { String(path.dropFirst($0.count)) } ?? path
+    /// `logPath` with its `.` and empty components dropped and its `..`
+    /// kept, from the repository's top level: with a root stripped from
+    /// its start, or as it is when relative; nil when it's absolute and
+    /// starts with no root.
+    package func pathFromRoot(of logPath: String) -> String? {
+        let path = Self.withoutDots(logPath)
+        if let root = roots.first(where: { path.hasPrefix($0) }) { return String(path.dropFirst(root.count)) }
+        return path.hasPrefix("/") ? nil : path
     }
 
     /// The known paths `logPath` names: one, when it names it exactly, and

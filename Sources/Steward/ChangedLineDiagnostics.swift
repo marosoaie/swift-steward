@@ -26,7 +26,9 @@ enum ChangedLineDiagnostics {
     ) async throws -> [Finding] {
         let changes = context.git.changedLineNumbers
         let lineMaps = await lineMaps(for: sources, in: context)
-        var findings = unreadableInLogs(changes, for: sources).map { [$0] } ?? []
+        // Files kept whole are changed files too, with lines or not.
+        let checked = changes.withEveryLine(of: context.git.filesKeptWhole)
+        var findings = unreadableInLogs(checked, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
         // Imperative: each source awaits its read, which `reduce` can't.
@@ -102,7 +104,7 @@ enum ChangedLineDiagnostics {
             lineMap: lineMap,
             changes: changes,
             workspace: context.run.workspace,
-            wholeFiles: Set(context.git.createdFiles).union(context.git.filesBinaryByContent),
+            wholeFiles: context.git.filesKeptWhole,
             links: context.git.changedLinks
         )
         log.write("""

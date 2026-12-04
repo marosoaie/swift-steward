@@ -41,8 +41,9 @@ struct DiagnosticPathResolverTests {
         #expect(resolver.resolve("/ci/include/a.h") == ["src/a.h"])
         #expect(resolver.resolve("include/a.h") == ["src/a.h"])
         #expect(resolver.resolve("/ci/lib/../include/a.h") == ["include/a.h"])
-        #expect(resolver.lexicalPath(of: "/ci/lib/../include/a.h") == "include/a.h")
-        #expect(resolver.lexicalPath(of: "/elsewhere/./a.h") == "/elsewhere/a.h")
+        #expect(resolver.pathFromRoot(of: "/ci/lib/../include//./a.h") == "lib/../include/a.h")
+        #expect(resolver.pathFromRoot(of: "include/./a.h") == "include/a.h")
+        #expect(resolver.pathFromRoot(of: "/elsewhere/a.h") == nil)
     }
 
     @Test("the repository root is stripped first, with or without its trailing slash")
