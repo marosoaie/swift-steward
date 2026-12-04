@@ -47,7 +47,10 @@ package struct DiagnosticPathResolver: Sendable {
     ) {
         self.paths = Set(paths)
         self.exactPaths = Set(exactPaths)
-        roots = Set(repoRoots.map { Self.normalized($0) }.map { $0.hasSuffix("/") ? $0 : $0 + "/" })
+        // A root that reads as nothing, such as `.`, would be `/`, and strip
+        // the start of every absolute path.
+        roots = Set(repoRoots.map { Self.normalized($0) }.filter { !$0.isEmpty })
+            .map { $0.hasSuffix("/") ? $0 : $0 + "/" }
             .sorted { $0.count > $1.count }
         self.existsInCheckout = existsInCheckout
     }

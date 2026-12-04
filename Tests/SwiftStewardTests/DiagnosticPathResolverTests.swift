@@ -39,6 +39,12 @@ struct DiagnosticPathResolverTests {
         #expect(withSlash.resolve("/elsewhere/Sources/App/Bar.swift") == ["Sources/App/Bar.swift"])
     }
 
+    @Test("a root that reads as nothing, such as `.`, strips nothing from an absolute path")
+    func emptyRoot() {
+        var resolver = DiagnosticPathResolver(paths: Self.paths, repoRoots: [".", "./"])
+        #expect(resolver.resolve("/Sources/App/Foo.swift") == ["Foo.swift", "Sources/App/Foo.swift"])
+    }
+
     @Test("each spelling of the root is stripped, so a log written under either resolves exactly")
     func severalRoots() {
         var resolver = DiagnosticPathResolver(paths: Self.paths, repoRoots: ["/tmp/x", "/private/tmp/x"])
