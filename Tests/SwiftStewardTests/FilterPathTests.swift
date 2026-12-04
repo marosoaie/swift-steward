@@ -146,6 +146,26 @@ struct FilterPathTests {
         #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
     }
 
+    @Test("an empty --repo-root, as a failed $(git rev-parse --show-toplevel) gives, is no root")
+    func emptyRepositoryRoot() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        let sources = directory.url.appendingPathComponent("Sources", isDirectory: true)
+        try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+        try directory.write(Self.newFile("Sources/App/Foo.swift"), to: "pr.diff")
+        try directory.write("\(directory.url.path)/Sources/App/Foo.swift:3:1: warning: w\n", to: "build.log")
+
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "../build.log", "--diff", "../pr.diff", "--repo-root", "", "--format", "text",
+                "--fail-on", "warning",
+            ],
+            in: sources,
+            exitCode: 1
+        )
+        #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
+    }
+
     @Test("under a root below the repository's top level, what follows the root names nothing, and nothing matches")
     func rootBelowRepository() throws {
         let directory = try Directory()

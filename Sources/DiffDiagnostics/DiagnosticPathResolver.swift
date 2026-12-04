@@ -152,8 +152,11 @@ package struct DiagnosticPathResolver: Sendable {
     /// with its symbolic links resolved. On macOS, Foundation's resolution
     /// also drops a leading `/private`, so `/private/tmp/x` gives `/tmp/x`,
     /// the spelling a shell started in `/tmp/x` prints; the physical one,
-    /// `/private/tmp/x`, is a spelling too.
+    /// `/private/tmp/x`, is a spelling too. An empty path, which a failed
+    /// `$(git rev-parse --show-toplevel)` gives, has none: Foundation would
+    /// read it as the working directory.
     package static func spellings(of path: String) -> [String] {
+        guard !path.isEmpty else { return [] }
         let resolve = { URL(fileURLWithPath: $0, isDirectory: true).resolvingSymlinksInPath().path }
         let resolved = resolve(path)
         let physical = "/private" + resolved
