@@ -187,18 +187,24 @@ enum ChangedLineDiagnostics {
     ///
     /// Log paths resolve against the pull request's paths and every path
     /// the line map knows, so a file the base renamed is found under its
-    /// built path. Once `workspace` is stripped, as given or with its
-    /// symbolic links resolved, a path naming a file in the checkout is that
-    /// file; any other resolves as `steward filter --repo-root <workspace>`
-    /// resolves it, to every known path it ends with, each checked.
+    /// built path. Its head path, which the built commit doesn't have, is
+    /// matched only when a log names it exactly: a log from the built
+    /// commit that ends with it names another file. Once `workspace` is
+    /// stripped, as given or with its symbolic links resolved, a path
+    /// naming a file in the checkout is that file; any other resolves as
+    /// `steward filter --repo-root <workspace>` resolves it, to every known
+    /// path it ends with, each checked.
     static func matched(
         _ diagnostics: [Diagnostic],
         lineMap: LineMap,
         changes: ChangedLineNumbers,
         workspace: String
     ) -> Matches {
+        let renamedAway = Set(lineMap.files.compactMap { built, file in file.headPath == built ? nil : file.headPath })
+            .subtracting(lineMap.files.keys)
         var resolver = DiagnosticPathResolver(
-            paths: Set(changes.files.keys).union(lineMap.files.keys),
+            paths: Set(changes.files.keys).union(lineMap.files.keys).subtracting(renamedAway),
+            exactPaths: renamedAway,
             repoRoots: DiagnosticPathResolver.spellings(of: workspace),
             existsInCheckout: existsInCheckout(at: workspace)
         )

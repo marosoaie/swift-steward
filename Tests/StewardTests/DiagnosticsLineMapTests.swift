@@ -90,6 +90,34 @@ struct DiagnosticsLineMapTests {
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Foo.swift:3"])
     }
 
+    @Test("a log path that ends with a file's built path isn't also read as its head path, which the base renamed")
+    func renamedAwayHeadPath() {
+        // The base moved `Foo.swift` into `Dir/` and wrote a line at its
+        // top; the pull request changed the head's line 1.
+        var parser = DiffEventParser(consumer: LineMap.Collector())
+        parser.consume("""
+            diff --git a/Foo.swift b/Dir/Foo.swift
+            similarity index 90%
+            rename from Foo.swift
+            rename to Dir/Foo.swift
+            index 1111111..2222222 100644
+            --- a/Foo.swift
+            +++ b/Dir/Foo.swift
+            @@ -0,0 +1 @@
+            +base
+
+            """)
+        let matches = ChangedLineDiagnostics.matched(
+            [diagnostic("/elsewhere/Dir/Foo.swift", 1), diagnostic("/elsewhere/Dir/Foo.swift", 2)],
+            lineMap: parser.finalize().map,
+            changes: ChangedLineNumbers(files: ["Foo.swift": LineRangeSet([1...1])]),
+            workspace: "/w"
+        )
+        // Built line 1 is the base's; built line 2 is head line 1.
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Foo.swift:1"])
+        #expect(matches.dropped == 1)
+    }
+
     @Test("line numbers at the extremes neither trap nor match", arguments: [Int.min, -1, 0, Int.max])
     func extremeLines(line: Int) {
         let matches = ChangedLineDiagnostics.matched(

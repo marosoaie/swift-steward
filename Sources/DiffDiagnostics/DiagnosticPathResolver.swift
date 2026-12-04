@@ -25,6 +25,8 @@ import Foundation
 /// known paths for each distinct path it names.
 package struct DiagnosticPathResolver: Sendable {
     private let paths: Set<String>
+    /// Known paths that resolve only when a log path names them exactly.
+    private let exactPaths: Set<String>
     /// The repository roots, each ending in `/`, longest first.
     private let roots: [String]
     private let existsInCheckout: (@Sendable (String) -> Bool)?
@@ -34,13 +36,17 @@ package struct DiagnosticPathResolver: Sendable {
     /// whichever of `repoRoots`, the checkout's directory as a log may
     /// spell it, a log path starts with. `existsInCheckout` says whether a
     /// path, once the root is stripped, names a file in the checkout; one
-    /// that does and isn't among `paths` resolves to nothing.
+    /// that does and isn't among `paths` resolves to nothing. A path in
+    /// `exactPaths` resolves only when a log path names it exactly, never
+    /// by suffix.
     package init(
         paths: some Sequence<String>,
+        exactPaths: some Sequence<String> = [],
         repoRoots: [String] = [],
         existsInCheckout: (@Sendable (String) -> Bool)? = nil
     ) {
         self.paths = Set(paths)
+        self.exactPaths = Set(exactPaths)
         roots = Set(repoRoots.map { Self.normalized($0) }.map { $0.hasSuffix("/") ? $0 : $0 + "/" })
             .sorted { $0.count > $1.count }
         self.existsInCheckout = existsInCheckout
@@ -71,7 +77,7 @@ package struct DiagnosticPathResolver: Sendable {
     /// below the repository's top level strips part of a known path.
     private func candidates(for logPath: String) -> [String] {
         let path = roots.first { logPath.hasPrefix($0) }.map { String(logPath.dropFirst($0.count)) } ?? logPath
-        if paths.contains(path) { return [path] }
+        if paths.contains(path) || exactPaths.contains(path) { return [path] }
         if existsInCheckout?(path) == true { return [] }
         return paths.filter { logPath == $0 || logPath.hasSuffix("/" + $0) }.sorted()
     }
