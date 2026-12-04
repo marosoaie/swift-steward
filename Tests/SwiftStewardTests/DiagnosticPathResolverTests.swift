@@ -250,6 +250,11 @@ struct DiagnosticPathResolverTests {
         }
     }
 
+    @Test("an empty path has no spellings, not the working directory's")
+    func emptySpellings() {
+        #expect(DiagnosticPathResolver.spellings(of: "").isEmpty)
+    }
+
     @Test("a directory's spellings are as given and with its symbolic links resolved")
     func spellings() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
