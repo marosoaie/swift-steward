@@ -107,6 +107,39 @@ struct FilterPathTests {
             """)
     }
 
+    @Test("a symbolic link the diff adds keeps its diagnostics whatever their line, and is named on standard error")
+    func symbolicLink() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        try directory.write("""
+            diff --git a/Sources/App/e.swift b/Sources/App/e.swift
+            new file mode 120000
+            index 0000000..1111111
+            --- /dev/null
+            +++ b/Sources/App/e.swift
+            @@ -0,0 +1 @@
+            +../../Other/payload.txt
+            \\ No newline at end of file
+
+            """, to: "pr.diff")
+        try directory.write("/ci/Sources/App/e.swift:2:9: warning: through the link\n", to: "build.log")
+
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
+                "--fail-on", "warning",
+            ],
+            in: directory.url,
+            exitCode: 1
+        )
+        #expect(result.output == "Sources/App/e.swift:2:9: warning: through the link\n")
+        #expect(result.error == """
+            steward: the diff adds or changes 'Sources/App/e.swift' as a symbolic link; its diagnostics are \
+            kept whatever their line
+
+            """)
+    }
+
     @Test("an escape character in a changed file's path is named escaped")
     func escapedPath() throws {
         let directory = try Directory()

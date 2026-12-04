@@ -62,11 +62,13 @@ extension ChangedLineNumbers {
 }
 
 /// A diff's changed lines, and the new paths of the files it shows as
-/// binary, which have none, read as `ChangedLineNumbers(streamingFrom:)`
-/// reads the lines.
+/// binary, which have none, and of the symbolic links it adds or changes,
+/// whose one line is their target, read as
+/// `ChangedLineNumbers(streamingFrom:)` reads the lines.
 struct StreamedChanges {
     var lineNumbers: ChangedLineNumbers
     var binaryPaths: [String]
+    var linkPaths: [String]
 
     init(streamingFrom pathArgument: String) throws {
         var parser = DiffEventParser(consumer: Collector())
@@ -74,16 +76,19 @@ struct StreamedChanges {
         let collector = parser.finalize()
         lineNumbers = collector.lineNumbers.changedLineNumbers
         binaryPaths = collector.binaryPaths.sorted()
+        linkPaths = collector.linkPaths.sorted()
     }
 
     /// `ChangedLineNumbers.Collector`, given every event, and the new path
-    /// of each binary file.
+    /// of each binary file and each symbolic link.
     private struct Collector: DiffEventConsumer {
         var lineNumbers = ChangedLineNumbers.Collector()
         var binaryPaths: Set<String> = []
+        var linkPaths: Set<String> = []
 
         mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
             if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
+            if header.newMode == .symlink, let path = header.newPath?.string { linkPaths.insert(path) }
             lineNumbers.beginFile(header, rawHeader: rawHeader)
         }
 

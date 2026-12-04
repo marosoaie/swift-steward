@@ -24,9 +24,10 @@ struct Filter: ParsableCommand {
             escape character, or a part that reads as a line number, is \
             named on standard error, and fails the command \
             under --fail-on; a sonar report, which is JSON, can name any. \
-            A file the diff shows as binary has no lines to match, so its \
-            diagnostics are kept whatever their line, and it is named on \
-            standard error.
+            A file the diff shows as binary has no lines to match, and a \
+            symbolic link it adds or changes puts its target's code at its \
+            path, so the diagnostics of either are kept whatever their line, \
+            and the file is named on standard error.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -104,9 +105,10 @@ struct Filter: ParsableCommand {
 
     func run() throws {
         let streamed = try StreamedChanges(streamingFrom: diff)
-        // A binary file's changed lines aren't known, so all of its
-        // diagnostics are kept.
-        let every = streamed.binaryPaths.map { ($0, LineRangeSet([1...Int.max])) }
+        // A binary file's changed lines aren't known, and a link the pull
+        // request adds or changes put all of its target's code there, so
+        // all of their diagnostics are kept.
+        let every = (streamed.binaryPaths + streamed.linkPaths).map { ($0, LineRangeSet([1...Int.max])) }
         let changes = ChangedLineNumbers(files: streamed.lineNumbers.files.merging(every) { _, all in all })
         var logParser = tool.makeParser()
         try forEachChunk(ofInput: logPath) { logParser.consume($0) }
@@ -123,6 +125,12 @@ struct Filter: ParsableCommand {
         streamed.binaryPaths.forEach { path in
             writeError(readable("""
                 steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
+                its diagnostics are kept whatever their line
+                """))
+        }
+        streamed.linkPaths.forEach { path in
+            writeError(readable("""
+                steward: the diff adds or changes '\(path)' as a symbolic link; \
                 its diagnostics are kept whatever their line
                 """))
         }
