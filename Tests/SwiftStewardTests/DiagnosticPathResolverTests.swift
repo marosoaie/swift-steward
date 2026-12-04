@@ -169,7 +169,7 @@ struct DiagnosticPathResolverTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         // Each file holds its own path.
-        let files = ["Foo.h", "vendor/Foo.h", "include/helper.h", "lib/include/helper.h"]
+        let files = ["Foo.h", "vendor/Foo.h", "include/helper.h", "lib/include/helper.h", "vendor/include/helper.h"]
         for file in files {
             let url = root.appendingPathComponent(file)
             try FileManager.default.createDirectory(
@@ -190,7 +190,11 @@ struct DiagnosticPathResolverTests {
         )
         var resolver = DiagnosticPathResolver(paths: files, repoRoots: [root.path])
 
-        for logPath in ["vendor/link/../Foo.h", "lib/src/../include/helper.h", "vendor/../Foo.h"] {
+        let logPaths = [
+            "vendor/link/../Foo.h", "lib/src/../include/helper.h", "vendor/../Foo.h",
+            "vendor/link/../include/./helper.h", "vendor/link/..//include//helper.h",
+        ]
+        for logPath in logPaths {
             let opened = try String(contentsOfFile: "\(root.path)/\(logPath)", encoding: .utf8)
             #expect(resolver.resolve("\(root.path)/\(logPath)").contains(opened), "\(logPath) opens \(opened)")
         }
