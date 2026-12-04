@@ -2,6 +2,7 @@ import BuildLogKit
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
+import OutputEscaping
 
 /// The work behind `Rule.diagnosticsOnChangedLines(in:failingOn:named:)`
 /// (docs/danger.md, section 3): each source's diagnostics, mapped from the
@@ -25,7 +26,7 @@ enum ChangedLineDiagnostics {
     ) async throws -> [Finding] {
         let changes = context.git.changedLineNumbers
         let lineMaps = await lineMaps(for: sources, in: context)
-        var findings: [Finding] = []
+        var findings = unreadableInLogs(changes, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
         // Imperative: each source awaits its read, which `reduce` can't.
@@ -186,37 +187,55 @@ enum ChangedLineDiagnostics {
     ///
     /// Log paths resolve against the pull request's paths and every path
     /// the line map knows, so a file the base renamed is found under its
-    /// built path. Once `workspace` is stripped, a path naming a file in the
-    /// checkout is that file; any other resolves as `steward filter
-    /// --repo-root <workspace>` resolves it, by its longest known suffix.
+    /// built path. Its head path, which the built commit doesn't have, is
+    /// matched only when a log names it exactly: a log from the built
+    /// commit that ends with it names another file. A path naming a file in
+    /// the checkout, its symbolic links followed and each `..` taken as the
+    /// system takes it, is that file, and so is one that names it once
+    /// `workspace` is stripped, as given or with its symbolic links
+    /// resolved; any other resolves as
+    /// `steward filter --repo-root <workspace>` resolves it, to every known
+    /// path it ends with, each checked.
     static func matched(
         _ diagnostics: [Diagnostic],
         lineMap: LineMap,
         changes: ChangedLineNumbers,
         workspace: String
     ) -> Matches {
+        let renamedAway = Set(lineMap.files.compactMap { built, file in file.headPath == built ? nil : file.headPath })
+            .subtracting(lineMap.files.keys)
         var resolver = DiagnosticPathResolver(
-            paths: Set(changes.files.keys).union(lineMap.files.keys),
-            repoRoot: workspace,
-            existsInCheckout: existsInCheckout(at: workspace)
+            paths: Set(changes.files.keys).union(lineMap.files.keys).subtracting(renamedAway),
+            exactPaths: renamedAway,
+            repoRoots: DiagnosticPathResolver.spellings(of: workspace),
+            existsInCheckout: existsInCheckout(at: workspace),
+            realPathInCheckout: realPathInCheckout(at: workspace)
         )
         // A diagnostic whose path resolves to none of these is in a file
         // that neither side changed: its lines are the head's, and none of
         // them is on a changed line.
-        let located = diagnostics.compactMap { diagnostic -> (Diagnostic, Location?)? in
+        let located = diagnostics.compactMap { diagnostic -> (Diagnostic, [Location?])? in
             guard let path = diagnostic.path, let line = diagnostic.line else { return nil }
-            return resolver.resolve(path).map { path in
-                (diagnostic, lineMap.headLocation(ofLine: line, inFile: path))
-            }
+            let paths = resolver.resolve(path)
+            // Two built paths can be one head path, when the base renamed
+            // the file: each place counts once.
+            let locations = paths.map { lineMap.headLocation(ofLine: line, inFile: $0) }
+                .reduce(into: [Location?]()) { unique, location in
+                    if !unique.contains(location) { unique.append(location) }
+                }
+            return paths.isEmpty ? nil : (diagnostic, locations)
         }
-        let mapped = located.compactMap { diagnostic, location -> (original: Diagnostic, atHead: Diagnostic)? in
-            // Only the pull request's own paths, which then resolve exactly:
-            // a suffix match on a head path could pick another file.
-            guard let location, let line = location.line, changes.files[location.path] != nil else { return nil }
-            var atHead = diagnostic
-            atHead.path = location.path
-            atHead.line = line
-            return (diagnostic, atHead)
+        let mapped = located.flatMap { diagnostic, locations in
+            locations.compactMap { location -> (original: Diagnostic, atHead: Diagnostic)? in
+                // Only the pull request's own paths, which then resolve
+                // exactly: a suffix match on a head path could pick another
+                // file.
+                guard let location, let line = location.line, changes.files[location.path] != nil else { return nil }
+                var atHead = diagnostic
+                atHead.path = location.path
+                atHead.line = line
+                return (diagnostic, atHead)
+            }
         }
         let onChangedLines = Set(mapped.filter { _, atHead in
             guard let path = atHead.path, let line = atHead.line else { return false }
@@ -226,18 +245,36 @@ enum ChangedLineDiagnostics {
         let hasLocatedErrors = errors.contains { $0.path != nil }
         return Matches(
             onChangedLines: DiagnosticMatcher.match(mapped.map(\.atHead), against: changes),
-            dropped: located.count { $0.1 == nil },
+            dropped: located.count { $0.1.allSatisfy { $0 == nil } },
             errorsElsewhere: errors.filter { error in
                 error.path == nil ? !hasLocatedErrors : !onChangedLines.contains(error)
             }
         )
     }
 
-    /// Whether a path, once the workspace is stripped, names a file in the
-    /// checkout at `workspace`. Only a path in plain form is checked: one
-    /// that is absolute, or has an empty, `.` or `..` component, isn't the
-    /// spelling of a known path even when it names one (`./Foo.swift`), so
-    /// it's left to the suffix match.
+    /// The path, from the checkout at `workspace`, of the file a log path
+    /// names, absolute or from the workspace, with its symbolic links
+    /// followed as the system follows them and each `..` taken after the
+    /// link before it; nil when no file is there, or it's outside the
+    /// checkout. Both sides are resolved alike, so a `/private` that macOS's
+    /// resolution drops is dropped from both.
+    private static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
+        let directory = URL(fileURLWithPath: workspace, isDirectory: true)
+        let resolved = directory.resolvingSymlinksInPath().path
+        let root = resolved.hasSuffix("/") ? resolved : resolved + "/"
+        return { logPath in
+            let real = URL(fileURLWithPath: logPath, relativeTo: directory).resolvingSymlinksInPath().path
+            guard real.hasPrefix(root), real.count > root.count, FileManager.default.fileExists(atPath: real) else {
+                return nil
+            }
+            return String(real.dropFirst(root.count))
+        }
+    }
+
+    /// Whether a path, once the workspace is stripped and the path read
+    /// lexically, names a file in the checkout at `workspace`. Only a path
+    /// in plain form is checked: one that is absolute, or still starts with
+    /// `..`, is outside the workspace, so it's left to the suffix match.
     private static func existsInCheckout(at workspace: String) -> @Sendable (String) -> Bool {
         let root = URL(fileURLWithPath: workspace, isDirectory: true)
         return { path in
@@ -266,6 +303,27 @@ enum ChangedLineDiagnostics {
         case (false, let rule?): "\(message) (\(rule))"
         }
         return Finding(kind: kind, text: text, location: Location(path: diagnostic.path, line: diagnostic.line))
+    }
+
+    /// A failure naming the files the pull request adds lines to whose paths
+    /// a log can't name so as to be read back, one with a line feed, an
+    /// escape character, or a part that reads as a line number, or starts
+    /// with `:`, or nil when there are none or every source is a Sonar
+    /// report, whose JSON carries any path. A diagnostic in such a file goes
+    /// to another path or to none, so the rule can't tell whether one is on
+    /// its changed lines.
+    static func unreadableInLogs(_ changes: ChangedLineNumbers, for sources: [DiagnosticSource]) -> Finding? {
+        guard sources.contains(where: { $0.tool != .sonar }) else { return nil }
+        let paths = changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
+        guard !paths.isEmpty else { return nil }
+        let listed = paths.prefix(5).map { Markdown.codeSpan($0.escapedForReading(keeping: [])) }
+        let more = paths.count > listed.count ? ["and \(paths.count - listed.count) more"] : []
+        let subject = """
+            A build log can't name these files so that their diagnostics are found, so Steward can't tell \
+            whether any is on the lines the pull request adds: each path holds a line feed, an escape \
+            character, or a part that reads as a diagnostic's line number, or starts with a colon. Rename them.
+            """
+        return .failure(([subject] + listed + more).joined(separator: "\n"))
     }
 
     /// A failure's text for a build log's errors that aren't on changed

@@ -26,6 +26,36 @@ enum CommandLineTool {
         return nil
     }
 
+    /// The tool's standard output and standard error, run in `directory`,
+    /// throwing unless it exits with `exitCode`. For small outputs only: it
+    /// reads one pipe to its end before the other.
+    static func outputs(
+        arguments: [String],
+        in directory: URL,
+        exitCode: Int32 = 0
+    ) throws -> (output: String, error: String) {
+        guard let tool = url else {
+            throw FixtureError("steward executable not built alongside tests")
+        }
+        let process = Process()
+        process.executableURL = tool
+        process.arguments = arguments
+        process.currentDirectoryURL = directory
+        let (stdout, stderr) = (Pipe(), Pipe())
+        process.standardOutput = stdout
+        process.standardError = stderr
+        try process.run()
+        let output = try stdout.fileHandleForReading.readToEnd() ?? Data()
+        let error = try stderr.fileHandleForReading.readToEnd() ?? Data()
+        process.waitUntilExit()
+        guard process.terminationStatus == exitCode else {
+            throw FixtureError(
+                "steward \(arguments.joined(separator: " ")) exited with \(process.terminationStatus)"
+            )
+        }
+        return (String(decoding: output, as: UTF8.self), String(decoding: error, as: UTF8.self))
+    }
+
     /// Returns the tool's standard output, throwing unless it exits with
     /// `exitCode`. Standard input comes from `standardInput` when given.
     static func run(arguments: [String], standardInput: URL? = nil, exitCode: Int32 = 0) throws -> Data {

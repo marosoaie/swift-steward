@@ -15,9 +15,17 @@ struct Filter: ParsableCommand {
             ignored. Terminal colours are removed first, so a coloured log \
             parses like a plain one. Pick a --tool to additionally extract the violated rule \
             (SwiftLint rule identifier, SwiftFormat rule name, clang warning \
-            flag) into the output. Absolute log paths are matched to \
-            repo-relative diff paths by longest component-aligned suffix, so \
-            a --repo-root is rarely needed.
+            flag) into the output. A log path is matched to the diff path \
+            it names once --repo-root is stripped from it; a path that then \
+            names no diff path is matched by component-aligned suffix of \
+            what follows the root, and one that doesn't start with the root \
+            by suffix of the whole path, to every diff path it ends with. \
+            A changed file whose path a \
+            log can't name so as to be read back, one with a line feed, an \
+            escape character, or a part that reads as a line number, or a \
+            leading colon, is \
+            named on standard error, and fails the command \
+            under --fail-on; a sonar report, which is JSON, can name any.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -68,7 +76,14 @@ struct Filter: ParsableCommand {
         """)
     var format: OutputFormat = .json
 
-    @Option(help: "Prefix to strip from absolute log paths before matching.")
+    @Option(help: """
+        The top level of the repository the diff is of, as `git rev-parse \
+        --show-toplevel` prints it, stripped from absolute log paths before \
+        matching, as given and with its symbolic links resolved. A directory \
+        above it can send a file's diagnostics to another file, and one \
+        below it matches nothing under it. Without it, a log path is \
+        checked against every diff path it ends with.
+        """)
     var repoRoot: String?
 
     @Option(help: "Also match diagnostics within this many lines of a change.")
@@ -93,9 +108,19 @@ struct Filter: ParsableCommand {
         let matched = DiagnosticMatcher.match(
             logParser.finalize(),
             against: changes,
-            repoRoot: repoRoot,
+            repoRoots: repoRoots,
             tolerance: tolerance
         )
+        // A changed file a log can't name: its diagnostics can't be matched,
+        // so say so rather than print nothing for it. A Sonar report is
+        // JSON, which carries any path.
+        let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
+        unreadable.forEach { path in
+            writeError(readable("""
+                steward: a log can't name '\(path)' so that its diagnostics are found; \
+                none of them can be matched to its changed lines
+                """))
+        }
 
         switch format {
         case .json:
@@ -114,9 +139,15 @@ struct Filter: ParsableCommand {
             }
         }
 
-        if let failOn, matched.contains(where: { $0.severity >= failOn }) {
+        if let failOn, !unreadable.isEmpty || matched.contains(where: { $0.severity >= failOn }) {
             throw ExitCode(1)
         }
+    }
+
+    /// The repository root's spellings to strip from log paths: as given,
+    /// and with its symbolic links resolved. None without `--repo-root`.
+    private var repoRoots: [String] {
+        repoRoot.map(DiagnosticPathResolver.spellings(of:)) ?? []
     }
 
     /// Formats a diagnostic as a GitHub Actions workflow command; GitHub

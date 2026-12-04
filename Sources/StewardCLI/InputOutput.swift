@@ -12,7 +12,7 @@ func forEachChunk(ofInput pathArgument: String, _ body: (Data) -> Void) throws {
         handle = .standardInput
     } else {
         guard let opened = FileHandle(forReadingAtPath: pathArgument) else {
-            throw ValidationError("Cannot read '\(pathArgument)'.")
+            throw ValidationError("Cannot read '\(readable(pathArgument))'.")
         }
         handle = opened
     }
@@ -34,7 +34,7 @@ func forEachChunk(ofInput pathArgument: String, _ body: (Data) -> Void) throws {
             if reachedEnd { break }
         }
     } catch {
-        throw ValidationError("Failed reading '\(pathArgument)': \(error.localizedDescription)")
+        throw ValidationError("Failed reading '\(readable(pathArgument))': \(error.localizedDescription)")
     }
 }
 
@@ -68,6 +68,12 @@ extension ChangedLineNumbers {
 /// command in a workflow's log.
 func readable(_ text: String) -> String {
     text.escapedForReading(keeping: ["\t"])
+}
+
+/// Writes `line`, which the caller has made `readable`, and a line break
+/// to standard error.
+func writeError(_ line: String) {
+    FileHandle.standardError.write(Data((line + "\n").utf8))
 }
 
 enum JSON {
