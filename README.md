@@ -214,8 +214,8 @@ inside `run:`, so no branch name can become part of a script:
           --repo-root "$(git rev-parse --show-toplevel)" --format github --fail-on error
 ```
 
-The diff is the pull request's own input, so the step reads it the way
-Steward's diagnostics rule does:
+The diff is the pull request's own input, so the step takes care over
+how it reads it:
 
 - `set -o pipefail` fails the step when `git diff` fails, rather than
   filtering an empty diff and passing. The three-dot diff needs the merge
@@ -227,7 +227,8 @@ Steward's diagnostics rule does:
   binary still shows its lines. `--no-ext-diff`, `--no-textconv` and
   `--no-color` keep the output a plain patch.
 - `--repo-root "$(git rev-parse --show-toplevel)"` strips the checkout's
-  top level from the log's paths, so each names its changed file exactly.
+  top level from the log's paths, so a path that names a changed file
+  matches that file exactly.
   It is `$GITHUB_WORKSPACE` only in the default layout: with
   `actions/checkout`'s `path:`, the workspace is the directory above.
 
