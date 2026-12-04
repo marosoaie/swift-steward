@@ -189,9 +189,11 @@ enum ChangedLineDiagnostics {
     /// the line map knows, so a file the base renamed is found under its
     /// built path. Its head path, which the built commit doesn't have, is
     /// matched only when a log names it exactly: a log from the built
-    /// commit that ends with it names another file. Once `workspace` is
-    /// stripped, as given or with its symbolic links resolved, a path
-    /// naming a file in the checkout is that file; any other resolves as
+    /// commit that ends with it names another file. A path naming a file in
+    /// the checkout, its symbolic links followed and each `..` taken as the
+    /// system takes it, is that file, and so is one that names it once
+    /// `workspace` is stripped, as given or with its symbolic links
+    /// resolved; any other resolves as
     /// `steward filter --repo-root <workspace>` resolves it, to every known
     /// path it ends with, each checked.
     static func matched(
@@ -206,7 +208,8 @@ enum ChangedLineDiagnostics {
             paths: Set(changes.files.keys).union(lineMap.files.keys).subtracting(renamedAway),
             exactPaths: renamedAway,
             repoRoots: DiagnosticPathResolver.spellings(of: workspace),
-            existsInCheckout: existsInCheckout(at: workspace)
+            existsInCheckout: existsInCheckout(at: workspace),
+            realPathInCheckout: realPathInCheckout(at: workspace)
         )
         // A diagnostic whose path resolves to none of these is in a file
         // that neither side changed: its lines are the head's, and none of
@@ -249,6 +252,25 @@ enum ChangedLineDiagnostics {
         )
     }
 
+    /// The path, from the checkout at `workspace`, of the file a log path
+    /// names, absolute or from the workspace, with its symbolic links
+    /// followed as the system follows them and each `..` taken after the
+    /// link before it; nil when no file is there, or it's outside the
+    /// checkout. Both sides are resolved alike, so a `/private` that macOS's
+    /// resolution drops is dropped from both.
+    private static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
+        let directory = URL(fileURLWithPath: workspace, isDirectory: true)
+        let resolved = directory.resolvingSymlinksInPath().path
+        let root = resolved.hasSuffix("/") ? resolved : resolved + "/"
+        return { logPath in
+            let real = URL(fileURLWithPath: logPath, relativeTo: directory).resolvingSymlinksInPath().path
+            guard real.hasPrefix(root), real.count > root.count, FileManager.default.fileExists(atPath: real) else {
+                return nil
+            }
+            return String(real.dropFirst(root.count))
+        }
+    }
+
     /// Whether a path, once the workspace is stripped and the path read
     /// lexically, names a file in the checkout at `workspace`. Only a path
     /// in plain form is checked: one that is absolute, or still starts with
@@ -285,7 +307,8 @@ enum ChangedLineDiagnostics {
 
     /// A failure naming the files the pull request adds lines to whose paths
     /// a log can't name so as to be read back, one with a line feed, an
-    /// escape character, or a part that reads as a line number, or nil when there are none or every source is a Sonar
+    /// escape character, or a part that reads as a line number, or starts
+    /// with `:`, or nil when there are none or every source is a Sonar
     /// report, whose JSON carries any path. A diagnostic in such a file goes
     /// to another path or to none, so the rule can't tell whether one is on
     /// its changed lines.
@@ -298,7 +321,7 @@ enum ChangedLineDiagnostics {
         let subject = """
             A build log can't name these files so that their diagnostics are found, so Steward can't tell \
             whether any is on the lines the pull request adds: each path holds a line feed, an escape \
-            character, or a part that reads as a diagnostic's line number. Rename them.
+            character, or a part that reads as a diagnostic's line number, or starts with a colon. Rename them.
             """
         return .failure(([subject] + listed + more).joined(separator: "\n"))
     }
