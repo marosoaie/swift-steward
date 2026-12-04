@@ -16,10 +16,11 @@ struct Filter: ParsableCommand {
             parses like a plain one. Pick a --tool to additionally extract the violated rule \
             (SwiftLint rule identifier, SwiftFormat rule name, clang warning \
             flag) into the output. A log path is matched to the diff path \
-            it names once --repo-root is stripped from it; a path that \
-            doesn't start with the root, or then names no diff path, is \
-            matched by component-aligned suffix of the whole path, to every \
-            diff path it ends with. A changed file whose path a \
+            it names once --repo-root is stripped from it; a path that then \
+            names no diff path is matched by component-aligned suffix of \
+            what follows the root, and one that doesn't start with the root \
+            by suffix of the whole path, to every diff path it ends with. \
+            A changed file whose path a \
             log can't name so as to be read back, one with a line feed, an \
             escape character, or a part that reads as a line number, is \
             named on standard error, and fails the command \
@@ -82,9 +83,9 @@ struct Filter: ParsableCommand {
         The top level of the repository the diff is of, as `git rev-parse \
         --show-toplevel` prints it, stripped from absolute log paths before \
         matching, as given and with its symbolic links resolved. A directory \
-        above or below it can send a file's diagnostics to another file. \
-        Without it, a log path is checked against every diff path it ends \
-        with.
+        above it can send a file's diagnostics to another file, and one \
+        below it matches nothing under it. Without it, a log path is \
+        checked against every diff path it ends with.
         """)
     var repoRoot: String?
 

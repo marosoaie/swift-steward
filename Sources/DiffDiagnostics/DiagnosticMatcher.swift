@@ -60,13 +60,15 @@ public enum DiagnosticMatcher {
     ///   - changes: Added/modified lines from the PR diff.
     ///   - repoRoot: If set, the top level of the repository the diff is of,
     ///     stripped from absolute log paths before comparing; a directory
-    ///     above or below it can send a file's diagnostics to another file.
+    ///     above it can send a file's diagnostics to another file, and one
+    ///     below it matches nothing under it.
     ///     Paths are read lexically first, so `src/../include/a.h` is
     ///     `include/a.h`, and a path with `..` is also matched as written,
     ///     since after a symbolic link `..` climbs from its target. Paths
-    ///     that still don't match exactly fall back to suffix matching on
-    ///     the whole path, so in most setups you can omit it; a path that
-    ///     ends with several changed paths is checked against each of them.
+    ///     that still don't match exactly fall back to suffix matching, on
+    ///     what follows the root or, for a path not under it, the whole
+    ///     path, so in most setups you can omit it; a path that ends with
+    ///     several changed paths is checked against each of them.
     ///   - tolerance: Also match diagnostics within this many lines of a
     ///     changed line. 0 (exact) is the right default for compiler
     ///     warnings; 1–2 can help for whole-declaration lints that anchor a

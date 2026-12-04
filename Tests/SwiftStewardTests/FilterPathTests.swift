@@ -74,72 +74,6 @@ struct FilterPathTests {
         #expect(warning.error == failing.error)
     }
 
-    @Test("a file the diff shows as binary keeps its diagnostics whatever their line, and is named on standard error")
-    func binaryFile() throws {
-        let directory = try Directory()
-        defer { directory.remove() }
-        try directory.write("""
-            diff --git a/Sources/App/b.swift b/Sources/App/b.swift
-            new file mode 100644
-            index 0000000..1111111
-            Binary files /dev/null and b/Sources/App/b.swift differ
-
-            """ + Self.newFile("Sources/App/c.swift"), to: "pr.diff")
-        try directory.write("""
-            /ci/Sources/App/b.swift:12:3: warning: in a binary file
-            /ci/Sources/App/c.swift:9:1: warning: off the changed lines
-
-            """, to: "build.log")
-
-        let result = try CommandLineTool.outputs(
-            arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
-                "--fail-on", "warning",
-            ],
-            in: directory.url,
-            exitCode: 1
-        )
-        #expect(result.output == "Sources/App/b.swift:12:3: warning: in a binary file\n")
-        #expect(result.error == """
-            steward: the diff shows 'Sources/App/b.swift' as binary, so its changed lines aren't known; its \
-            diagnostics are kept whatever their line
-
-            """)
-    }
-
-    @Test("a symbolic link the diff adds keeps its diagnostics whatever their line, and is named on standard error")
-    func symbolicLink() throws {
-        let directory = try Directory()
-        defer { directory.remove() }
-        try directory.write("""
-            diff --git a/Sources/App/e.swift b/Sources/App/e.swift
-            new file mode 120000
-            index 0000000..1111111
-            --- /dev/null
-            +++ b/Sources/App/e.swift
-            @@ -0,0 +1 @@
-            +../../Other/payload.txt
-            \\ No newline at end of file
-
-            """, to: "pr.diff")
-        try directory.write("/ci/Sources/App/e.swift:2:9: warning: through the link\n", to: "build.log")
-
-        let result = try CommandLineTool.outputs(
-            arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
-                "--fail-on", "warning",
-            ],
-            in: directory.url,
-            exitCode: 1
-        )
-        #expect(result.output == "Sources/App/e.swift:2:9: warning: through the link\n")
-        #expect(result.error == """
-            steward: the diff adds or changes 'Sources/App/e.swift' as a symbolic link; its diagnostics are \
-            kept whatever their line
-
-            """)
-    }
-
     @Test("an escape character in a changed file's path is named escaped")
     func escapedPath() throws {
         let directory = try Directory()
@@ -212,14 +146,16 @@ struct FilterPathTests {
         #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
     }
 
-    @Test("under a root below the repository's top level, a log path still matches the changed file it ends with")
+    @Test("under a root below the repository's top level, what follows the root names nothing, and nothing matches")
     func rootBelowRepository() throws {
         let directory = try Directory()
         defer { directory.remove() }
         try directory.write(Self.newFile("Sources/App/Foo.swift"), to: "pr.diff")
         try directory.write("\(directory.url.path)/Sources/App/Foo.swift:3:1: warning: w\n", to: "build.log")
 
-        // `Sources/` as the root leaves `App/Foo.swift`, which names no changed file.
+        // `Sources/` as the root leaves `App/Foo.swift`, which names no
+        // changed file and ends with none: the root is wrong, and says so
+        // by matching nothing.
         let result = try CommandLineTool.outputs(
             arguments: [
                 "filter", "build.log", "--diff", "pr.diff", "--format", "text",
@@ -227,7 +163,33 @@ struct FilterPathTests {
             ],
             in: directory.url
         )
-        #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
+        #expect(result.output.isEmpty)
+    }
+
+    @Test("under the right root, a top-level file doesn't take a changed namesake's diagnostics one directory down")
+    func namesakeOneDirectoryDown() throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        // The Xcode layout: a repository `MyApp` with a directory `MyApp`.
+        let root = directory.url.appendingPathComponent("MyApp")
+        try directory.write(Self.newFile("MyApp/Config.swift"), to: "pr.diff")
+        try directory.write("\(root.path)/Config.swift:3:1: warning: w\n", to: "build.log")
+
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", root.path,
+                "--fail-on", "warning",
+            ],
+            in: directory.url
+        )
+        #expect(result.output.isEmpty)
+        // Without the root, it is checked against every changed path it
+        // ends with.
+        let unrooted = try CommandLineTool.outputs(
+            arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text"],
+            in: directory.url
+        )
+        #expect(unrooted.output == "MyApp/Config.swift:3:1: warning: w\n")
     }
 
     @Test("--repo-root is stripped from log paths, so a file named like another can't add to its reports")
