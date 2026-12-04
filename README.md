@@ -207,7 +207,8 @@ inside `run:`, so no branch name can become part of a script:
 - env:
     BASE_REF: ${{ github.base_ref }}
   run: |
-    set -o pipefail
+    set -eo pipefail
+    test "$(git rev-parse --is-shallow-repository)" = false
     git --attr-source="origin/$BASE_REF" \
         diff --text --no-ext-diff --no-textconv --no-color "origin/$BASE_REF...HEAD" \
       | .build/release/steward filter build.log --diff - \
@@ -217,9 +218,12 @@ inside `run:`, so no branch name can become part of a script:
 The diff is the pull request's own input, so the step takes care over
 how it reads it:
 
-- `set -o pipefail` fails the step when `git diff` fails, rather than
-  filtering an empty diff and passing. The three-dot diff needs the merge
-  base, so check out with `fetch-depth: 0`: in a shallow checkout it fails.
+- `set -eo pipefail` fails the step when a command fails, `git diff`
+  among them, rather than filtering an empty diff and passing.
+- The three-dot diff needs the true merge base, so check out with
+  `fetch-depth: 0`. In a shallow checkout git can take a later commit for
+  the merge base, and the diff then leaves out some of the pull request's
+  lines, so the step refuses one.
 - `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
   later), not from the pull request, which could add one that marks its
   files `-diff` and hide every line it changes.
