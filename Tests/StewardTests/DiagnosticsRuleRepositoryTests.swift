@@ -129,6 +129,21 @@ struct DiagnosticsRuleRepositoryTests {
         })
     }
 
+    @Test("a file the base renamed is read for line breaks at its path in the checkout")
+    func lineBreaksAtRenamedPath() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        // CR LF endings in the checkout, as `eol` makes them: SwiftLint's
+        // line 13 is the built line 7, the head's changed line 5.
+        let renamed = fixture.repository.url.appendingPathComponent("relocated.swift")
+        let lines = try String(contentsOf: renamed, encoding: .utf8)
+        try fixture.repository.write(lines.replacingOccurrences(of: "\n", with: "\r\n"), to: "relocated.swift")
+
+        let (findings, log) = try await run(fixture, lines: ["relocated.swift:13:1: warning: changed 5 (r)"])
+        #expect(findings == [warning("moved.swift", 13, "changed 5")])
+        #expect(log.contains { $0.hasPrefix("moved.swift holds a line break that git doesn't count") }, "\(log)")
+    }
+
     @Test("a report built at a commit the checkout doesn't have is one failure, and reads nothing")
     func builtAtMissingCommit() async throws {
         let fixture = try PullRequestFixture()

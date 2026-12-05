@@ -2028,6 +2028,56 @@ views, for the maintainer to overturn in review.
      lines was considered and left out: it would show on every pull
      request that touches a file with old warnings; the count is in the
      log instead.
+107. **Lines a tool breaks where git doesn't. Decided 2026-12-05.**
+     Compilers and linters (swiftc, clang, SwiftLint and SwiftFormat
+     were checked) count a carriage return that a line feed doesn't
+     follow as a line break, and git doesn't. SwiftLint (0.65.1) also
+     counts the carriage return of a CR LF ending as a break of its own,
+     so in a CR LF file its line 5 is git's line 3. SwiftFormat (0.54.3)
+     counts a vertical tab or a form feed between tokens, though not in
+     a comment. And some of SonarQube's analyzers count U+2028 and
+     U+2029 (JavaScript and TypeScript) or U+0085 (C#). In a file that
+     holds such a break, the line a diagnostic names isn't the diff's
+     line. Each report keeps whole, as a file whose changed lines aren't
+     known (question 106), each file that holds a break its own tool
+     counts, rather than having its line numbers mapped, so CR LF
+     endings change nothing for a build log, SwiftFormat or SonarQube. A
+     tool reads the checkout, which can hold a break the head doesn't,
+     one the built commit's base side added, or CR LF endings that `eol`
+     or `core.autocrlf` make, so the rule also reads each changed file's
+     copy there, at the built commit's path for it, a regular file only,
+     never through a link, in chunks up to 64 MiB in all; one past that,
+     or one that can't be read, counts as holding every kind. Each log
+     is matched with the line breaks its own tool counts, so a build log
+     that carries a linter's output, as an Xcode build phase writes it,
+     is matched with a build log's; such a log is read as that linter's
+     report too, with that tool. Line breaks are checked in the head's
+     copy and the checkout's, so a report built at another commit, with
+     `builtAt:`, is matched with those; for exact handling, Steward runs
+     from a checkout of the commit the report was built at. Both were
+     decided as documented behaviour. The built-in rule reads each
+     changed file's new contents, through the context's reader, so a
+     carriage return in an unchanged line counts too, and says in the
+     log which files it keeps whole for this; a file it can't read, over
+     the read limit or with a name that isn't UTF-8, is judged by the
+     new side's lines its diff shows, and so is every file when the
+     reader fails. A diagnostic in such a file stays at its built line,
+     with no map of git's lines between the built commit and the head,
+     since its tools number its lines otherwise; `steward filter` reads
+     only the diff, so it checks the new side's lines the diff shows,
+     for the breaks its `--tool` counts, wherever they are in them, and
+     names such a file on standard error; it can't see the checkout's
+     line endings. For the rule, a break at the very end of a file moves
+     no line, and changes nothing, but for a CR LF, whose carriage
+     return ends a line of its own for SwiftLint there too, where its
+     `trailing_newline` reports. For both, a file the pull request adds
+     no line to keeps nothing, since none of its lines changed. A
+     vertical tab or form feed is counted anywhere for SwiftFormat,
+     comments included, which keeps more than it needs to. Checkout
+     copies are read in the diff's order, so where the changed files
+     come to more than 64 MiB, those past it are kept whole. Head copies
+     are read a batch at a time until 64 MiB have been read, and a file
+     past that is judged by the lines its diff shows.
 108. **Submodules. Decided 2026-12-05.** A submodule the pull request
      adds or changes puts code under its path whose lines no diff here
      shows, so its diagnostics can't be matched to changed lines. The

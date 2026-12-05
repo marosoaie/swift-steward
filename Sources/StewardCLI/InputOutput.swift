@@ -1,4 +1,5 @@
 import ArgumentParser
+import DiffDiagnostics
 import Foundation
 import GitDiffKit
 import OutputEscaping
@@ -71,6 +72,9 @@ struct StreamedChanges {
     var binaryPaths: [String]
     var linkPaths: [String]
     var submodulePaths: [String]
+    /// The line breaks git doesn't count in the lines the diff shows on
+    /// the new side, by the new path of each file whose lines hold one.
+    var lineBreaks: [String: LineBreaks]
 
     init(streamingFrom pathArgument: String) throws {
         var parser = DiffEventParser(consumer: Collector())
@@ -80,6 +84,7 @@ struct StreamedChanges {
         binaryPaths = collector.binaryPaths.sorted()
         linkPaths = collector.linkPaths.sorted()
         submodulePaths = collector.submodulePaths.sorted()
+        lineBreaks = collector.lineBreaks
     }
 
     /// `ChangedLineNumbers.Collector`, given every event, and the new path
@@ -89,8 +94,11 @@ struct StreamedChanges {
         var binaryPaths: Set<String> = []
         var linkPaths: Set<String> = []
         var submodulePaths: Set<String> = []
+        var lineBreaks: [String: LineBreaks] = [:]
+        private var newPath: String?
 
         mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
+            newPath = header.newPath?.string
             if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
             if header.newMode == .symlink, let path = header.newPath?.string { linkPaths.insert(path) }
             if header.newMode == .gitlink, header.change != .deleted, let path = header.newPath?.string {
@@ -104,6 +112,10 @@ struct StreamedChanges {
         }
 
         mutating func line(_ line: LineInfo, content: Span<UInt8>) {
+            if let newPath {
+                let found = LineBreaks(shownBy: line, content: content)
+                if !found.isEmpty { lineBreaks[newPath, default: []].formUnion(found) }
+            }
             lineNumbers.line(line, content: content)
         }
 

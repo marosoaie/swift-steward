@@ -1,3 +1,5 @@
+import DiffDiagnostics
+
 /// A build log or a linter's report that the workflow already wrote, for
 /// `Rule.diagnosticsOnChangedLines(in:failingOn:named:)` to read.
 ///
@@ -20,6 +22,16 @@ public struct DiagnosticSource: Sendable, Hashable {
         case swiftLint
         case swiftFormat
         case sonar
+
+        /// The line breaks the tool counts that git doesn't.
+        var lineBreaks: LineBreaks {
+            switch self {
+            case .xcodebuild: .loneCarriageReturn
+            case .swiftFormat: [.loneCarriageReturn, .verticalTabsAndFormFeeds]
+            case .swiftLint: [.loneCarriageReturn, .carriageReturnBeforeLineFeed]
+            case .sonar: [.loneCarriageReturn, .unicodeLineBreaks]
+            }
+        }
     }
 
     var tool: Tool
@@ -34,7 +46,10 @@ public struct DiagnosticSource: Sendable, Hashable {
     /// anywhere in the log, with a clang warning flag such as
     /// `-Wunused-variable` taken as the rule. Colours are removed first, so
     /// a coloured log, which Swift 6.4's `swift build` writes even when
-    /// piped, reads like a plain one.
+    /// piped, reads like a plain one. A log that carries a linter's
+    /// output, as an Xcode build phase writes it, is matched with a build
+    /// log's line breaks: read it as that linter's report too, as
+    /// `.swiftLint(path)`.
     public static func xcodebuild(_ path: String, builtAt commit: String? = nil) -> DiagnosticSource {
         DiagnosticSource(tool: .xcodebuild, path: path, builtCommit: commit)
     }

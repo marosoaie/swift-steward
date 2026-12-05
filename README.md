@@ -384,6 +384,38 @@ let kept = DiagnosticMatcher.match(
   case-insensitive volume, matches nothing, and a link the diff only
   renames, which has no mode line, isn't known as one. The diagnostics
   rule reads the checkout, and finds each of these.
+- A tool can count line breaks that git doesn't, so in a file that holds
+  one, its line numbers aren't the diff's. Every tool counts a carriage
+  return that a line feed doesn't follow. SwiftLint also counts the
+  carriage return of a CR LF line ending as a break of its own,
+  SwiftFormat a vertical tab or a form feed between tokens, and some of
+  SonarQube's analyzers U+2028, U+2029 and U+0085. A file the diff adds
+  a line to, with a line break the log's `--tool` counts in a line the
+  diff shows from the new side, keeps every diagnostic, whatever its
+  line, and is named on standard error. For the other tools, CR LF line
+  endings change nothing, and neither does a carriage return alone at
+  the very end of a file. The diagnostics rule reads each changed file
+  for this, up to 1 MiB each, in batches until it has read 64 MiB, past
+  which it reads the lines the diff shows, and its copy in the checkout
+  too, at the built commit's path for it, which the tools read: it can
+  hold a break the commit doesn't, such as CR LF endings that `eol` or
+  `core.autocrlf` make. It reads the checkout's copies a chunk at a
+  time, in the diff's order, up to 64 MiB in all; a copy past that, or
+  one that can't be read, counts as holding every kind, so where the
+  changed files come to more than that, those past it are kept whole.
+  The diff shows neither a file's unchanged lines nor the checkout's
+  line endings, so with `--tool swiftlint`, run SwiftLint on a checkout
+  whose line endings are the commit's.
+- Each log is matched with the line breaks its tool counts. A build log
+  that carries a linter's output, as an Xcode build phase writes it, is
+  matched with a build log's; read it as that linter's report too, with
+  that tool: `.swiftLint("build.log")` beside `.xcodebuild("build.log")`
+  in the rule, or a second `steward filter build.log --tool swiftlint`.
+  The rule checks line breaks in
+  the head's copy of each file and the checkout's, so a report built at
+  another commit, with `builtAt:`, is matched with those: for exact
+  handling, run Steward from a checkout of the commit the report was
+  built at.
 - A submodule the diff adds or changes puts code under its path whose
   lines no diff here shows, so its diagnostics can't be matched. Each
   such submodule is named on standard error, with how many diagnostics
