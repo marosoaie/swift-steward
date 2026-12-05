@@ -2042,7 +2042,9 @@ views, for the maintainer to overturn in review.
      written from the root or the top level, starts with the submodule's
      and no `..` after that climbs out of it, or when its file in the
      checkout is under it, its links followed
-     and in whatever case the volume reads. A path that names no file in
+     and in whatever case the volume reads; a path the system can't
+     follow there, through a directory that isn't there or past its
+     length limit, is read lexically first. A path that names no file in
      the checkout is read lexically: absolute under a root, it counts
      when it starts with the submodule's from the root; relative, or
      absolute under no root, also when the submodule's path is part of

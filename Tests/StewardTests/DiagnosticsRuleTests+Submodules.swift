@@ -83,8 +83,8 @@ extension DiagnosticsRuleTests {
     }()
 
     @Test("a diagnostic under a changed submodule counts however its path is spelled", arguments: [
-        "link out of it", "from above the checkout", "relative link and `..`", "climb", "other checkout",
-        "absolute link", "relative link", "case",
+        "link out of it", "from above the checkout", "relative link and `..`", "missing directory, `..` and a link",
+        "climb", "other checkout", "absolute link", "relative link", "case",
     ])
     func submoduleSpellings(spelling: String) async throws {
         let reports = try Reports()
@@ -122,6 +122,7 @@ extension DiagnosticsRuleTests {
             "link out of it": "\(workspace.path)/Sources/vendor/l.swift",
             "from above the checkout": "\(workspace.lastPathComponent)/Sources/vendor/s.swift",
             "relative link and `..`": "DL/../s.swift",
+            "missing directory, `..` and a link": "gone/../Alias/s.swift",
             "climb": "\(workspace.path)/../\(workspace.lastPathComponent)/Sources/vendor/s.swift",
             "other checkout": "/elsewhere/ci/Sources/vendor/s.swift",
             "absolute link": "\(workspace.path)/Alias/s.swift",

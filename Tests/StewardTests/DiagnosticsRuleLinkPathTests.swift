@@ -246,12 +246,20 @@ extension DiagnosticsRuleLinkPathTests {
             atPath: workspace.appendingPathComponent("DL").path,
             withDestinationPath: "App/deep"
         )
+        try Data("let d = 1\n".utf8).write(to: workspace.appendingPathComponent("App/deep/d.swift"))
+        // The system can't follow `gone/..`: read lexically, then through
+        // the link.
         let matches = ChangedLineDiagnostics.matched(
-            [Diagnostic(path: "DL/../s.swift", line: 1, column: nil, severity: .warning, message: "m")],
+            ["DL/../s.swift", "gone/../DL/d.swift"].map {
+                Diagnostic(path: $0, line: 1, column: nil, severity: .warning, message: "m")
+            },
             lineMap: .identity,
-            changes: ChangedLineNumbers(files: ["App/s.swift": LineRangeSet([1...1])]),
+            changes: ChangedLineNumbers(files: [
+                "App/s.swift": LineRangeSet([1...1]),
+                "App/deep/d.swift": LineRangeSet([1...1]),
+            ]),
             workspace: workspace.path
         )
-        #expect(matches.onChangedLines.map(\.path) == ["App/s.swift"])
+        #expect(matches.onChangedLines.map(\.path) == ["App/deep/d.swift", "App/s.swift"])
     }
 }

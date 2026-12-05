@@ -327,8 +327,11 @@ extension ChangedLineDiagnostics {
     /// names, absolute or from the workspace, with its symbolic links
     /// followed as the system follows them and each `..` taken after the
     /// link before it; nil when no file is there, or it's outside the
-    /// checkout. Both sides are resolved alike, so a `/private` that macOS's
-    /// resolution drops is dropped from both.
+    /// checkout. A path the system can't follow, through a directory that
+    /// isn't there or past its length limit once joined to the
+    /// workspace's, is read lexically, and the links of what that names
+    /// are followed. Both sides are resolved alike, so a `/private` that
+    /// macOS's resolution drops is dropped from both.
     static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
         let directory = URL(fileURLWithPath: workspace, isDirectory: true)
         let resolved = directory.resolvingSymlinksInPath().path
@@ -337,7 +340,9 @@ extension ChangedLineDiagnostics {
             // Joined as text: a URL relative to the directory takes each
             // `..` before it follows a link.
             let joined = logPath.hasPrefix("/") ? logPath : directory.path + "/" + logPath
-            let real = URL(fileURLWithPath: joined).resolvingSymlinksInPath().path
+            // Twice: where the system can't follow a path, Foundation reads
+            // it lexically, and leaves the links in what it reads.
+            let real = URL(fileURLWithPath: joined).resolvingSymlinksInPath().resolvingSymlinksInPath().path
             guard real.hasPrefix(root), real.count > root.count, FileManager.default.fileExists(atPath: real) else {
                 return nil
             }
