@@ -238,8 +238,9 @@ inputs for other layouts and tokens. It works the same on
 
 ### Without the Action
 
-The same workflow, with the steps written out. It runs in the `swift:6.2`
-container on Ubuntu:
+The same workflow, with the steps written out, except that it keeps no
+build cache: each run builds the Dangerfile from scratch. It runs in the
+`swift:6.2` container on Ubuntu:
 
 ```yaml
 name: Steward

@@ -1386,7 +1386,7 @@ builds and tests it against the pull request's own code, in two jobs
 that aren't required checks (47); it has three example rules (48) and
 the diagnostics rule commented out (49); and the quickstart leads with
 the Action's workflow (50) and keys the raw workflow's cache on
-`swift --version` too (51).
+`swift --version` too (51; the cache was dropped on 2026-12-05).
 
 ### The Action (decision 3, decided 2026-10-26)
 
