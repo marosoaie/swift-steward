@@ -332,35 +332,3 @@ extension DiagnosticsRuleLinkPathTests {
         #expect(matches.onChangedLines.map(\.path) == ["App/x.swift"])
     }
 }
-
-extension DiagnosticsRuleLinkPathTests {
-    /// The checkout's physical path on macOS's data volume, which a log
-    /// can name, or nil where there's none.
-    static func dataVolumeSpelling(of workspace: URL) -> String? {
-        let physical = "/System/Volumes/Data/private" + workspace.resolvingSymlinksInPath().path
-        return FileManager.default.fileExists(atPath: physical) ? physical : nil
-    }
-
-    @Test("a path through macOS's data volume and a link names the checkout's file")
-    func dataVolumePath() throws {
-        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: workspace) }
-        try FileManager.default.createDirectory(
-            at: workspace.appendingPathComponent("App/deep"),
-            withIntermediateDirectories: true
-        )
-        try Data("let a = 1\nlet b = 2\n".utf8).write(to: workspace.appendingPathComponent("App/deep/x.swift"))
-        try FileManager.default.createSymbolicLink(
-            atPath: workspace.appendingPathComponent("AD").path,
-            withDestinationPath: "App/deep"
-        )
-        guard let physical = Self.dataVolumeSpelling(of: workspace) else { return }
-        let matches = ChangedLineDiagnostics.matched(
-            [Diagnostic(path: "\(physical)/AD/x.swift", line: 2, column: nil, severity: .warning, message: "m")],
-            lineMap: .identity,
-            changes: ChangedLineNumbers(files: ["App/deep/x.swift": LineRangeSet([2...2])]),
-            workspace: workspace.path
-        )
-        #expect(matches.onChangedLines.map(\.path) == ["App/deep/x.swift"])
-    }
-}

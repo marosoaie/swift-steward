@@ -348,18 +348,19 @@ extension ChangedLineDiagnostics {
     /// The path the system resolves `path` to, with `realpath(3)`, which
     /// reads a path up to the system's own length limit and follows as
     /// many links as the system does; nil when it names nothing there, or
-    /// holds a NUL, which would cut it short. On macOS, it's then spelled
-    /// as Foundation spells it, without the `/private` and the
-    /// `/System/Volumes/Data` in front that a log may write or leave out.
+    /// holds a NUL, which would cut it short. On macOS, the data volume is
+    /// at `/` and at `/System/Volumes/Data` alike, through its firmlinks,
+    /// and `realpath(3)` keeps whichever a path gave: the second is left
+    /// out, so both sides spell a file one way.
     static func systemRealPath(_ path: String) -> String? {
         guard !path.utf8.contains(0), let resolved = unsafe realpath(path, nil) else { return nil }
         defer { unsafe free(resolved) }
         let real = unsafe String(cString: resolved)
         #if canImport(Darwin)
-        return URL(fileURLWithPath: real).resolvingSymlinksInPath().path
-        #else
-        return real
+        let dataVolume = "/System/Volumes/Data"
+        if real.hasPrefix(dataVolume + "/") { return String(real.dropFirst(dataVolume.count)) }
         #endif
+        return real
     }
 
     /// Whether a path, once the workspace is stripped and the path read
