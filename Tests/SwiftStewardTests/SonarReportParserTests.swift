@@ -153,6 +153,7 @@ struct SonarReportParserTests {
             ("my-org:app", "my-org:app:a:b.swift", "a:b.swift"),
             ("app", "app:dir:x/File.swift", "dir:x/File.swift"),
             ("app", "app:Sources/File.swift", "Sources/File.swift"),
+            ("app", "app:\u{301}b.swift", "\u{301}b.swift"),
         ]
     )
     func projectKey(project: String, component: String, path: String) {
@@ -175,6 +176,9 @@ struct SonarReportParserTests {
             ("app:dir:x/File.swift", ["x/File.swift"]),
             ("app:a:b.swift", ["a:b.swift", "b.swift"]),
             ("my-org:app:a:b.swift", ["app:a:b.swift", "a:b.swift", "b.swift"]),
+            ("File.swift", ["File.swift"]),
+            // A `:` that a combining mark follows still separates.
+            ("app:\u{301}b.swift", ["\u{301}b.swift"]),
         ]
     )
     func withoutProjectKey(component: String, paths: [String]) {

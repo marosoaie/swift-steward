@@ -15,15 +15,19 @@ import Foundation
 /// the API's issues do, has the path that follows that key and its `:`.
 /// Otherwise, or when the component doesn't start with that key, the key
 /// ends at the last `:` before the path's first `/`, since keys have no
-/// `/`; so without the `project` key, a `:` in a path's first directory
-/// reads as part of the key. A path with no `/` names a file at the top
-/// level, whose own `:`s can't be told from the key's, so the issue gives
-/// one diagnostic for each `:` that a key, at most 400 characters long,
-/// can end at, longest path first. Having no `/`, each can only name a
-/// file at the top level, so the file's own lands and the rest land
-/// nowhere, unless a top-level file is named like one of them. Paths are
-/// relative to `sonar.projectBaseDir` — when that is not the repository
-/// root, the matcher's suffix matching usually still resolves them.
+/// `/`. So without the `project` key, a `:` in a path's first directory
+/// reads as part of the key.
+///
+/// A path with no `/` is a file at the top level, and its own `:`s can't
+/// be told from the key's. Such an issue gives one diagnostic for each `:`
+/// a key could end at, longest path first; keys have at most 400
+/// characters, which bounds how many. Having no `/`, each can only name a
+/// top-level file: the file's own lands, and the rest land nowhere unless
+/// a changed top-level file has one of their names.
+///
+/// Paths are relative to `sonar.projectBaseDir` — when that is not the
+/// repository root, the matcher's suffix matching usually still resolves
+/// them.
 public struct SonarReportParser: LogParsing, Sendable {
     private var buffer: [UInt8] = []
 
@@ -98,7 +102,8 @@ public struct SonarReportParser: LogParsing, Sendable {
                 return [String(Substring(scalars.dropFirst(project.unicodeScalars.count + 1)))]
             }
             // SonarQube's longest key, and the `:` after it, bound how many
-            // paths a long run of colons gives.
+            // paths a long run of colons gives. A key's letters, digits and
+            // punctuation are one scalar each.
             let keyEnds = scalars.prefix(401).prefix { $0 != "/" }.indices.filter { scalars[$0] == ":" }
             let paths = keyEnds
                 .map { String(Substring(scalars[scalars.index(after: $0)...])) }
