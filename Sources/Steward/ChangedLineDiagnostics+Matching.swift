@@ -313,7 +313,7 @@ extension ChangedLineDiagnostics {
 
     /// The device and the file number of the entry at `path` itself, a link
     /// not followed, or nil when there's none.
-    fileprivate static func identity(at path: String) -> [Int]? {
+    static func identity(at path: String) -> [Int]? {
         Blocking.withAutoreleasePool {
             guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
                   let device = (attributes[.systemNumber] as? NSNumber)?.intValue,
@@ -329,7 +329,7 @@ extension ChangedLineDiagnostics {
     /// link before it; nil when no file is there, or it's outside the
     /// checkout. Both sides are resolved alike, so a `/private` that macOS's
     /// resolution drops is dropped from both.
-    private static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
+    static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
         let directory = URL(fileURLWithPath: workspace, isDirectory: true)
         let resolved = directory.resolvingSymlinksInPath().path
         let root = resolved.hasSuffix("/") ? resolved : resolved + "/"

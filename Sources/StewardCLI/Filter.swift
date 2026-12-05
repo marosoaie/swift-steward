@@ -36,7 +36,9 @@ struct Filter: ParsableCommand {
             line. A submodule the diff adds or changes is named on standard \
             error, with how many diagnostics are under it: its files' lines \
             aren't in the diff, so they can't be matched, and they fail \
-            --fail-on as kept ones do.
+            --fail-on as kept ones do. Make the diff with \
+            --ignore-submodules=none --submodule=short, so that it shows \
+            each changed submodule.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github

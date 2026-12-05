@@ -42,4 +42,27 @@ extension ChangedLineDiagnostics {
             )
         }
     }
+
+    /// The one of `submodules` that a log path's file in the checkout at
+    /// `workspace` is under, its links followed as the system follows them:
+    /// known by each directory's identity, so any spelling the volume takes
+    /// for it counts. Nil for a file the checkout doesn't have, or that's
+    /// under none.
+    static func submoduleInCheckout(_ submodules: Set<String>, workspace: String) -> (String) -> String? {
+        let root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
+        let identities = Dictionary(submodules.compactMap { path in
+            identity(at: root + "/" + path).map { ($0, path) }
+        }) { first, _ in first }
+        guard !identities.isEmpty else { return { _ in nil } }
+        let realPath = realPathInCheckout(at: workspace)
+        return { logPath in
+            guard let real = realPath(logPath) else { return nil }
+            let components = DiagnosticPathResolver.components(of: real).dropLast()
+            // The directories the file is in, innermost first.
+            return components.indices.reversed().lazy.compactMap { end in
+                identity(at: root + "/" + components[...end].joined(separator: "/")).flatMap { identities[$0] }
+            }
+            .first
+        }
+    }
 }

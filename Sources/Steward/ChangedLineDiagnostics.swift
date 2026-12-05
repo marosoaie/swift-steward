@@ -118,10 +118,12 @@ enum ChangedLineDiagnostics {
         if source.tool != .xcodebuild {
             matches.errorsElsewhere = []
         }
+        let submodules = context.git.changedSubmodules
         matches.underSubmodules = DiagnosticPathResolver.diagnostics(
             diagnostics,
-            under: context.git.changedSubmodules,
-            repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace)
+            under: submodules,
+            repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace),
+            inCheckout: submoduleInCheckout(submodules, workspace: context.run.workspace)
         )
         .mapValues(Set.init)
         return .success(matches)

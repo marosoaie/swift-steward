@@ -73,4 +73,44 @@ extension DiagnosticsRuleTests {
             can't be known. No report has a diagnostic under it.
             """])
     }
+
+    /// Whether the temporary directory's volume reads names in any case.
+    static let isCaseInsensitive: Bool = {
+        let name = FileManager.default.temporaryDirectory.appendingPathComponent("Case-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: name) }
+        guard (try? Data().write(to: name)) != nil else { return false }
+        return FileManager.default.fileExists(atPath: name.path.uppercased())
+    }()
+
+    @Test("a diagnostic under a changed submodule counts however its path is spelled", arguments: [
+        "climb", "other checkout", "absolute link", "relative link", "case",
+    ])
+    func submoduleSpellings(spelling: String) async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = reports.directory.appendingPathComponent("checkout")
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources/vendor"),
+            withIntermediateDirectories: true
+        )
+        try Data("let s = 1\nlet t = 2\n".utf8).write(to: workspace.appendingPathComponent("Sources/vendor/s.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Alias").path,
+            withDestinationPath: "Sources/vendor"
+        )
+        let paths = [
+            "climb": "\(workspace.path)/../\(workspace.lastPathComponent)/Sources/vendor/s.swift",
+            "other checkout": "/elsewhere/ci/Sources/vendor/s.swift",
+            "absolute link": "\(workspace.path)/Alias/s.swift",
+            "relative link": "Alias/s.swift",
+            "case": "\(workspace.path)/sources/Vendor/s.swift",
+        ]
+        guard spelling != "case" || Self.isCaseInsensitive, let logPath = paths[spelling] else { return }
+        let context = try Context.fixture(diff: Self.submoduleDiff(isAdded: true), workspace: workspace.path)
+        let log = try reports.write("\(logPath):2:6: warning: in the submodule\n", to: "build.log")
+
+        let (findings, _) = try await run([.xcodebuild(log)], failingOn: .warning, in: context)
+        #expect(findings.map(\.kind) == [.failure])
+        #expect(findings.first?.text.contains("1 diagnostic under it") == true, "\(findings)")
+    }
 }

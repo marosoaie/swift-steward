@@ -323,7 +323,10 @@ let kept = DiagnosticMatcher.match(
   are under it, and they fail `--fail-on` as kept ones do. The
   diagnostics rule gives one finding for each, of the kind its most
   severe diagnostic would have in a file kept whole, or a message when
-  no report has one under it.
+  no report has one under it. The diff must show submodules as changed
+  entries: make it with `git diff --ignore-submodules=none
+  --submodule=short`, since a `.gitmodules` entry's `ignore` or a
+  `diff.submodule` setting can leave one out.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
