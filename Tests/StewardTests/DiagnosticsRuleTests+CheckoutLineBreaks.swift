@@ -70,6 +70,29 @@ extension DiagnosticsRuleTests {
         #expect(found == ["Sources/B.swift": .every])
     }
 
+    @Test("a checkout copy whose path can't be checked holds every kind, and one that isn't there none")
+    func uncheckedCheckoutPaths() throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = try Self.checkout(Data("let a = 1\nlet b = 3\nlet c = 3\n".utf8), in: reports)
+        // `lstat` fails on this path with neither ENOENT nor ENOTDIR, even
+        // as root.
+        let unchecked = "Sources/" + String(repeating: "a", count: 300) + ".swift"
+        let found = ChangedLineDiagnostics.checkoutLineBreaks(
+            of: try Self.files([unchecked, "Sources/Missing.swift"]),
+            in: workspace.path,
+            lineMap: .identity
+        )
+        #expect(found == [unchecked: .every])
+        // A workspace that's a file has no copies.
+        let inFile = ChangedLineDiagnostics.checkoutLineBreaks(
+            of: try Self.files(["Sources/A.swift"]),
+            in: workspace.appendingPathComponent("Sources/A.swift").path,
+            lineMap: .identity
+        )
+        #expect(inFile.isEmpty)
+    }
+
     @Test("a checkout copy over the head's read limit is read whole: one with no break keeps nothing")
     func largeCheckoutCopy() async throws {
         let reports = try Reports()

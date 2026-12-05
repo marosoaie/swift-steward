@@ -121,13 +121,13 @@ extension ChangedLineDiagnostics {
     /// for the files whose copy holds one, by head path. A file's copy is
     /// at each path whose file `lineMap` maps to its head path, as where
     /// the base renamed it. Regular files are read a chunk at a time, in
-    /// order, up to `limit` bytes in all; a copy past that, or one that
-    /// can't be read, its name not UTF-8 among them, counts as holding
-    /// every kind, which can't be ruled out there. A copy that isn't a
-    /// regular file, or is reached through a link, which the matching of
-    /// paths through links judges, isn't read, and neither is one the
-    /// checkout doesn't have: each holds none. Two paths that share a key
-    /// hold what each holds.
+    /// order, up to `limit` bytes in all; a copy past that, or one whose
+    /// path can't be checked or that can't be read, its name not UTF-8
+    /// among them, counts as holding every kind, which can't be ruled out
+    /// there. A copy that isn't a regular file, or is reached through a
+    /// link, which the matching of paths through links judges, isn't read,
+    /// and neither is one the checkout doesn't have: each holds none. Two
+    /// paths that share a key hold what each holds.
     static func checkoutLineBreaks(
         of files: [DiffFile],
         in workspace: String,
@@ -176,11 +176,15 @@ extension ChangedLineDiagnostics {
         unread: inout Int
     ) -> LineBreaks {
         let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
-        let types = components.indices.map { last in
-            let prefix = root + components[...last].joined(separator: "/")
-            return (try? FileManager.default.attributesOfItem(atPath: prefix))?[.type] as? FileAttributeType
+        let entries = components.indices.lazy.map { last in
+            Entry(at: root + components[...last].joined(separator: "/"))
         }
-        guard types.dropLast().allSatisfy({ $0 == .typeDirectory }), types.last == .typeRegular else { return [] }
+        // The first that isn't a directory decides, the copy itself last.
+        switch entries.enumerated().first(where: { $0.element != .directory }) {
+        case let (offset, .regularFile)? where offset == components.count - 1: break
+        case (_, .unchecked)?: return .every
+        default: return []
+        }
         let path = root + relativePath
         guard let handle = FileHandle(forReadingAtPath: path) else { return .every }
         defer { try? handle.close() }
@@ -233,6 +237,32 @@ extension ChangedLineDiagnostics {
             }
             return found.isEmpty ? nil : (path.string, found)
         }) { $0.union($1) }
+    }
+}
+
+/// What a path in the checkout names, read without following a link.
+private enum Entry {
+    case directory
+    case regularFile
+    /// A link, or another kind of file.
+    case other
+    /// Nothing, as where a directory on the path isn't one.
+    case absent
+    /// The read failed otherwise, so what's there isn't known.
+    case unchecked
+
+    init(at path: String) {
+        do {
+            let type = try FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType
+            self = switch type {
+            case .typeDirectory?: .directory
+            case .typeRegular?: .regularFile
+            default: .other
+            }
+        } catch {
+            let posix = (error as? CocoaError)?.underlying as? POSIXError
+            self = [.ENOENT, .ENOTDIR].contains(posix?.code) ? .absent : .unchecked
+        }
     }
 }
 
