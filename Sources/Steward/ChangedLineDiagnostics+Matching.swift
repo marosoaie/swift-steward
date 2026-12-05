@@ -93,6 +93,10 @@ extension ChangedLineDiagnostics {
         )
     }
 
+    /// The longest path, in bytes, a log path is checked for through a link
+    /// in the checkout: no system opens a longer one.
+    static let longestPath = 4_096
+
     /// A resolver of log paths to the `known` head paths and the paths
     /// `lineMap` knows. A file the base renamed is known by its built path;
     /// its head path, which the built commit doesn't have, resolves only
@@ -164,9 +168,14 @@ extension ChangedLineDiagnostics {
         if let path = resolver.pathFromRoot(of: logPath) {
             return walksThroughLink(path, in: checkout) ? DiagnosticPathResolver.normalized(path) : nil
         }
-        let components = DiagnosticPathResolver.components(of: DiagnosticPathResolver.normalized(logPath))
+        let normalized = DiagnosticPathResolver.normalized(logPath)
+        let components = DiagnosticPathResolver.components(of: normalized)
+        // Each tail is a slice of the path, and one longer than any path
+        // the system opens names nothing in the checkout.
         return checkout.matcher.starts(in: components).lazy
-            .map { components[$0...].joined(separator: "/") }
+            .map { components[$0].startIndex }
+            .filter { normalized.utf8.distance(from: $0, to: normalized.utf8.endIndex) <= longestPath }
+            .map { String(normalized[$0...]) }
             .first { CheckoutEntry(at: checkout.root + "/" + $0) != .missing }
     }
 
