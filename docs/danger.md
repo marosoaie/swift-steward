@@ -1697,7 +1697,9 @@ views, for the maintainer to overturn in review.
 51. **The raw workflow's cache (S8). Answered 2026-10-27: keyed on
     `swift --version` too.** The `swift:6.2` tag moves across patch
     releases, so a key on `Package.resolved` alone would restore modules
-    another compiler built.
+    another compiler built. **Since 2026-12-05:** the raw workflow has no
+    cache, as steward-action's main branch keeps none
+    ([steward-action#19](https://github.com/marosoaie/steward-action/pull/19)).
 52. **Which rules each repository gets (S8). Answered 2026-10-28: rules
     that each enforce a line of the repository's AGENTS.md, as built**
     ("can you go with the recommended answers and continue?", for all

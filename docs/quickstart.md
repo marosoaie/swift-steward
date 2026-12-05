@@ -267,14 +267,6 @@ jobs:
       # The checkout belongs to the runner's user, not the container's, and
       # git won't read it until it's trusted.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      # The image's tag moves across patch releases, so the cache is keyed
-      # on the compiler as well as on the pins.
-      - id: swift
-        run: echo "version=$(swift --version 2>&1 | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: Dangerfile/.build
-          key: dangerfile-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift.outputs.version }}-${{ hashFiles('Dangerfile/Package.resolved') }}
       - run: swift run --package-path Dangerfile
         env:
           GITHUB_TOKEN: ${{ github.token }}
