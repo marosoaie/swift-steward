@@ -26,7 +26,8 @@ public struct DiagnosticSource: Sendable, Hashable {
         /// The line breaks the tool counts that git doesn't.
         var lineBreaks: LineBreaks {
             switch self {
-            case .xcodebuild, .swiftFormat: .loneCarriageReturn
+            case .xcodebuild: .loneCarriageReturn
+            case .swiftFormat: [.loneCarriageReturn, .verticalTabsAndFormFeeds]
             case .swiftLint: [.loneCarriageReturn, .carriageReturnBeforeLineFeed]
             case .sonar: [.loneCarriageReturn, .unicodeLineBreaks]
             }

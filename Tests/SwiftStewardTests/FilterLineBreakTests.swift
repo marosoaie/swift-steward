@@ -92,6 +92,19 @@ struct FilterLineBreakTests {
         #expect(result.error.contains("'Sources/A.swift' holds a line break that git doesn't count"))
     }
 
+    @Test("SwiftFormat, which counts a form feed between tokens as a line break, keeps every diagnostic there")
+    func formFeedForSwiftFormat() throws {
+        let log = """
+            /ci/Sources/A.swift:3:1: warning: (semicolons) Remove semicolons.
+
+            """
+        let diff = Self.diff("let b = 2 \u{0C}let q = [1, 2];")
+        let kept = try filter(diff, log: log, tool: "swiftformat", exitCode: 1)
+        #expect(kept.output.hasPrefix("Sources/A.swift:3:1"))
+        let build = try filter(diff, exitCode: 1)
+        #expect(build.output == "Sources/A.swift:2:1: warning: on line 2\n")
+    }
+
     @Test("a SonarQube report, whose analyzers can count U+2028, U+2029 and U+0085, keeps every issue there")
     func unicodeLineBreaksForSonar() throws {
         let log = """

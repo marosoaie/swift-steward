@@ -37,8 +37,12 @@ struct Filter: ParsableCommand {
             line break that the --tool counts and git doesn't keeps its \
             diagnostics whatever their line too, and is named on standard \
             error: every tool counts a carriage return that a line feed \
-            doesn't follow, swiftlint one before a line feed too, and sonar \
-            U+2028, U+2029 and U+0085.
+            doesn't follow, swiftlint one before a line feed too, \
+            swiftformat a vertical tab or form feed, and sonar U+2028, \
+            U+2029 and U+0085. The diff doesn't show a checkout's line \
+            endings, which `eol` or `core.autocrlf` can make CR LF, so \
+            with swiftlint, run it on a checkout whose endings are the \
+            commit's.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -61,7 +65,8 @@ struct Filter: ParsableCommand {
         /// The line breaks the tool counts that git doesn't.
         var lineBreaks: LineBreaks {
             switch self {
-            case .generic, .xcodebuild, .swiftformat: .loneCarriageReturn
+            case .generic, .xcodebuild: .loneCarriageReturn
+            case .swiftformat: [.loneCarriageReturn, .verticalTabsAndFormFeeds]
             case .swiftlint: [.loneCarriageReturn, .carriageReturnBeforeLineFeed]
             case .sonar: [.loneCarriageReturn, .unicodeLineBreaks]
             }

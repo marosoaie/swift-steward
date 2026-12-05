@@ -20,8 +20,13 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
     /// U+2028, U+2029 and U+0085, which some of SonarQube's analyzers
     /// count, such as those for JavaScript and C#.
     package static let unicodeLineBreaks = LineBreaks(rawValue: 1 << 2)
+    /// A vertical tab or a form feed, which SwiftFormat counts between
+    /// tokens.
+    package static let verticalTabsAndFormFeeds = LineBreaks(rawValue: 1 << 3)
 
-    private static let every: LineBreaks = [.loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks]
+    private static let every: LineBreaks = [
+        .loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks, .verticalTabsAndFormFeeds,
+    ]
 
     /// The line breaks in `bytes`, a file's contents, that have a byte
     /// after them: one at the very end moves no line.
@@ -73,6 +78,8 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
                 (length, kind) = (3, .unicodeLineBreaks)
             case 0xC2 where index + 1 < bytes.count && bytes[index + 1] == 0x85:
                 (length, kind) = (2, .unicodeLineBreaks)
+            case 0x0B, 0x0C:
+                (length, kind) = (1, .verticalTabsAndFormFeeds)
             default:
                 (length, kind) = (1, [])
             }

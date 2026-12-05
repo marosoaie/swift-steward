@@ -137,6 +137,57 @@ extension DiagnosticsRuleTests {
         ])
     }
 
+    @Test("SwiftFormat, which counts a form feed between tokens as a line break, keeps its diagnostics there")
+    func formFeedForSwiftFormat() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let line = "let b = 2 \u{0C}let q = [1, 2];"
+        let context = try Context.fixture(
+            diff: Self.changeToLineTwo(line),
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"]
+        )
+        let build = try reports.write("/workspace/Sources/A.swift:3:1: warning: on the line after\n", to: "build.log")
+        let format = try reports.write(
+            "/workspace/Sources/A.swift:3:1: warning: (semicolons) Remove semicolons.\n",
+            to: "swiftformat.log"
+        )
+
+        let (findings, _) = try await run([.xcodebuild(build), .swiftFormat(format)], failingOn: .warning, in: context)
+        #expect(findings.map { "\($0.location?.path ?? ""):\($0.location?.line ?? 0)" } == ["Sources/A.swift:3"])
+        #expect(findings.first?.text.contains("semicolons") == true)
+    }
+
+    @Test("a checkout whose line endings are CR LF, as `eol` makes them, keeps SwiftLint's diagnostics, not a build's")
+    func checkoutEndingsForSwiftLint() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = reports.directory.appendingPathComponent("checkout")
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources"),
+            withIntermediateDirectories: true
+        )
+        try Data("let a = 1\r\nlet b = 3\r\nlet c = 3\r\n".utf8)
+            .write(to: workspace.appendingPathComponent("Sources/A.swift"))
+        // The commit's lines end in line feeds alone.
+        let context = try Context.fixture(
+            diff: Self.changeToLineTwo("let b = 3"),
+            files: ["Sources/A.swift": "let a = 1\nlet b = 3\nlet c = 3\n"],
+            workspace: workspace.path
+        )
+        let build = try reports.write(
+            "\(workspace.path)/Sources/A.swift:3:1: warning: on the line after\n",
+            to: "build.log"
+        )
+        let lint = try reports.write("""
+            \(workspace.path)/Sources/A.swift:3:9: warning: Some Violation: on the changed line (some_rule)
+
+            """, to: "swiftlint.log")
+
+        let (findings, _) = try await run([.xcodebuild(build), .swiftLint(lint)], failingOn: .warning, in: context)
+        #expect(findings.map { "\($0.location?.path ?? ""):\($0.location?.line ?? 0)" } == ["Sources/A.swift:3"])
+        #expect(findings.first?.text.contains("some_rule") == true)
+    }
+
     @Test("when the changed files can't be read, each is judged by the lines its diff shows")
     func unreadableFiles() async throws {
         let reports = try Reports()
@@ -159,6 +210,7 @@ extension DiagnosticsRuleTests {
         ("a\rb", .loneCarriageReturn), ("a\r\r\n", .loneCarriageReturn), ("\rb", .loneCarriageReturn),
         ("a\r\nb", .carriageReturnBeforeLineFeed), ("a\r\nb\rc", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
         ("a\u{2028}b", .unicodeLineBreaks), ("a\u{2029}\n", .unicodeLineBreaks), ("a\u{85}b", .unicodeLineBreaks),
+        ("a\u{0C}b", .verticalTabsAndFormFeeds), ("a\u{0B}b", .verticalTabsAndFormFeeds), ("a\u{0C}", []),
         ("a\r", []), ("a\r\n", []), ("a\u{2028}", []), ("a\nb", []), ("", []),
     ]
 
@@ -239,7 +291,7 @@ extension DiagnosticsRuleTests {
         let removed = LineInfo(kind: .deletion, oldNumber: 1, newNumber: nil, isTruncated: true)
         let content = Array("a\rb".utf8)
         #expect(LineBreaks(shownBy: cut, content: content.span) == [
-            .loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks,
+            .loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks, .verticalTabsAndFormFeeds,
         ])
         #expect(LineBreaks(shownBy: removed, content: content.span).isEmpty)
     }

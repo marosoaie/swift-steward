@@ -1,4 +1,5 @@
 import DiffDiagnostics
+import Foundation
 import GitDiffKit
 import OutputEscaping
 
@@ -30,9 +31,14 @@ extension ChangedLineDiagnostics {
     /// breaks git doesn't count in each changed file that holds one of
     /// `counted`, which the log names.
     static func changedFiles(in context: Context, counting counted: LineBreaks, log: Log) async throws -> ChangedFiles {
-        let lineBreaks = try await lineBreaks(in: context, log: log).filter { _, found in
-            !found.isDisjoint(with: counted)
-        }
+        // A checkout's line endings, as `eol` or `core.autocrlf` make them,
+        // can hold a carriage return before each line feed that the commit
+        // doesn't, and a tool reads the checkout.
+        let inCheckout = counted.contains(.carriageReturnBeforeLineFeed)
+            ? checkoutLineBreaks(of: lineFiles(in: context), in: context.run.workspace)
+            : [:]
+        let lineBreaks = try await lineBreaks(in: context, log: log).merging(inCheckout) { $0.union($1) }
+            .filter { _, found in !found.isDisjoint(with: counted) }
         lineBreaks.keys.sorted().forEach { path in
             log.write("""
                 \(path.escapedForReading(keeping: [])) holds a line break that git doesn't count and a tool here \
@@ -92,6 +98,26 @@ extension ChangedLineDiagnostics {
             found.merge(lineBreaks(of: batch, read: Dictionary(zip(readable, contents)) { first, _ in first })) { $1 }
         }
         return found
+    }
+
+    /// The line breaks git doesn't count in the copy of each of `files` in
+    /// the checkout at `workspace`, for the files whose copy, of at most
+    /// `FileContents.defaultLimit` bytes, holds one.
+    private static func checkoutLineBreaks(of files: [DiffFile], in workspace: String) -> [String: LineBreaks] {
+        let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
+        return Dictionary(files.compactMap { file in
+            guard let path = file.header.newPath.flatMap({ String(validating: $0.bytes, as: UTF8.self) }) else {
+                return nil
+            }
+            let found = Blocking.withAutoreleasePool { () -> LineBreaks in
+                let size = (try? FileManager.default.attributesOfItem(atPath: root + path))?[.size] as? Int
+                guard let size, size <= FileContents.defaultLimit,
+                      let data = FileManager.default.contents(atPath: root + path)
+                else { return [] }
+                return LineBreaks(inContents: Array(data))
+            }
+            return found.isEmpty ? nil : (path, found)
+        }) { first, _ in first }
     }
 
     /// The changed files whose new side has lines: not deleted, binary, a

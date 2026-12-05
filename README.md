@@ -320,13 +320,18 @@ let kept = DiagnosticMatcher.match(
 - A tool can count line breaks that git doesn't, so in a file that holds
   one, its line numbers aren't the diff's. Every tool counts a carriage
   return that a line feed doesn't follow. SwiftLint also counts the
-  carriage return of a CR LF line ending as a break of its own, and some
-  of SonarQube's analyzers count U+2028, U+2029 and U+0085. A changed
-  file with a line break the log's `--tool` counts, in a line the diff
-  shows from the new side, keeps every diagnostic, whatever its line, and
-  is named on standard error. For the other tools, CR LF line endings
-  change nothing, and neither does a carriage return at the very end of
-  a file. The diagnostics rule reads each changed file whole for this.
+  carriage return of a CR LF line ending as a break of its own,
+  SwiftFormat a vertical tab or a form feed between tokens, and some of
+  SonarQube's analyzers U+2028, U+2029 and U+0085. A changed file with a
+  line break the log's `--tool` counts, in a line the diff shows from the
+  new side, keeps every diagnostic, whatever its line, and is named on
+  standard error. For the other tools, CR LF line endings change
+  nothing, and neither does a carriage return at the very end of a file.
+  The diagnostics rule reads each changed file whole for this, and, for
+  SwiftLint, its copy in the checkout too, whose line endings `eol` or
+  `core.autocrlf` can make CR LF where the commit's aren't. The diff
+  shows neither, so with `--tool swiftlint`, run the command on a
+  checkout whose line endings are the commit's.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
