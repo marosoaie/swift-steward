@@ -307,6 +307,16 @@ let kept = DiagnosticMatcher.match(
   so a path with `..` is also matched as written, by suffix: a file named
   by what follows the last `..` is a candidate whatever the link. A link
   to a deeper directory isn't followed.
+- A file the diff shows as binary has no changed lines to match, and a
+  symbolic link the diff adds or changes puts its target's code at its
+  path, so every diagnostic of either is kept, whatever its line, and the
+  file is named on standard error. So are the diagnostics of a path under
+  such a link, read as written from `--repo-root` or the top level. The
+  command can't see the checkout, so it follows no link: a path that
+  reaches a changed file through a link, or in another case on a
+  case-insensitive volume, matches nothing, and a link the diff only
+  renames, which has no mode line, isn't known as one. The diagnostics
+  rule reads the checkout, and finds each of these.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line

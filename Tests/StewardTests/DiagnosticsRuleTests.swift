@@ -102,8 +102,8 @@ struct DiagnosticsRuleTests {
         ])
         #expect(log == [
             """
-            SwiftLint output \(path): 4 diagnostics, 2 on changed lines, 0 dropped for lines the head commit \
-            doesn't have
+            SwiftLint output \(path): 4 diagnostics, 2 on changed lines, 1 elsewhere in changed files, 0 dropped for \
+            lines the head commit doesn't have
             """,
             "Diagnostics on changed lines: 2 findings, 1 failing",
         ])
@@ -250,7 +250,10 @@ struct DiagnosticsRuleTests {
 
         let (findings, log) = try await run([.sonar(sonar), .xcodebuild(build)])
         #expect(findings.isEmpty)
-        let counts = "0 diagnostics, 0 on changed lines, 0 dropped for lines the head commit doesn't have"
+        let counts = """
+            0 diagnostics, 0 on changed lines, 0 elsewhere in changed files, 0 dropped for lines the head commit \
+            doesn't have
+            """
         #expect(log.prefix(2) == ["SonarQube report \(sonar): \(counts)", "xcodebuild log \(build): \(counts)"])
     }
 

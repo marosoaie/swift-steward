@@ -16,7 +16,7 @@ extension GitChanges {
             throw ContextError.noMergeBase(base: base, head: head, isShallow: try await git.isShallow())
         }
         // Three lines of context, as GitHub shows, whatever `diff.context` says.
-        let diff = try await git.diff(
+        let binaryDiff = try await git.diff(
             from: mergeBase,
             to: head,
             attributesFrom: mergeBase,
@@ -24,6 +24,12 @@ extension GitChanges {
             into: Diff.Collector(),
             parsing: .fullModel
         ).diff
+        let (diff, binaryByAttributes) = try await Self.readingText(
+            in: binaryDiff,
+            mergeBase: mergeBase,
+            head: head,
+            git: git
+        )
         // Oldest first, and a commit never before its parents.
         let log = try await git.output([
             "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--date-order", "--reverse",
@@ -34,6 +40,18 @@ extension GitChanges {
             try await Self.requireUncut(commits, base: base, head: head, git: git)
         }
         self.init(diff: diff, commits: commits, mergeBase: mergeBase, head: head)
+        filesBinaryByAttributes = binaryByAttributes
+        // A rename that leaves the contents alone has no mode line, so
+        // the head's tree says whether it's a link.
+        let modeless = diff.files.compactMap { $0.header.newMode == nil ? $0.header.newPath : nil }
+        if !modeless.isEmpty {
+            let entries = try await GitRepository(git: git).entries(
+                named: Set(modeless.map(\.bytes)),
+                in: head,
+                pathBytesPerCall: GitRepository.pathBytesPerCall
+            )
+            linksWithoutModeLines = Set(modeless.filter { entries[$0.bytes]?.mode == "120000" }.map(\.string))
+        }
     }
 
     /// Throws `ContextError.truncatedHistory` unless the shallow clone's

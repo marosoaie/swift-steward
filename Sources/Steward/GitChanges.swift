@@ -26,7 +26,11 @@ public struct GitChanges: Sendable, Equatable {
     /// GitDiffKit's full model of the diff from `mergeBase` to `head`.
     ///
     /// Renames are detected (`-M`), copies aren't, so a copied file shows up
-    /// as a created one.
+    /// as a created one. A file git diffs as binary is diffed again as text
+    /// when its head contents are UTF-8 of at most
+    /// `FileContents.defaultLimit` bytes and the merge base's
+    /// `.gitattributes` don't mark it `-diff` or `binary`, so its changed
+    /// lines are known.
     public var diff: Diff
     /// The commits the head has and the base doesn't, oldest first.
     public var commits: [Commit]
@@ -35,6 +39,14 @@ public struct GitChanges: Sendable, Equatable {
     public var mergeBase: String
     /// The SHA of the pull request's head commit, where the diff ends.
     public var head: String
+    /// The head paths of the files the diff shows as binary because the
+    /// merge base's `.gitattributes` say so (`-diff`, `binary`), and not
+    /// for what they hold. Empty for changes built from their parts.
+    var filesBinaryByAttributes: Set<String> = []
+    /// The head paths of the symbolic links the diff gives no mode for,
+    /// as a rename with no change to the target, by the head's tree.
+    /// Empty for changes built from their parts.
+    var linksWithoutModeLines: Set<String> = []
 
     /// Creates the changes from their parts.
     public init(diff: Diff, commits: [Commit], mergeBase: String, head: String) {
@@ -82,6 +94,29 @@ public struct GitChanges: Sendable, Equatable {
             else { return nil }
             return Rename(from: from.string, to: to.string)
         }
+    }
+
+    /// The head paths of the files the diff shows as binary although no
+    /// attribute says so: content git took for binary that couldn't be
+    /// read again as text (see `readingText(in:mergeBase:head:git:)`), so
+    /// which of its lines changed isn't known.
+    var filesBinaryByContent: Set<String> {
+        Set(diff.files.compactMap { $0.header.isBinary ? $0.header.newPath?.string : nil })
+            .subtracting(filesBinaryByAttributes)
+    }
+
+    /// The head paths of the symbolic links the pull request adds or
+    /// changes.
+    var changedLinks: Set<String> {
+        Set(diff.files.compactMap { $0.header.newMode == .symlink ? $0.header.newPath?.string : nil })
+            .union(linksWithoutModeLines)
+    }
+
+    /// The head paths of the files whose every line counts as changed:
+    /// the ones the pull request adds, and the ones the diff shows as
+    /// binary for what they hold, whose changed lines aren't known.
+    var filesKeptWhole: Set<String> {
+        Set(createdFiles).union(filesBinaryByContent)
     }
 
     /// The diff of the file at `path` in the head commit, or, when no file

@@ -1,0 +1,231 @@
+import BuildLogKit
+import DiffDiagnostics
+import Foundation
+import GitDiffKit
+@testable import Steward
+import Testing
+
+/// The diagnostics rule's paths through links and `..`, and a file kept
+/// whole whose name a log can't carry.
+@Suite("The diagnostics rule's paths through links")
+struct DiagnosticsRuleLinkPathTests {
+    static let time = 1_700_000_000
+
+    @Test("a path is through a changed link as the system walks it: before a `..`, and through an untouched link")
+    func linksAsWalked() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["App", "Other/Subdir", "dirB"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
+        try Data("let x = 1\n".utf8).write(to: workspace.appendingPathComponent("dirB/x.swift"))
+        // What a log from another checkout names through `App/Extra`.
+        try Data("let y = 1\n".utf8).write(to: workspace.appendingPathComponent("Other/Subdir/y.swift"))
+        // `App/Extra` and `T` are links the pull request adds; `L` an
+        // untouched one into `T`.
+        let links = [("App/Extra", "../Other/Subdir"), ("T", "dirB"), ("L", "T")]
+        try links.forEach { path, target in
+            try FileManager.default.createSymbolicLink(
+                atPath: workspace.appendingPathComponent(path).path,
+                withDestinationPath: target
+            )
+        }
+        let diagnostics = ["App/Extra/../payload.txt", "L/x.swift", "dirB/x.swift", "/ci/App/Extra/y.swift"].map {
+            Diagnostic(path: $0, line: 2, column: nil, severity: .warning, message: "m")
+        }
+        let matches = ChangedLineDiagnostics.matched(
+            diagnostics,
+            lineMap: .identity,
+            changes: ChangedLineNumbers(),
+            workspace: workspace.path,
+            links: ["App/Extra", "T"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == [
+            "App/Extra/../payload.txt:2", "App/Extra/y.swift:2", "L/x.swift:2",
+        ])
+    }
+
+    @Test("a file kept whole whose name a log can't carry fails the rule, as a changed text file's does")
+    func unreadableWholeFile() async throws {
+        let repository = try TestRepository()
+        defer { repository.remove() }
+        try repository.write("let a = 1\n", to: "a.swift")
+        let base = try repository.commit("Start", at: DiagnosticsRuleLinkPathTests.time)
+        try repository.git(["switch", "--quiet", "--create", "feature"])
+        let contents = Data("int a; /* \0 */\nint caf".utf8) + Data([0xE9]) + Data(";\n".utf8)
+        try repository.write(contents, to: "a:1: note: b.c")
+        let head = try repository.commit("Add a file", at: DiagnosticsRuleLinkPathTests.time + 100)
+        try repository.git(["switch", "--quiet", "--create", "merged", base])
+        let built = try repository.merge("feature", at: DiagnosticsRuleLinkPathTests.time + 200)
+        try repository.write("", to: "reports/swiftlint.log")
+        let context = try await Context.actions(environment: repository.actionsEnvironment(
+            base: base,
+            head: head,
+            built: built
+        ))
+        #expect(context.git.filesBinaryByContent == ["a:1: note: b.c"])
+        let rule = Rule.diagnosticsOnChangedLines(in: [.swiftLint("reports/swiftlint.log")])
+        let log = Log(mode: .dryRun, console: RecordingConsole().console)
+        let findings = try await [rule].findings(in: context, log: log)
+        #expect(findings.count == 1)
+        #expect(findings.first?.text.contains("`a:1: note: b.c`") == true, "\(findings)")
+    }
+
+    @Test("a path through `..` that names an untouched file in the checkout doesn't land on a changed namesake")
+    func dotDotToUntouchedFile() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("lib/src"),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("lib/include"),
+            withIntermediateDirectories: true
+        )
+        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("lib/include/a.h"))
+        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("a.h"))
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(
+                path: "\(workspace.path)/lib/src/../include/a.h",
+                line: 3,
+                column: nil,
+                severity: .warning,
+                message: "m"
+            )],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["a.h": LineRangeSet([3...3])]),
+            workspace: workspace.path
+        )
+        #expect(matches.onChangedLines.isEmpty)
+    }
+
+    @Test("long log paths take linear time against a changed link")
+    func longPaths() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("a"),
+            withIntermediateDirectories: true
+        )
+        let paths = [
+            String(repeating: "a/../", count: 800) + "x.swift",
+            "/q/" + String(repeating: "a/", count: 2_000) + "x.swift",
+            String(repeating: "a/", count: 40_000) + "x.swift",
+            // Outside the checkout, with a link named like each component.
+            "/x/" + String(repeating: "App/", count: 20_000) + "f.swift",
+        ]
+        let clock = ContinuousClock()
+        let start = clock.now
+        let matches = ChangedLineDiagnostics.matched(
+            paths.map { Diagnostic(path: $0, line: 2, column: nil, severity: .warning, message: "m") },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["App/Extra": LineRangeSet([1...1])]),
+            workspace: workspace.path,
+            links: ["App/Extra", "App"]
+        )
+        // Each took minutes when the checks grew with the path's square or
+        // cube.
+        #expect(clock.now - start < .seconds(5))
+        #expect(matches.onChangedLines.isEmpty)
+    }
+
+    @Test(
+        "a changed link named in another case is the link, where the volume reads it so",
+        .enabled(if: Self.isCaseInsensitive)
+    )
+    func linkInAnotherCase() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources/App", "Other"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/App/e.swift").path,
+            withDestinationPath: "../../Other/payload.txt"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            [
+                Diagnostic(
+                    path: "\(workspace.path)/Sources/App/E.swift", line: 2, column: 7, severity: .warning, message: "m"
+                ),
+            ],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["Sources/App/e.swift"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Sources/App/E.swift:2"])
+    }
+
+    @Test("a path from outside the checkout that only holds a link's name isn't through it; one to a file there is")
+    func outsidePathWithLinkName() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources"),
+            withIntermediateDirectories: true
+        )
+        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("Sources/bar.h"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("include").path,
+            withDestinationPath: "Sources"
+        )
+        let diagnostics = ["/Applications/Xcode.app/usr/include/foo.h", "/elsewhere/checkout/include/bar.h"].map {
+            Diagnostic(path: $0, line: 1, column: 1, severity: .warning, message: "m")
+        }
+        let matches = ChangedLineDiagnostics.matched(
+            diagnostics,
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["include"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["include/bar.h:1"])
+    }
+
+    @Test("a link named like a part of another checkout's root doesn't stand in for the link after it")
+    func decoyLinkAtRootPart() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources/App", "Other"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\nthree\n".utf8).write(to: workspace.appendingPathComponent("Other/Old.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/App/gen").path,
+            withDestinationPath: "../../Other"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("src").path,
+            withDestinationPath: "nowhere"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(path: "/src/Sources/App/gen/Old.swift", line: 3, column: 1, severity: .warning, message: "m")],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["src", "Sources/App/gen"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Sources/App/gen/Old.swift:3"])
+    }
+
+    /// Whether the temporary directory's volume reads names in any case.
+    static let isCaseInsensitive: Bool = {
+        let name = FileManager.default.temporaryDirectory.appendingPathComponent("Case-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: name) }
+        guard (try? Data().write(to: name)) != nil else { return false }
+        return FileManager.default.fileExists(atPath: name.path.uppercased())
+    }()
+}

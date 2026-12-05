@@ -137,7 +137,7 @@ struct DiagnosticsRuleTests {
         #expect(outcome.exitStatus == 1)
         #expect(outcome.report?.findings.map(\.rule) == Array(repeating: "Diagnostics on changed lines", count: 3))
         #expect(outcome.log.contains("""
-            xcodebuild log build.log: 5 diagnostics, 3 on changed lines, \
+            xcodebuild log build.log: 5 diagnostics, 3 on changed lines, 1 elsewhere in changed files, \
             0 dropped for lines the head commit doesn't have
             """))
         #expect(await host.comments.map(\.body) == [outcome.summary])

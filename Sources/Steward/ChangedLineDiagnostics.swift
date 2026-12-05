@@ -26,7 +26,9 @@ enum ChangedLineDiagnostics {
     ) async throws -> [Finding] {
         let changes = context.git.changedLineNumbers
         let lineMaps = await lineMaps(for: sources, in: context)
-        var findings = unreadableInLogs(changes, for: sources).map { [$0] } ?? []
+        // Files kept whole are changed files too, with lines or not.
+        let checked = changes.withEveryLine(of: context.git.filesKeptWhole)
+        var findings = unreadableInLogs(checked, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
         // Imperative: each source awaits its read, which `reduce` can't.
@@ -97,10 +99,18 @@ enum ChangedLineDiagnostics {
                 text: "Couldn't read the \(source.kind) \(Markdown.codeSpan(source.path)): \(reason)"
             ))
         }
-        var matches = matched(diagnostics, lineMap: lineMap, changes: changes, workspace: context.run.workspace)
+        var matches = matched(
+            diagnostics,
+            lineMap: lineMap,
+            changes: changes,
+            workspace: context.run.workspace,
+            wholeFiles: context.git.filesKeptWhole,
+            links: context.git.changedLinks
+        )
         log.write("""
             \(source.kind) \(source.path): \(count(diagnostics.count, "diagnostic")), \
             \(matches.onChangedLines.count) on changed lines, \
+            \(matches.offChangedLines) elsewhere in changed files, \
             \(matches.dropped) dropped for lines the head commit doesn't have
             """)
         if source.tool != .xcodebuild {
@@ -112,8 +122,15 @@ enum ChangedLineDiagnostics {
     /// What became of a report's diagnostics.
     struct Matches {
         /// The diagnostics on lines the pull request adds, at their head
-        /// locations and sorted as `DiagnosticMatcher` sorts them.
+        /// locations and sorted as `DiagnosticMatcher` sorts them, and
+        /// those anywhere in a file whose changed lines aren't known: one
+        /// the pull request adds, one git shows as binary for what it holds
+        /// or the line map can't map, and one through a link the pull
+        /// request adds or changes.
         var onChangedLines: [MatchedDiagnostic]
+        /// How many are in files the pull request changes, but on none of
+        /// its changed lines.
+        var offChangedLines: Int
         /// How many were dropped because the head commit doesn't have their
         /// lines: the base or the merge changed them, or their file is new
         /// in the built commit.
@@ -180,107 +197,6 @@ enum ChangedLineDiagnostics {
             return .success((built, map))
         } catch {
             return .failure(.git(String(errorDescription: error)))
-        }
-    }
-
-    /// What becomes of `diagnostics` against the lines `changes` adds.
-    ///
-    /// Log paths resolve against the pull request's paths and every path
-    /// the line map knows, so a file the base renamed is found under its
-    /// built path. Its head path, which the built commit doesn't have, is
-    /// matched only when a log names it exactly: a log from the built
-    /// commit that ends with it names another file. A path naming a file in
-    /// the checkout, its symbolic links followed and each `..` taken as the
-    /// system takes it, is that file, and so is one that names it once
-    /// `workspace` is stripped, as given or with its symbolic links
-    /// resolved; any other resolves as
-    /// `steward filter --repo-root <workspace>` resolves it, to every known
-    /// path it ends with, each checked.
-    static func matched(
-        _ diagnostics: [Diagnostic],
-        lineMap: LineMap,
-        changes: ChangedLineNumbers,
-        workspace: String
-    ) -> Matches {
-        let renamedAway = Set(lineMap.files.compactMap { built, file in file.headPath == built ? nil : file.headPath })
-            .subtracting(lineMap.files.keys)
-        var resolver = DiagnosticPathResolver(
-            paths: Set(changes.files.keys).union(lineMap.files.keys).subtracting(renamedAway),
-            exactPaths: renamedAway,
-            repoRoots: DiagnosticPathResolver.spellings(of: workspace),
-            existsInCheckout: existsInCheckout(at: workspace),
-            realPathInCheckout: realPathInCheckout(at: workspace)
-        )
-        // A diagnostic whose path resolves to none of these is in a file
-        // that neither side changed: its lines are the head's, and none of
-        // them is on a changed line.
-        let located = diagnostics.compactMap { diagnostic -> (Diagnostic, [Location?])? in
-            guard let path = diagnostic.path, let line = diagnostic.line else { return nil }
-            let paths = resolver.resolve(path)
-            // Two built paths can be one head path, when the base renamed
-            // the file: each place counts once.
-            let locations = paths.map { lineMap.headLocation(ofLine: line, inFile: $0) }
-                .reduce(into: [Location?]()) { unique, location in
-                    if !unique.contains(location) { unique.append(location) }
-                }
-            return paths.isEmpty ? nil : (diagnostic, locations)
-        }
-        let mapped = located.flatMap { diagnostic, locations in
-            locations.compactMap { location -> (original: Diagnostic, atHead: Diagnostic)? in
-                // Only the pull request's own paths, which then resolve
-                // exactly: a suffix match on a head path could pick another
-                // file.
-                guard let location, let line = location.line, changes.files[location.path] != nil else { return nil }
-                var atHead = diagnostic
-                atHead.path = location.path
-                atHead.line = line
-                return (diagnostic, atHead)
-            }
-        }
-        let onChangedLines = Set(mapped.filter { _, atHead in
-            guard let path = atHead.path, let line = atHead.line else { return false }
-            return changes.contains(line: line, in: path)
-        }.map(\.original))
-        let errors = diagnostics.filter { $0.severity == .error }
-        let hasLocatedErrors = errors.contains { $0.path != nil }
-        return Matches(
-            onChangedLines: DiagnosticMatcher.match(mapped.map(\.atHead), against: changes),
-            dropped: located.count { $0.1.allSatisfy { $0 == nil } },
-            errorsElsewhere: errors.filter { error in
-                error.path == nil ? !hasLocatedErrors : !onChangedLines.contains(error)
-            }
-        )
-    }
-
-    /// The path, from the checkout at `workspace`, of the file a log path
-    /// names, absolute or from the workspace, with its symbolic links
-    /// followed as the system follows them and each `..` taken after the
-    /// link before it; nil when no file is there, or it's outside the
-    /// checkout. Both sides are resolved alike, so a `/private` that macOS's
-    /// resolution drops is dropped from both.
-    private static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
-        let directory = URL(fileURLWithPath: workspace, isDirectory: true)
-        let resolved = directory.resolvingSymlinksInPath().path
-        let root = resolved.hasSuffix("/") ? resolved : resolved + "/"
-        return { logPath in
-            let real = URL(fileURLWithPath: logPath, relativeTo: directory).resolvingSymlinksInPath().path
-            guard real.hasPrefix(root), real.count > root.count, FileManager.default.fileExists(atPath: real) else {
-                return nil
-            }
-            return String(real.dropFirst(root.count))
-        }
-    }
-
-    /// Whether a path, once the workspace is stripped and the path read
-    /// lexically, names a file in the checkout at `workspace`. Only a path
-    /// in plain form is checked: one that is absolute, or still starts with
-    /// `..`, is outside the workspace, so it's left to the suffix match.
-    private static func existsInCheckout(at workspace: String) -> @Sendable (String) -> Bool {
-        let root = URL(fileURLWithPath: workspace, isDirectory: true)
-        return { path in
-            let components = path.split(separator: "/", omittingEmptySubsequences: false)
-            guard !components.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { return false }
-            return FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path)
         }
     }
 
