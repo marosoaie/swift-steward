@@ -2028,6 +2028,36 @@ views, for the maintainer to overturn in review.
      lines was considered and left out: it would show on every pull
      request that touches a file with old warnings; the count is in the
      log instead.
+108. **Submodules. Decided 2026-12-05.** A submodule the pull request
+     adds or changes puts code under its path whose lines no diff here
+     shows, so its diagnostics can't be matched to changed lines. The
+     built-in rule gives one finding for each such submodule, of the
+     kind its most severe diagnostic would have in a file kept whole
+     (question 106): a failure at or above the rule's severity, below
+     it a warning for a warning and a message for a note, and a message
+     when no report has a diagnostic under it. Keeping each diagnostic,
+     as for a changed directory link, was considered and left out: a
+     bumped vendor tree would report every warning it holds. `steward
+     filter` names each such submodule on standard error, with how many
+     diagnostics are under it, and fails `--fail-on` on them as on kept
+     ones. A diagnostic counts as under a submodule when its path, as
+     written from the root or the top level, starts with the submodule's
+     and no `..` after that climbs out of it, or when its file in the
+     checkout is under it, its links followed
+     and in whatever case the volume reads; a path the system can't
+     follow there, through a directory that isn't there, or past its
+     length limit as written or once its links are followed, is read
+     lexically first. A path that names no file in
+     the checkout is read lexically: absolute under a root, it counts
+     when it starts with the submodule's from the root; relative, or
+     absolute under no root, also when the submodule's path is part of
+     it, with something after it, as another checkout's path is read.
+     Through a link, or in another case, such a path counts once the
+     file is there. The diff
+     must show submodules: `git diff` with `--ignore-submodules=none
+     --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
+     `diff.ignoreSubmodules`, `submodule.<name>.ignore` or
+     `diff.submodule` setting, can leave a submodule out.
 
 ## Checks
 

@@ -313,7 +313,7 @@ extension ChangedLineDiagnostics {
 
     /// The device and the file number of the entry at `path` itself, a link
     /// not followed, or nil when there's none.
-    fileprivate static func identity(at path: String) -> [Int]? {
+    static func identity(at path: String) -> [Int]? {
         Blocking.withAutoreleasePool {
             guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
                   let device = (attributes[.systemNumber] as? NSNumber)?.intValue,
@@ -324,22 +324,45 @@ extension ChangedLineDiagnostics {
     }
 
     /// The path, from the checkout at `workspace`, of the file a log path
-    /// names, absolute or from the workspace, with its symbolic links
-    /// followed as the system follows them and each `..` taken after the
-    /// link before it; nil when no file is there, or it's outside the
-    /// checkout. Both sides are resolved alike, so a `/private` that macOS's
-    /// resolution drops is dropped from both.
-    private static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
+    /// names, absolute or from the workspace, as the system reads it: its
+    /// symbolic links followed and each `..` taken after the link before
+    /// it; nil when no file is there, or it's outside the checkout. A path
+    /// the system can't follow, through a directory that isn't there, or
+    /// past its length limit as written or once its links are followed,
+    /// is read lexically, and the links of what that names are followed.
+    /// Both sides are resolved alike.
+    static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
         let directory = URL(fileURLWithPath: workspace, isDirectory: true)
-        let resolved = directory.resolvingSymlinksInPath().path
+        let resolved = systemRealPath(directory.path) ?? directory.resolvingSymlinksInPath().path
         let root = resolved.hasSuffix("/") ? resolved : resolved + "/"
         return { logPath in
-            let real = URL(fileURLWithPath: logPath, relativeTo: directory).resolvingSymlinksInPath().path
-            guard real.hasPrefix(root), real.count > root.count, FileManager.default.fileExists(atPath: real) else {
-                return nil
-            }
+            // Joined as text: a URL relative to the directory takes each
+            // `..` before it follows a link.
+            let joined = logPath.hasPrefix("/") ? logPath : directory.path + "/" + logPath
+            guard let real = systemRealPath(joined) ?? systemRealPath(DiagnosticPathResolver.normalized(joined)),
+                  real.hasPrefix(root), real.count > root.count
+            else { return nil }
             return String(real.dropFirst(root.count))
         }
+    }
+
+    /// The path the system resolves `path` to, with `realpath(3)`, which
+    /// reads a path, and gives one, up to the system's own length limit,
+    /// and follows as many links as the system does; nil when it names
+    /// nothing there, its real path is longer than that, or it holds a
+    /// NUL, which would cut it short. On macOS, the data volume is
+    /// at `/` and at `/System/Volumes/Data` alike, through its firmlinks,
+    /// and `realpath(3)` keeps whichever a path gave: the second is left
+    /// out, so both sides spell a file one way.
+    static func systemRealPath(_ path: String) -> String? {
+        guard !path.utf8.contains(0), let resolved = unsafe realpath(path, nil) else { return nil }
+        defer { unsafe free(resolved) }
+        let real = unsafe String(cString: resolved)
+        #if canImport(Darwin)
+        let dataVolume = "/System/Volumes/Data"
+        if real.hasPrefix(dataVolume + "/") { return String(real.dropFirst(dataVolume.count)) }
+        #endif
+        return real
     }
 
     /// Whether a path, once the workspace is stripped and the path read

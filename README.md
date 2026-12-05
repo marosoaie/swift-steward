@@ -183,8 +183,11 @@ changes, not what happened on main since branching:
 
 ```sh
 git fetch origin main
-git diff origin/main...HEAD > pr.diff
+git diff --ignore-submodules=none --submodule=short origin/main...HEAD > pr.diff
 ```
+
+The two flags show each submodule the pull request adds or changes,
+whatever `.gitmodules` or git's settings say.
 
 On GitHub you can also download the PR's diff directly
 (`https://github.com/OWNER/REPO/pull/N.diff`, or
@@ -217,7 +220,8 @@ inside `run:`, so no branch name can become part of a script:
       || { echo "::error::More than one merge base with $BASE_REF"; exit 1; }
     root="$(git rev-parse --show-toplevel)"
     git --attr-source="$base" \
-        diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" -- \
+        diff --text --no-ext-diff --no-textconv --no-color \
+          --ignore-submodules=none --submodule=short "$base...HEAD" -- \
       | .build/release/steward filter "$RUNNER_TEMP/build.log" --diff - \
           --repo-root "$root" --format github --fail-on error
 ```
@@ -253,9 +257,12 @@ how it reads it:
   matches that file exactly.
   It is `$GITHUB_WORKSPACE` only in the default layout: with
   `actions/checkout`'s `path:`, the workspace is the directory above.
-- A submodule's changes aren't in the diff: a pull request that moves a
-  submodule, or puts one where a directory was, shows only its commit,
-  and the step doesn't check the code that comes with it.
+- A submodule's changes aren't in the diff: a pull request that adds or
+  moves a submodule, or puts one where a directory was, shows only its
+  commit. `--ignore-submodules=none --submodule=short` show each such
+  submodule, whatever `.gitmodules` or git's settings say, and the step
+  names it on standard error, with how many diagnostics are under it,
+  and fails `--fail-on` on them as on a file kept whole.
 - `steward filter` reads the diff and the log, not the checkout, so it
   follows no symbolic link: a log path that reaches a changed file
   through a link, or names it in another case on a case-insensitive
@@ -371,6 +378,17 @@ let kept = DiagnosticMatcher.match(
   case-insensitive volume, matches nothing, and a link the diff only
   renames, which has no mode line, isn't known as one. The diagnostics
   rule reads the checkout, and finds each of these.
+- A submodule the diff adds or changes puts code under its path whose
+  lines no diff here shows, so its diagnostics can't be matched. Each
+  such submodule is named on standard error, with how many diagnostics
+  are under it, and they fail `--fail-on` as kept ones do. The
+  diagnostics rule gives one finding for each, of the kind its most
+  severe diagnostic would have in a file kept whole, or a message when
+  no report has one under it. The diff must show submodules as changed
+  entries: make it with `git diff --ignore-submodules=none
+  --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
+  `diff.ignoreSubmodules`, `submodule.<name>.ignore` or `diff.submodule`
+  setting, can leave one out.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
