@@ -822,7 +822,16 @@ at the edge:
   last `..` is a candidate; the workspace is tried as given and with its
   symbolic links resolved. A changed file whose path
   a log can't name so as to be read back is a failure, unless every
-  source is a Sonar report.
+  source is a Sonar report. Before the lexical reading, a path naming a
+  file in the checkout is read as the system reads it, its symbolic
+  links followed (question 106), so a diagnostic through an untouched
+  link lands on its target's changed lines.
+  Where a file's changed lines aren't known, the rule keeps every
+  diagnostic in it (question 106): a file the pull request adds, one git
+  shows as binary for what it holds, one the line map can't map, and a
+  path through a link the pull request adds or changes. The log counts,
+  besides the matched and the dropped, the diagnostics elsewhere in
+  files with changed lines.
   A diagnostic at or above `failingOn:` is a failure, as one fails
   `filter --fail-on`; below it, a warning is a warning and a note a
   message. The default, `.error`, fails on errors alone, and `.warning`
@@ -1976,6 +1985,47 @@ views, for the maintainer to overturn in review.
      `invalidComponent` before it went public, and `unescapedBracket`'s
      doc comment says it may retire once classes come.
      `PathPattern.description` became a `let`.
+106. **Changed lines a diff doesn't show (S2, S3). Decided 2026-12-04,
+     checked by Fable.** Git diffs some text files as binary, and a
+     binary file shows no lines, so the rules that read changed lines
+     found none in it. `GitChanges` diffs such a file again with
+     `--text` when its head contents are UTF-8 of at most 1 MiB, with
+     the old path too for a rename and `--literal-pathspecs`; one the
+     merge base's `.gitattributes` mark `-diff` or `binary` (one `git
+     check-attr --source=<merge base>`) stays binary, as the base
+     decided. A UTF-8 file that stays binary anyway, because its base
+     side is over the limit or the second diff pairs its rename
+     otherwise, has every line changed for `Rule.changedFiles`. The
+     built-in rule keeps every diagnostic where a file's
+     changed lines aren't known: a file the pull request adds, whose
+     every line is its own (a diagnostic past its end included); a file
+     that stays binary for what it holds; a changed file the line map
+     can't map; and a path through a link the pull request adds or
+     changes, or through a directory one. Otherwise a path naming a file
+     in the checkout is read with its links followed, kept when it stays
+     under the workspace, so an untouched link's diagnostics land on its
+     target's changed lines; the walk stops at a place the checkout
+     doesn't have, and knows a changed link by its identity in the
+     checkout as well as by its path, so any spelling the volume takes
+     for it counts; a path from another checkout is matched against the
+     links in one pass, and counts when the checkout has what follows
+     the link's start, so an SDK's `include/` doesn't take a changed
+     `include` link's place. A log path costs time in proportion to its
+     length. What is matched, by design: a path from the workspace is
+     walked in the checkout, with a climb out and straight back in at
+     its start dropped; another checkout's path, or one that climbs out
+     elsewhere, is matched as written and lexically; and such a path
+     with a `..` after a component named like a changed link is kept as
+     written. A diagnostic through a link is placed at its path as
+     written. `steward filter` keeps the diagnostics of a path under a
+     changed link too, read as written from the root or the top level.
+     So the rule reports more than before.
+     `steward filter` can't diff again, so it keeps the diagnostics of a
+     file the diff it's given shows as binary, and says so on standard
+     error. A summary line counting the diagnostics off the changed
+     lines was considered and left out: it would show on every pull
+     request that touches a file with old warnings; the count is in the
+     log instead.
 
 ## Checks
 

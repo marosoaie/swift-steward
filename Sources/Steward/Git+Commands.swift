@@ -74,6 +74,28 @@ extension Git {
         return String(decoding: outcome.output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The paths among `paths` whose `diff` attribute the `.gitattributes`
+    /// of the commit `source` unset, as `-diff` and `binary` do: the files
+    /// git diffs as binary whatever they hold. Read as `diff` reads
+    /// attributes, without the user's attributes file (git 2.40 or later
+    /// for `--source`). Paths go to git on its standard input, byte for
+    /// byte, so none may hold a NUL.
+    func pathsUnsettingDiff(_ paths: [[UInt8]], attributesFrom source: String) async throws -> Set<[UInt8]> {
+        guard !paths.isEmpty else { return [] }
+        let arguments = [
+            "-c", "core.attributesFile=/dev/null", "check-attr", "--source=\(source)", "-z", "--stdin", "diff",
+        ]
+        let outcome = try await run(arguments, input: paths.flatMap { $0 + [0] }, into: [UInt8]()) {
+            $0.append(contentsOf: $1)
+        }
+        try Self.requireSuccess(outcome, arguments)
+        // `<path> NUL diff NUL <value> NUL` for each path.
+        let fields = outcome.output.split(separator: 0, omittingEmptySubsequences: false)
+        return Set(stride(from: 0, to: fields.count - 2, by: 3).compactMap { index in
+            fields[index + 2].elementsEqual("unset".utf8) ? Array(fields[index]) : nil
+        })
+    }
+
     /// Streams the diff from commit `old` to commit `new` through a parser
     /// whose consumer starts as `consumer`, and returns the consumer.
     ///

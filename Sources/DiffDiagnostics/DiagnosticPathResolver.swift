@@ -65,6 +65,16 @@ package struct DiagnosticPathResolver: Sendable {
         self.realPathInCheckout = realPathInCheckout
     }
 
+    /// `logPath` with its `.` and empty components dropped and its `..`
+    /// kept, from the repository's top level: with a root stripped from
+    /// its start, or as it is when relative; nil when it's absolute and
+    /// starts with no root.
+    package func pathFromRoot(of logPath: String) -> String? {
+        let path = Self.withoutDots(logPath)
+        if let root = roots.first(where: { path.hasPrefix($0) }) { return String(path.dropFirst(root.count)) }
+        return Self.isAbsolute(path) ? nil : path
+    }
+
     /// The known paths `logPath` names: one, when it names it exactly, and
     /// every known path it ends with otherwise, sorted; none when it names
     /// none of them.

@@ -203,14 +203,64 @@ inside `run:`, so no branch name can become part of a script:
   run: git fetch origin "$BASE_REF"
 - run: |
     set -o pipefail
-    xcodebuild build ... 2>&1 | tee build.log
+    xcodebuild build ... 2>&1 | tee "$RUNNER_TEMP/build.log"
 - env:
     BASE_REF: ${{ github.base_ref }}
   run: |
-    git diff "origin/$BASE_REF...HEAD" \
-      | .build/release/steward filter build.log --diff - \
-          --format github --fail-on error
+    set -eo pipefail
+    shallow="$(git rev-parse --is-shallow-repository)"
+    test "$shallow" = false || { echo "::error::Check out with fetch-depth: 0"; exit 1; }
+    base="refs/remotes/origin/$BASE_REF"
+    bases="$(git merge-base --all "$base" HEAD)" \
+      || { echo "::error::No merge base with $BASE_REF"; exit 1; }
+    test "$(echo "$bases" | wc -l)" -eq 1 \
+      || { echo "::error::More than one merge base with $BASE_REF"; exit 1; }
+    root="$(git rev-parse --show-toplevel)"
+    git --attr-source="$base" \
+        diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" -- \
+      | .build/release/steward filter "$RUNNER_TEMP/build.log" --diff - \
+          --repo-root "$root" --format github --fail-on error
 ```
+
+The diff is the pull request's own input, so the step takes care over
+how it reads it:
+
+- `set -eo pipefail` fails the step when a command fails, `git diff`
+  among them, rather than filtering an empty diff and passing. The root
+  is set on a line of its own, where `set -e` covers it.
+- The log is written outside the checkout, in `$RUNNER_TEMP`, so no file
+  the pull request commits, such as a `build.log` that links to
+  `/dev/null`, can take its place.
+- The base is named by its full ref: git would take a tag named
+  `origin/<base>` for the short name first.
+- The three-dot diff needs the true merge base, so check out with
+  `fetch-depth: 0`. In a shallow checkout git can take an earlier commit
+  for the merge base, and the diff then leaves out a line the pull
+  request changes back to what that commit had, so the step refuses one.
+  It also refuses a pull request with more than one merge base: git
+  would diff against one of them, picked by its own order. `actions/checkout`'s default for a pull
+  request, its merge commit, has one, the base's tip at the time; a
+  re-run after the base has moved can find two, and is refused until the
+  pull request is pushed again.
+- `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
+  later), not from the pull request, which could add one that marks its
+  files `-diff` and hide every line it changes.
+- `--text` diffs every file as text, so a source file git would take for
+  binary still shows its lines. `--no-ext-diff`, `--no-textconv` and
+  `--no-color` keep the output a plain patch.
+- `--repo-root "$root"`, the checkout's top level, strips the checkout's
+  top level from the log's paths, so a path that names a changed file
+  matches that file exactly.
+  It is `$GITHUB_WORKSPACE` only in the default layout: with
+  `actions/checkout`'s `path:`, the workspace is the directory above.
+- A submodule's changes aren't in the diff: a pull request that moves a
+  submodule, or puts one where a directory was, shows only its commit,
+  and the step doesn't check the code that comes with it.
+- `steward filter` reads the diff and the log, not the checkout, so it
+  follows no symbolic link: a log path that reaches a changed file
+  through a link, or names it in another case on a case-insensitive
+  volume, matches nothing. The diagnostics rule, in a Dangerfile, reads
+  the checkout and finds those.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)
@@ -311,6 +361,16 @@ let kept = DiagnosticMatcher.match(
   so a path with `..` is also matched as written, by suffix: a file named
   by what follows the last `..` is a candidate whatever the link. A link
   to a deeper directory isn't followed.
+- A file the diff shows as binary has no changed lines to match, and a
+  symbolic link the diff adds or changes puts its target's code at its
+  path, so every diagnostic of either is kept, whatever its line, and the
+  file is named on standard error. So are the diagnostics of a path under
+  such a link, read as written from `--repo-root` or the top level. The
+  command can't see the checkout, so it follows no link: a path that
+  reaches a changed file through a link, or in another case on a
+  case-insensitive volume, matches nothing, and a link the diff only
+  renames, which has no mode line, isn't known as one. The diagnostics
+  rule reads the checkout, and finds each of these.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line

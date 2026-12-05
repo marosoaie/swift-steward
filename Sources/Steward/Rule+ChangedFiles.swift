@@ -19,7 +19,10 @@ extension Rule {
     /// A file counts by its path at the head, which `excluded` matches
     /// too: a created, copied, modified or renamed file, never a deleted
     /// one. That includes a file the pull request only renames or changes
-    /// the mode of, whose `changedLineNumbers` are empty. Each is checked once,
+    /// the mode of, whose `changedLineNumbers` are empty. A file whose head
+    /// is UTF-8 text but whose diff stays binary, for what it holds and not
+    /// by an attribute, has every line in `changedLineNumbers`: which of
+    /// them changed isn't known. Each is checked once,
     /// in diff order, and the findings come in that order.
     ///
     /// Each file the rule skips is a finding of `skipKind` at the file, a
@@ -102,6 +105,7 @@ extension Rule {
                 return matcher.matches(path) && exclusion?.matches(path) != true
             }
             let skips = Skips(rule: name, kind: skipKind, log: log)
+            let binaryByContent = context.git.filesBinaryByContent
             let perBatch = max(1, changedFilesBatchBytes / max(1, limit))
             var findings: [Finding] = []
             // Imperative: each batch awaits its read, and each file its
@@ -136,7 +140,7 @@ extension Rule {
                     let changed = ChangedFile(
                         path: entry.path,
                         contents: bytes,
-                        changedLineNumbers: GitChanges.addedLineNumbers(of: entry.file, into: LineRangeSet()),
+                        changedLineNumbers: changedLineNumbers(entry.file, bytes, binaryByContent.contains(entry.path)),
                         lineNumbersAfterDeletions: GitChanges.lineNumbersAfterDeletions(
                             of: entry.file, into: LineRangeSet()
                         )
@@ -146,6 +150,25 @@ extension Rule {
             }
             return findings
         }
+    }
+
+    /// The lines `file` adds, or, when it's `binaryByContent`, every line
+    /// of `contents`, which differ in ways the diff doesn't show.
+    private static func changedLineNumbers(
+        _ file: DiffFile,
+        _ contents: [UInt8],
+        _ binaryByContent: Bool
+    ) -> LineRangeSet {
+        binaryByContent ? everyLine(ofText: contents) : GitChanges.addedLineNumbers(of: file, into: LineRangeSet())
+    }
+
+    /// Every line of `contents`, when it's UTF-8 text, as git counts lines;
+    /// none otherwise.
+    static func everyLine(ofText contents: [UInt8]) -> LineRangeSet {
+        guard String(validating: contents, as: UTF8.self) != nil else { return LineRangeSet() }
+        let lineFeeds = contents.count { $0 == UInt8(ascii: "\n") }
+        let lines = lineFeeds + (contents.last.map { $0 == UInt8(ascii: "\n") ? 0 : 1 } ?? 0)
+        return lines > 0 ? LineRangeSet([1...lines]) : LineRangeSet()
     }
 
     /// How a `changedFiles` rule reports a file it skips: a line in the

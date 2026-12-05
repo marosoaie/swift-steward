@@ -13,9 +13,20 @@ extension Rule {
     /// match the lines the pull request adds, at their head locations, as
     /// `steward filter --repo-root <workspace>` matches them, except that a
     /// path naming a file in the checkout is that file: a diagnostic in an
-    /// untouched `Other/Foo.swift` never lands on a changed `Foo.swift`. A
-    /// path the checkout has no file at resolves by its longest suffix among
-    /// the pull request's paths, as `filter` resolves it.
+    /// untouched `Other/Foo.swift` never lands on a changed `Foo.swift`,
+    /// and a path through a symbolic link the pull request didn't touch is
+    /// the link's target, so its diagnostics land on the target's changed
+    /// lines. A path the checkout has no file at resolves to every one of
+    /// the pull request's paths it ends with, as `filter` resolves it.
+    ///
+    /// Some files' changed lines aren't known, and every diagnostic in
+    /// them is kept: one the pull request adds, all of whose lines are its
+    /// own, so a diagnostic past its end is kept too; one git shows as
+    /// binary for what it holds, which `context.git` couldn't read again as
+    /// text; one the line map can't map; and a path through a link the
+    /// pull request adds or changes, which put that code there. A file the
+    /// merge base's `.gitattributes` mark `-diff` or `binary` has no
+    /// changed lines, as the base decided.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a
@@ -27,7 +38,8 @@ extension Rule {
     /// included, is reported once, from the first of them: two builds of
     /// one package, for two platforms, warn twice about the same line. The
     /// log says, for each report, how many diagnostics it held, matched,
-    /// dropped, and left out as an earlier report's.
+    /// found elsewhere in files with changed lines, dropped, and left out as
+    /// an earlier report's.
     ///
     /// A build log's errors that aren't on lines the pull request adds are
     /// one more failure, without a location, listing the first five: a
