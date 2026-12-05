@@ -203,18 +203,20 @@ inside `run:`, so no branch name can become part of a script:
   run: git fetch origin "$BASE_REF"
 - run: |
     set -o pipefail
-    xcodebuild build ... 2>&1 | tee build.log
+    xcodebuild build ... 2>&1 | tee "$RUNNER_TEMP/build.log"
 - env:
     BASE_REF: ${{ github.base_ref }}
   run: |
     set -eo pipefail
-    test "$(git rev-parse --is-shallow-repository)" = false
+    test "$(git rev-parse --is-shallow-repository)" = false \
+      || { echo "::error::Check out with fetch-depth: 0"; exit 1; }
     base="refs/remotes/origin/$BASE_REF"
-    test "$(git merge-base --all "$base" HEAD | wc -l)" -eq 1
+    test "$(git merge-base --all "$base" HEAD | wc -l)" -eq 1 \
+      || { echo "::error::More than one merge base with $BASE_REF"; exit 1; }
     root="$(git rev-parse --show-toplevel)"
     git --attr-source="$base" \
         diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" \
-      | .build/release/steward filter build.log --diff - \
+      | .build/release/steward filter "$RUNNER_TEMP/build.log" --diff - \
           --repo-root "$root" --format github --fail-on error
 ```
 
@@ -224,6 +226,9 @@ how it reads it:
 - `set -eo pipefail` fails the step when a command fails, `git diff`
   among them, rather than filtering an empty diff and passing. The root
   is set on a line of its own, where `set -e` covers it.
+- The log is written outside the checkout, in `$RUNNER_TEMP`, so no file
+  the pull request commits, such as a `build.log` that links to
+  `/dev/null`, can take its place.
 - The base is named by its full ref: git would take a tag named
   `origin/<base>` for the short name first.
 - The three-dot diff needs the true merge base, so check out with
@@ -232,14 +237,16 @@ how it reads it:
   request changes back to what that commit had, so the step refuses one.
   So it does a pull request with more than one merge base, which git
   would leave to one of them. `actions/checkout`'s default for a pull
-  request, its merge commit, has one: the base's tip.
+  request, its merge commit, has one, the base's tip at the time; a
+  re-run after the base has moved can find two, and is refused until the
+  pull request is pushed again.
 - `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
   later), not from the pull request, which could add one that marks its
   files `-diff` and hide every line it changes.
 - `--text` diffs every file as text, so a source file git would take for
   binary still shows its lines. `--no-ext-diff`, `--no-textconv` and
   `--no-color` keep the output a plain patch.
-- `--repo-root "$(git rev-parse --show-toplevel)"` strips the checkout's
+- `--repo-root "$root"`, the checkout's top level, strips the checkout's
   top level from the log's paths, so a path that names a changed file
   matches that file exactly.
   It is `$GITHUB_WORKSPACE` only in the default layout: with
