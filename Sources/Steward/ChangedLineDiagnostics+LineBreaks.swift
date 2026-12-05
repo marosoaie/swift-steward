@@ -1,113 +1,121 @@
+import DiffDiagnostics
 import GitDiffKit
 import OutputEscaping
 
 extension ChangedLineDiagnostics {
     /// The pull request's changed lines; the files whose every line counts
-    /// as changed; and of those, the ones a carriage return breaks where
-    /// git doesn't, whose diagnostics stay at their built line, since no
-    /// map of git's lines places them.
+    /// as changed whatever the tool; and the changed files that hold line
+    /// breaks git doesn't count, with them.
     struct ChangedFiles {
         var lines: ChangedLineNumbers
-        var wholeFiles: Set<String>
-        var lineBroken: Set<String>
+        var keptWhole: Set<String>
+        var lineBreaks: [String: LineBreaks]
+
+        /// The files whose lines a tool that counts `counted` numbers
+        /// otherwise than git, whose diagnostics stay at their built line,
+        /// since no map of git's lines places them.
+        func lineBroken(counting counted: LineBreaks) -> Set<String> {
+            Set(lineBreaks.compactMap { path, found in found.isDisjoint(with: counted) ? nil : path })
+        }
+
+        /// The files whose every line counts as changed for a tool that
+        /// counts `counted`: those kept whole, and those it numbers
+        /// otherwise than git.
+        func wholeFiles(counting counted: LineBreaks) -> Set<String> {
+            keptWhole.union(lineBroken(counting: counted))
+        }
     }
 
-    /// The pull request's changed lines and files kept whole, a file whose
-    /// lines a carriage return breaks among them.
-    static func changedFiles(in context: Context, log: Log) async throws -> ChangedFiles {
-        let broken = try await brokenAtCarriageReturns(in: context, log: log)
+    /// The pull request's changed lines and files kept whole, and the line
+    /// breaks git doesn't count in each changed file that holds one of
+    /// `counted`, which the log names.
+    static func changedFiles(in context: Context, counting counted: LineBreaks, log: Log) async throws -> ChangedFiles {
+        let lineBreaks = try await lineBreaks(in: context, log: log).filter { _, found in
+            !found.isDisjoint(with: counted)
+        }
+        lineBreaks.keys.sorted().forEach { path in
+            log.write("""
+                \(path.escapedForReading(keeping: [])) holds a line break that git doesn't count and a tool here \
+                does, so that tool's diagnostics there are kept whatever their line
+                """)
+        }
         return ChangedFiles(
             lines: context.git.changedLineNumbers,
-            wholeFiles: context.git.filesKeptWhole.union(broken),
-            lineBroken: broken
+            keptWhole: context.git.filesKeptWhole,
+            lineBreaks: lineBreaks
         )
     }
 
-    /// The head paths of the changed files whose lines a carriage return
-    /// breaks where git doesn't, each of which the log names. When the
-    /// changed files can't be read, the log says so, and there are none.
-    static func brokenAtCarriageReturns(in context: Context, log: Log) async throws -> Set<String> {
-        let broken: Set<String>
+    /// The line breaks git doesn't count in each changed text file at the
+    /// head. When the changed files can't be read, the log says so, and
+    /// each is judged by the lines its diff shows.
+    static func lineBreaks(in context: Context, log: Log) async throws -> [String: LineBreaks] {
         do {
-            broken = try await filesBrokenAtCarriageReturns(in: context)
+            return try await readLineBreaks(in: context)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             log.write("""
-                Couldn't read the changed files for carriage returns that break their lines: \
-                \(String(errorDescription: error).escapedForReading(keeping: []))
+                Couldn't read the changed files for line breaks git doesn't count, so their diffs' lines are \
+                read instead: \(String(errorDescription: error).escapedForReading(keeping: []))
                 """)
-            broken = []
+            return lineBreaks(of: lineFiles(in: context), read: [:])
         }
-        broken.sorted().forEach { path in
-            log.write("""
-                \(path.escapedForReading(keeping: [])) holds a carriage return that git doesn't count as a line \
-                break, so its diagnostics are kept whatever their line
-                """)
-        }
-        return broken
     }
 
-    /// The head paths of the changed text files whose contents hold a
-    /// carriage return that a line feed doesn't follow. Compilers and
-    /// linters count such a carriage return as a line break, and git
-    /// doesn't, so the line a diagnostic in such a file names isn't the
-    /// diff's line, and the file is kept whole, as one whose changed lines
-    /// aren't known. A carriage return before a line feed, or at the very
-    /// end, is one line break for both.
+    /// The line breaks git doesn't count in each changed text file at the
+    /// head, by its head path, for the files that hold one. Compilers and
+    /// linters count some of them, each tool its own, so the line a
+    /// diagnostic in such a file names isn't the diff's line.
     ///
     /// The files are read a batch at a time through the context's reader,
     /// as `Rule.changedFiles` reads them. One it can't read, over
     /// `FileContents.defaultLimit` bytes or with a name that isn't UTF-8,
     /// is judged by the lines its diff shows on the new side, a line cut
-    /// short counting as one that holds such a carriage return; one the
-    /// diff shows as binary is kept whole already.
-    static func filesBrokenAtCarriageReturns(in context: Context) async throws -> Set<String> {
-        let files = context.git.diff.files.filter { file in
-            file.header.change != .deleted && !file.header.isBinary
-                && file.header.newMode != .symlink && file.header.newMode != .gitlink && file.header.newPath != nil
-        }
+    /// short counting as one that holds any; one the diff shows as binary
+    /// is kept whole already.
+    static func readLineBreaks(in context: Context) async throws -> [String: LineBreaks] {
+        let files = lineFiles(in: context)
         let perBatch = max(1, Rule.changedFilesBatchBytes / FileContents.defaultLimit)
-        var found: Set<String> = []
+        var found: [String: LineBreaks] = [:]
         // Imperative: each batch awaits its read.
         for start in stride(from: 0, to: files.count, by: perBatch) {
-            let batch = files[start..<min(start + perBatch, files.count)]
+            let batch = Array(files[start..<min(start + perBatch, files.count)])
             let readable = batch.compactMap { file in
-                file.header.newPath.flatMap { String(validating: $0.bytes, as: UTF8.self) }.map { (file, $0) }
+                file.header.newPath.flatMap { String(validating: $0.bytes, as: UTF8.self) }
             }
             let contents = readable.isEmpty ? [] : try await context.localRepository.contents(
-                ofFilesAt: readable.map(\.1),
+                ofFilesAt: readable,
                 in: context.git.head,
                 limit: FileContents.defaultLimit
             )
-            let read = Dictionary(zip(readable.map(\.1), contents)) { first, _ in first }
-            found.formUnion(batch.compactMap { file in
-                guard let path = file.header.newPath else { return nil }
-                let isBroken = if let valid = String(validating: path.bytes, as: UTF8.self),
-                    case .bytes(let bytes)? = read[valid] {
-                    holdsLoneCarriageReturn(bytes)
-                } else {
-                    showsCarriageReturn(file)
-                }
-                return isBroken ? path.string : nil
-            })
+            found.merge(lineBreaks(of: batch, read: Dictionary(zip(readable, contents)) { first, _ in first })) { $1 }
         }
         return found
     }
 
-    /// Whether the new side of `file`, among the lines its diff shows,
-    /// holds a carriage return git doesn't count, or a line cut short,
-    /// which could hide one. A line's content leaves out a carriage return
-    /// before its line feed.
-    static func showsCarriageReturn(_ file: DiffFile) -> Bool {
-        file.lines.contains { line in
-            line.info.kind != .deletion && (line.info.isTruncated || line.content.contains(UInt8(ascii: "\r")))
+    /// The changed files whose new side has lines: not deleted, binary, a
+    /// link or a submodule.
+    private static func lineFiles(in context: Context) -> [DiffFile] {
+        context.git.diff.files.filter { file in
+            file.header.change != .deleted && !file.header.isBinary
+                && file.header.newMode != .symlink && file.header.newMode != .gitlink && file.header.newPath != nil
         }
     }
 
-    /// Whether `bytes` hold a carriage return with a byte after it that
-    /// isn't a line feed.
-    static func holdsLoneCarriageReturn(_ bytes: [UInt8]) -> Bool {
-        bytes.indices.dropLast().contains { bytes[$0] == UInt8(ascii: "\r") && bytes[$0 + 1] != UInt8(ascii: "\n") }
+    /// The line breaks git doesn't count in each of `files` that holds
+    /// one: in its contents, when `read` has them, and in the lines its
+    /// diff shows otherwise.
+    private static func lineBreaks(of files: [DiffFile], read: [String: FileContents]) -> [String: LineBreaks] {
+        Dictionary(files.compactMap { file in
+            guard let path = file.header.newPath else { return nil }
+            let found = if let valid = String(validating: path.bytes, as: UTF8.self),
+                case .bytes(let bytes)? = read[valid] {
+                LineBreaks(inContents: bytes)
+            } else {
+                LineBreaks(shownBy: file)
+            }
+            return found.isEmpty ? nil : (path.string, found)
+        }) { first, _ in first }
     }
 }

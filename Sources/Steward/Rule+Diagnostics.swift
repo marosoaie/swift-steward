@@ -25,9 +25,11 @@ extension Rule {
     /// binary for what it holds, which `context.git` couldn't read again as
     /// text; one the line map can't map; a path through a link the pull
     /// request adds or changes, which put that code there; and a changed
-    /// file whose contents hold a carriage return that a line feed
-    /// doesn't follow, which compilers and linters count as a line break
-    /// and git doesn't, so their lines aren't the diff's. A file the
+    /// file whose contents hold a line break that the source's tool counts
+    /// and git doesn't, so its lines aren't the diff's: a carriage return
+    /// that a line feed doesn't follow, for every tool; one before a line
+    /// feed too, for SwiftLint; and U+2028, U+2029 and U+0085, for
+    /// SonarQube. A file the
     /// merge base's `.gitattributes` mark `-diff` or `binary` has no
     /// changed lines, as the base decided.
     ///

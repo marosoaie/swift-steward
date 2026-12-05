@@ -34,10 +34,11 @@ struct Filter: ParsableCommand {
             written. The command can't see the checkout, so it follows no \
             link, and knows none the diff only renames, which has no mode \
             line. A file whose new lines, among those the diff shows, hold a \
-            carriage return that a line feed doesn't follow keeps its \
+            line break that the --tool counts and git doesn't keeps its \
             diagnostics whatever their line too, and is named on standard \
-            error: compilers and linters count such a carriage return as a \
-            line break, and git doesn't.
+            error: every tool counts a carriage return that a line feed \
+            doesn't follow, swiftlint one before a line feed too, and sonar \
+            U+2028, U+2029 and U+0085.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -56,6 +57,15 @@ struct Filter: ParsableCommand {
         case swiftlint
         case swiftformat
         case sonar
+
+        /// The line breaks the tool counts that git doesn't.
+        var lineBreaks: LineBreaks {
+            switch self {
+            case .generic, .xcodebuild, .swiftformat: .loneCarriageReturn
+            case .swiftlint: [.loneCarriageReturn, .carriageReturnBeforeLineFeed]
+            case .sonar: [.loneCarriageReturn, .unicodeLineBreaks]
+            }
+        }
 
         func makeParser() -> any LogParsing {
             switch self {
@@ -122,7 +132,10 @@ struct Filter: ParsableCommand {
         try forEachChunk(ofInput: logPath) { logParser.consume($0) }
         let diagnostics = logParser.finalize()
         let linked = Self.paths(of: diagnostics, under: streamed.linkPaths, repoRoots: repoRoots)
-        let every = (streamed.binaryPaths + streamed.linkPaths + linked + streamed.carriageReturnPaths)
+        let lineBroken = streamed.lineBreaks.compactMap { path, found in
+            found.isDisjoint(with: tool.lineBreaks) ? nil : path
+        }.sorted()
+        let every = (streamed.binaryPaths + streamed.linkPaths + linked + lineBroken)
             .map { ($0, LineRangeSet([1...Int.max])) }
         let changes = ChangedLineNumbers(files: streamed.lineNumbers.files.merging(every) { _, all in all })
         let matched = DiagnosticMatcher.match(
@@ -135,7 +148,7 @@ struct Filter: ParsableCommand {
         // so say so rather than print nothing for it. A Sonar report is
         // JSON, which carries any path.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
-        writeNotes(about: streamed, unreadable: unreadable)
+        writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable)
 
         switch format {
         case .json:
@@ -167,7 +180,7 @@ struct Filter: ParsableCommand {
 
     /// Names on standard error each file whose diagnostics are kept
     /// whatever their line, and each a log can't name.
-    private func writeNotes(about streamed: StreamedChanges, unreadable: [String]) {
+    private func writeNotes(about streamed: StreamedChanges, lineBroken: [String], unreadable: [String]) {
         streamed.binaryPaths.forEach { path in
             writeError(readable("""
                 steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
@@ -180,9 +193,9 @@ struct Filter: ParsableCommand {
                 its diagnostics, and those of paths under it, are kept whatever their line
                 """))
         }
-        streamed.carriageReturnPaths.forEach { path in
+        lineBroken.forEach { path in
             writeError(readable("""
-                steward: '\(path)' holds a carriage return that git doesn't count as a line break, so the \
+                steward: '\(path)' holds a line break that git doesn't count and the log's tool does, so the \
                 line a diagnostic names isn't the diff's; its diagnostics are kept whatever their line
                 """))
         }

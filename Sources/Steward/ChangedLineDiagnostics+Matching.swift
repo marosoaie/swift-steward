@@ -93,8 +93,8 @@ extension ChangedLineDiagnostics {
 
     /// Where `line` of the built file `built` is at the head: by the line
     /// map, or at its built line in a changed file the map can't map, or
-    /// whose lines a carriage return breaks: its tools number those, not
-    /// git, so no map of git's lines places them.
+    /// whose lines the tool breaks where git doesn't: the tool numbers
+    /// those, not git, so no map of git's lines places them.
     private static func place(
         _ line: Int,
         of built: String,

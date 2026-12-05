@@ -1,3 +1,5 @@
+import DiffDiagnostics
+
 /// A build log or a linter's report that the workflow already wrote, for
 /// `Rule.diagnosticsOnChangedLines(in:failingOn:named:)` to read.
 ///
@@ -20,6 +22,15 @@ public struct DiagnosticSource: Sendable, Hashable {
         case swiftLint
         case swiftFormat
         case sonar
+
+        /// The line breaks the tool counts that git doesn't.
+        var lineBreaks: LineBreaks {
+            switch self {
+            case .xcodebuild, .swiftFormat: .loneCarriageReturn
+            case .swiftLint: [.loneCarriageReturn, .carriageReturnBeforeLineFeed]
+            case .sonar: [.loneCarriageReturn, .unicodeLineBreaks]
+            }
+        }
     }
 
     var tool: Tool

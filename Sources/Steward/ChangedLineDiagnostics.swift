@@ -26,8 +26,9 @@ enum ChangedLineDiagnostics {
     ) async throws -> [Finding] {
         let lineMaps = await lineMaps(for: sources, in: context)
         // Files kept whole are changed files too, with lines or not.
-        let changed = try await changedFiles(in: context, log: log)
-        let checked = changed.lines.withEveryLine(of: changed.wholeFiles)
+        let counted = sources.reduce(into: LineBreaks()) { $0.formUnion($1.tool.lineBreaks) }
+        let changed = try await changedFiles(in: context, counting: counted, log: log)
+        let checked = changed.lines.withEveryLine(of: changed.wholeFiles(counting: counted))
         var findings = unreadableInLogs(checked, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
@@ -104,8 +105,8 @@ enum ChangedLineDiagnostics {
             lineMap: lineMap,
             changes: changed.lines,
             workspace: context.run.workspace,
-            wholeFiles: changed.wholeFiles,
-            lineBroken: changed.lineBroken,
+            wholeFiles: changed.wholeFiles(counting: source.tool.lineBreaks),
+            lineBroken: changed.lineBroken(counting: source.tool.lineBreaks),
             links: context.git.changedLinks
         )
         log.write("""

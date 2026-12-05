@@ -2020,26 +2020,32 @@ views, for the maintainer to overturn in review.
      lines was considered and left out: it would show on every pull
      request that touches a file with old warnings; the count is in the
      log instead.
-107. **Lines a carriage return breaks. Decided 2026-12-05.** Compilers
-     and linters (swiftc, clang, SwiftLint and SwiftFormat were checked)
-     count a carriage return that a line feed doesn't follow as a line
-     break, and git doesn't, so in a file that holds one, the line a
-     diagnostic names isn't the diff's line. Such a file is kept whole,
-     as one whose changed lines aren't known (question 106), rather than
-     having its line numbers mapped. The built-in rule reads each
+107. **Lines a tool breaks where git doesn't. Decided 2026-12-05.**
+     Compilers and linters (swiftc, clang, SwiftLint and SwiftFormat
+     were checked) count a carriage return that a line feed doesn't
+     follow as a line break, and git doesn't. SwiftLint (0.65.1) also
+     counts the carriage return of a CR LF ending as a break of its own,
+     so in a CR LF file its line 5 is git's line 3. And some of
+     SonarQube's analyzers count U+2028 and U+2029 (JavaScript and
+     TypeScript) or U+0085 (C#). In a file that holds such a break, the
+     line a diagnostic names isn't the diff's line. Each report keeps
+     whole, as a file whose changed lines aren't known (question 106),
+     each file that holds a break its own tool counts, rather than
+     having its line numbers mapped, so CR LF endings change nothing for
+     a build log, SwiftFormat or SonarQube. The built-in rule reads each
      changed file's new contents, through the context's reader, so a
      carriage return in an unchanged line counts too, and says in the log
      which files it keeps whole for this; a file it can't read, over the
      read limit or with a name that isn't UTF-8, is judged by the new
-     side's lines its diff shows. A diagnostic in such a file stays at its
+     side's lines its diff shows, and so is every file when the reader
+     fails. A diagnostic in such a file stays at its
      built line, with no map of git's lines between the built commit and
      the head, since its tools number its lines otherwise; `steward filter` reads only the
-     diff, so it checks the new side's lines the diff shows, and names
-     such a file on standard error. A carriage return before a line feed,
-     as in CR LF line endings, or at the very end of a file, is one line
-     break for both, and changes nothing. Vertical tab, form feed, NEL
-     and U+2028 and U+2029 don't break lines for those tools, and aren't
-     counted.
+     diff, so it checks the new side's lines the diff shows, for the
+     breaks its `--tool` counts, and names such a file on standard
+     error. A break at the very end of a file moves no line, and changes
+     nothing. Vertical tab and form feed don't break lines for these
+     tools, and aren't counted.
 
 ## Checks
 
