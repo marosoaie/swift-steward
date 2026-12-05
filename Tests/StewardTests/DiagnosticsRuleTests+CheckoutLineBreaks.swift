@@ -55,14 +55,16 @@ extension DiagnosticsRuleTests {
         #expect(try await findingsOnLineThree(in: workspace, reports: reports).findings == ["3 V: lint (`some_rule`)"])
     }
 
-    @Test("a checkout copy that's a link isn't read through it, and counts as holding CR LF endings")
+    @Test("a checkout copy that's a link isn't read through it for line breaks")
     func linkedCheckoutCopy() async throws {
         let reports = try Reports()
         defer { reports.remove() }
         let workspace = try Self.checkout(Data("let a = 1\nlet b = 3\nlet c = 3\n".utf8), link: true, in: reports)
-        // A diagnostic through the link names its target, an untouched file.
+        // The link's target holds a carriage return, which reading through
+        // the link would find; a diagnostic through it names the target.
+        try Data("let a = 1\r\nlet b = 3\r\n".utf8).write(to: workspace.appendingPathComponent("Elsewhere.swift"))
         let log = try await findingsOnLineThree(in: workspace, reports: reports).log
-        #expect(log.contains { $0.hasPrefix("Sources/A.swift holds a line break that git doesn't count") })
+        #expect(!log.contains { $0.contains("holds a line break") })
     }
 
     @Test("a line break only the checkout holds, as the built commit's base side can add, keeps a build log's")

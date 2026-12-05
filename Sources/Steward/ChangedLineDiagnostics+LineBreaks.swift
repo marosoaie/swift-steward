@@ -100,10 +100,12 @@ extension ChangedLineDiagnostics {
 
     /// The line breaks git doesn't count in the copy of each of `files` in
     /// the checkout at `workspace`, for the files whose copy holds one. A
-    /// regular file of at most `FileContents.defaultLimit` bytes is read; a
-    /// copy that's larger, isn't a regular file or can't be read counts as
-    /// holding a carriage return before a line feed, which can't be ruled
-    /// out there. A file the checkout doesn't have holds none.
+    /// regular file of at most `FileContents.defaultLimit` bytes is read;
+    /// one that's larger or can't be read counts as holding a carriage
+    /// return before a line feed, which can't be ruled out there. A copy
+    /// that isn't a regular file, such as a link, which the matching of
+    /// paths through links judges, isn't read, and neither is one the
+    /// checkout doesn't have: each holds none.
     private static func checkoutLineBreaks(of files: [DiffFile], in workspace: String) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         return Dictionary(files.compactMap { file in
@@ -119,10 +121,10 @@ extension ChangedLineDiagnostics {
     /// `checkoutLineBreaks(of:in:)` reads it: at most one byte past the
     /// limit, from a regular file the path names, not through a link.
     private static func checkoutLineBreaks(at path: String) -> LineBreaks {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return [] }
-        guard attributes[.type] as? FileAttributeType == .typeRegular,
-              let handle = FileHandle(forReadingAtPath: path)
-        else { return .carriageReturnBeforeLineFeed }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              attributes[.type] as? FileAttributeType == .typeRegular
+        else { return [] }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return .carriageReturnBeforeLineFeed }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: FileContents.defaultLimit + 1) ?? Data(),
               data.count <= FileContents.defaultLimit

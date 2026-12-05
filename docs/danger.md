@@ -2042,9 +2042,10 @@ views, for the maintainer to overturn in review.
      a build log, SwiftFormat or SonarQube. A tool reads the checkout,
      which can hold a break the head doesn't, one the built commit's
      base side added, or CR LF endings that `eol` or `core.autocrlf`
-     make, so the rule also reads each changed file's copy there; one
-     over the read limit, or that isn't a regular file, counts as having
-     CR LF endings. The built-in rule reads each
+     make, so the rule also reads each changed file's copy there, a
+     regular file only, never through a link; one over the read limit,
+     or that can't be read, counts as having CR LF endings. The built-in
+     rule reads each
      changed file's new contents, through the context's reader, so a
      carriage return in an unchanged line counts too, and says in the log
      which files it keeps whole for this; a file it can't read, over the
