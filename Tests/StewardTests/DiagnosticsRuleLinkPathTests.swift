@@ -116,6 +116,8 @@ struct DiagnosticsRuleLinkPathTests {
             String(repeating: "a/../", count: 800) + "x.swift",
             "/q/" + String(repeating: "a/", count: 2_000) + "x.swift",
             String(repeating: "a/", count: 40_000) + "x.swift",
+            // Outside the checkout, with a link named like each component.
+            "/x/" + String(repeating: "App/", count: 20_000) + "f.swift",
         ]
         let clock = ContinuousClock()
         let start = clock.now
@@ -124,7 +126,7 @@ struct DiagnosticsRuleLinkPathTests {
             lineMap: .identity,
             changes: ChangedLineNumbers(files: ["App/Extra": LineRangeSet([1...1])]),
             workspace: workspace.path,
-            links: ["App/Extra"]
+            links: ["App/Extra", "App"]
         )
         // Each took minutes when the checks grew with the path's square or
         // cube.

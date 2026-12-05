@@ -10,7 +10,9 @@ extension GitChanges {
     /// line, such as a pure rename or a binary file. Text git takes for
     /// binary is diffed again as text when both its sides are at most
     /// `FileContents.defaultLimit` bytes; a larger one stays binary, with
-    /// no lines here, though the pull request changes it. To check such a
+    /// no lines here, though the pull request changes it, and so does one
+    /// whose second diff, which sees only those files, pairs its rename
+    /// otherwise. To check such a
     /// file, read it whole: `Rule.changedFiles` skips it, with a finding,
     /// unless its `limit` takes it in, and then gives it every line. Each
     /// line goes
