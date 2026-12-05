@@ -2053,8 +2053,9 @@ views, for the maintainer to overturn in review.
      Through a link, or in another case, such a path counts once the
      file is there. The diff
      must show submodules: `git diff` with `--ignore-submodules=none
-     --submodule=short`, since a `.gitmodules` entry's `ignore` or a
-     `diff.submodule` setting can leave a submodule out.
+     --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
+     `diff.ignoreSubmodules`, `submodule.<name>.ignore` or
+     `diff.submodule` setting, can leave a submodule out.
 
 ## Checks
 

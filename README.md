@@ -183,8 +183,11 @@ changes, not what happened on main since branching:
 
 ```sh
 git fetch origin main
-git diff origin/main...HEAD > pr.diff
+git diff --ignore-submodules=none --submodule=short origin/main...HEAD > pr.diff
 ```
+
+The two flags show each submodule the pull request adds or changes,
+whatever `.gitmodules` or git's settings say.
 
 On GitHub you can also download the PR's diff directly
 (`https://github.com/OWNER/REPO/pull/N.diff`, or
@@ -379,8 +382,9 @@ let kept = DiagnosticMatcher.match(
   severe diagnostic would have in a file kept whole, or a message when
   no report has one under it. The diff must show submodules as changed
   entries: make it with `git diff --ignore-submodules=none
-  --submodule=short`, since a `.gitmodules` entry's `ignore` or a
-  `diff.submodule` setting can leave one out.
+  --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
+  `diff.ignoreSubmodules`, `submodule.<name>.ignore` or `diff.submodule`
+  setting, can leave one out.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
