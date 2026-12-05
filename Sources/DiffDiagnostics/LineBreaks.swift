@@ -24,7 +24,8 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
     /// tokens.
     package static let verticalTabsAndFormFeeds = LineBreaks(rawValue: 1 << 3)
 
-    private static let every: LineBreaks = [
+    /// Every kind.
+    package static let every: LineBreaks = [
         .loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks, .verticalTabsAndFormFeeds,
     ]
 

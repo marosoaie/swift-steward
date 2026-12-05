@@ -100,12 +100,12 @@ extension ChangedLineDiagnostics {
 
     /// The line breaks git doesn't count in the copy of each of `files` in
     /// the checkout at `workspace`, for the files whose copy holds one. A
-    /// regular file of at most `FileContents.defaultLimit` bytes is read;
-    /// one that's larger or can't be read counts as holding a carriage
-    /// return before a line feed, which can't be ruled out there. A copy
-    /// that isn't a regular file, such as a link, which the matching of
-    /// paths through links judges, isn't read, and neither is one the
-    /// checkout doesn't have: each holds none.
+    /// regular file is read a chunk at a time, up to `checkoutReadLimit`
+    /// bytes; one that's larger or can't be read counts as holding every
+    /// kind, which can't be ruled out there. A copy that isn't a regular
+    /// file, such as a link, which the matching of paths through links
+    /// judges, isn't read, and neither is one the checkout doesn't have:
+    /// each holds none.
     private static func checkoutLineBreaks(of files: [DiffFile], in workspace: String) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         return Dictionary(files.compactMap { file in
@@ -117,19 +117,44 @@ extension ChangedLineDiagnostics {
         }) { first, _ in first }
     }
 
+    /// The most bytes of a checkout copy the rule reads: past it, a copy
+    /// counts as holding every kind of line break.
+    static let checkoutReadLimit = 64 << 20
+
+    /// The bytes of a checkout copy read at a time.
+    static let checkoutChunk = 1 << 16
+
     /// The line breaks git doesn't count in the file at `path`, read as
-    /// `checkoutLineBreaks(of:in:)` reads it: at most one byte past the
-    /// limit, from a regular file the path names, not through a link.
+    /// `checkoutLineBreaks(of:in:)` reads it: from a regular file the path
+    /// names, not through a link, a chunk at a time. Each chunk is scanned
+    /// with the last bytes before it, as many as a break takes, so a break
+    /// across two chunks is found, and one at a chunk's end is judged with
+    /// the byte after it.
     private static func checkoutLineBreaks(at path: String) -> LineBreaks {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
               attributes[.type] as? FileAttributeType == .typeRegular
         else { return [] }
-        guard let handle = FileHandle(forReadingAtPath: path) else { return .carriageReturnBeforeLineFeed }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return .every }
         defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: FileContents.defaultLimit + 1) ?? Data(),
-              data.count <= FileContents.defaultLimit
-        else { return .carriageReturnBeforeLineFeed }
-        return LineBreaks(inContents: Array(data))
+        var found: LineBreaks = []
+        var carried: [UInt8] = []
+        var read = 0
+        // Imperative: a chunk at a time, each read after the last.
+        while found != .every {
+            let data: Data?
+            do {
+                data = try handle.read(upToCount: checkoutChunk)
+            } catch {
+                return .every
+            }
+            guard let chunk = data, !chunk.isEmpty else { break }
+            read += chunk.count
+            guard read <= checkoutReadLimit else { return .every }
+            let bytes = carried + Array(chunk)
+            found.formUnion(LineBreaks(inContents: bytes))
+            carried = Array(bytes.suffix(3))
+        }
+        return found
     }
 
     /// The changed files whose new side has lines: not deleted, binary, a

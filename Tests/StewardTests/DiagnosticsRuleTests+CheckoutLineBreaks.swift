@@ -46,12 +46,38 @@ extension DiagnosticsRuleTests {
         return (findings.map { "\($0.location?.line ?? 0) \($0.text)" }, log)
     }
 
-    @Test("a checkout copy over the read limit keeps SwiftLint's diagnostics, since its endings aren't known")
+    @Test("a checkout copy over the head's read limit is read whole: one with no break keeps nothing")
     func largeCheckoutCopy() async throws {
         let reports = try Reports()
         defer { reports.remove() }
         let padding = String(repeating: "// \(String(repeating: "p", count: 1_000))\n", count: 1_100)
         let workspace = try Self.checkout(Data(("let a = 1\nlet b = 3\nlet c = 3\n" + padding).utf8), in: reports)
+        #expect(try await findingsOnLineThree(in: workspace, reports: reports).findings.isEmpty)
+    }
+
+    @Test("a checkout copy over the head's read limit with a break on an unchanged line keeps a build's diagnostics")
+    func largeCheckoutCopyWithBreak() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let padding = String(repeating: "// \(String(repeating: "p", count: 1_000))\n", count: 1_100)
+        let contents = "let a = 1 // x\rlet y = 0\nlet b = 3\nlet c = 3\n" + padding
+        let workspace = try Self.checkout(Data(contents.utf8), in: reports)
+        #expect(try await findingsOnLineThree(in: workspace, reports: reports).findings.sorted() == [
+            "3 V: lint (`some_rule`)", "3 build",
+        ])
+    }
+
+    @Test("a CR LF across two of the reads' chunks is found")
+    func carriageReturnAcrossChunks() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        // The carriage return ends the first chunk, and its line feed
+        // starts the second.
+        let head = "let a = 1\nlet b = 3\nlet c = 3\n"
+        let filler = String(repeating: "/", count: ChangedLineDiagnostics.checkoutChunk - head.utf8.count - 4) + "\n"
+        let contents = Data((head + filler + "//\r\n// end\n").utf8)
+        #expect(contents.firstIndex(of: UInt8(ascii: "\r")) == ChangedLineDiagnostics.checkoutChunk - 1)
+        let workspace = try Self.checkout(contents, in: reports)
         #expect(try await findingsOnLineThree(in: workspace, reports: reports).findings == ["3 V: lint (`some_rule`)"])
     }
 

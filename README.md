@@ -330,8 +330,9 @@ let kept = DiagnosticMatcher.match(
   The diagnostics rule reads each changed file whole for this, and its
   copy in the checkout too, which the tools read: it can hold a break
   the commit doesn't, such as CR LF endings that `eol` or
-  `core.autocrlf` make. A copy over the read limit, or that can't be
-  read, counts as having CR LF endings. The diff shows neither,
+  `core.autocrlf` make. It reads a copy a chunk at a time, up to
+  64 MiB; a larger one, or one that can't be read, counts as holding
+  every kind. The diff shows neither,
   so with `--tool swiftlint`, run the command on a checkout whose line
   endings are the commit's.
 - A changed file whose path a log can't name so as to be read back, one
