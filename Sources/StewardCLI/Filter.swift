@@ -25,7 +25,8 @@ struct Filter: ParsableCommand {
             escape character, or a part that reads as a line number, or a \
             leading colon, is \
             named on standard error, and fails the command \
-            under --fail-on; a sonar report, which is JSON, can name any.
+            under --fail-on; a sonar report, which is JSON, can name any \
+            when its issues give their project key.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github

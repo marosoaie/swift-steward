@@ -214,6 +214,18 @@ struct SonarReportParserTests {
         #expect(paths == stride(from: 355, through: 399, by: 2).map { String(component.dropFirst($0 + 1)) })
     }
 
+    @Test(
+        "a key of 400 characters and a top-level file's name of 255 are read, and a longer one of either is not",
+        arguments: [(400, 255), (401, 255), (400, 256)]
+    )
+    func longestKeyAndName(keyLength: Int, nameLength: Int) {
+        let name = String(repeating: "b", count: nameLength)
+        let component = "\(String(repeating: "a", count: keyLength)):\(name)"
+        let report = #"[ { "component": "\#(component)", "line": 1 } ]"#
+        let paths = SonarReportParser.diagnostics(in: report).map(\.path)
+        #expect(paths == (keyLength <= 400 && nameLength <= 255 ? [name] : [component]))
+    }
+
     @Test("a component that no path of a file name's length follows reads as itself")
     func longComponent() {
         let component = String(repeating: "a:", count: 10_000) + "File.swift"

@@ -14,9 +14,10 @@ import Foundation
 /// either part may contain `:`. An issue that gives its `project` key, as
 /// the API's issues do, has the path that follows that key and its `:`.
 /// Otherwise, or when the component doesn't start with that key, the key
-/// ends at the last `:` before the path's first `/`, since keys have no
-/// `/`. So without the `project` key, a `:` in a path's first directory
-/// reads as part of the key.
+/// ends at the last `:` before the path's first `/` and within a key's
+/// 400 characters, since keys have no `/` and are no longer than that. So
+/// without the `project` key, a `:` in a path's first directory reads as
+/// part of the key.
 ///
 /// A path with no `/` is a file at the top level, and its own `:`s can't
 /// be told from the key's. Such an issue gives one diagnostic for each `:`
