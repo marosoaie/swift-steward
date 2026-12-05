@@ -208,15 +208,16 @@ inside `run:`, so no branch name can become part of a script:
     BASE_REF: ${{ github.base_ref }}
   run: |
     set -eo pipefail
-    test "$(git rev-parse --is-shallow-repository)" = false \
-      || { echo "::error::Check out with fetch-depth: 0"; exit 1; }
+    shallow="$(git rev-parse --is-shallow-repository)"
+    test "$shallow" = false || { echo "::error::Check out with fetch-depth: 0"; exit 1; }
     base="refs/remotes/origin/$BASE_REF"
-    bases="$(git merge-base --all "$base" HEAD)"
+    bases="$(git merge-base --all "$base" HEAD)" \
+      || { echo "::error::No merge base with $BASE_REF"; exit 1; }
     test "$(echo "$bases" | wc -l)" -eq 1 \
-      || { echo "::error::No single merge base with $BASE_REF"; exit 1; }
+      || { echo "::error::More than one merge base with $BASE_REF"; exit 1; }
     root="$(git rev-parse --show-toplevel)"
     git --attr-source="$base" \
-        diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" \
+        diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" -- \
       | .build/release/steward filter "$RUNNER_TEMP/build.log" --diff - \
           --repo-root "$root" --format github --fail-on error
 ```
