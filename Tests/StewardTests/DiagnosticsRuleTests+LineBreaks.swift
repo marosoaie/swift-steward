@@ -1,4 +1,7 @@
+import BuildLogKit
+import DiffDiagnostics
 import Foundation
+import GitDiffKit
 @testable import Steward
 import StewardTesting
 import Testing
@@ -97,5 +100,67 @@ extension DiagnosticsRuleTests {
     ])
     func loneCarriageReturn(text: String, isLone: Bool) {
         #expect(ChangedLineDiagnostics.holdsLoneCarriageReturn(Array(text.utf8)) == isLone)
+    }
+
+    @Test("a file a carriage return breaks keeps a diagnostic at its built line, where the line map would drop it")
+    func carriageReturnPastTheLineMap() {
+        // The head against the built merge commit, whose line 8 the base
+        // added.
+        let lineMap = LineMap(diff: """
+            diff --git a/Sources/A.swift b/Sources/A.swift
+            index 1111111..2222222 100644
+            --- a/Sources/A.swift
+            +++ b/Sources/A.swift
+            @@ -7,2 +7,3 @@
+             let seven = 7
+            +let added = 8
+             let nine = 9
+
+            """)
+        let diagnostic = Diagnostic(
+            path: "/workspace/Sources/A.swift", line: 8, column: 1, severity: .warning, message: "m"
+        )
+        let kept = { (broken: Set<String>) in
+            ChangedLineDiagnostics.matched(
+                [diagnostic],
+                lineMap: lineMap,
+                changes: ChangedLineNumbers(files: ["Sources/A.swift": LineRangeSet([2...2])]),
+                workspace: "/workspace",
+                wholeFiles: ["Sources/A.swift"],
+                lineBroken: broken
+            )
+            .onChangedLines.map { "\($0.path):\($0.line)" }
+        }
+        #expect(kept(["Sources/A.swift"]) == ["Sources/A.swift:8"])
+        #expect(kept([]).isEmpty)
+    }
+
+    @Test("a changed file over the read limit is judged by the lines its diff shows")
+    func carriageReturnInLargeFile() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let line = "let b = 2 // x\rlet z: Int = \"x\""
+        let padding = String(repeating: "// \(String(repeating: "p", count: 1_000))\n", count: 1_100)
+        let context = try Context.fixture(
+            diff: Self.changeToLineTwo(line),
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n" + padding]
+        )
+        let path = try reports.write("/workspace/Sources/A.swift:3:14: warning: after the break\n", to: "build.log")
+
+        let (findings, _) = try await run([.xcodebuild(path)], failingOn: .warning, in: context)
+        #expect(findings.map { "\($0.location?.path ?? ""):\($0.location?.line ?? 0)" } == ["Sources/A.swift:3"])
+    }
+
+    @Test("a diff's new side shows a carriage return in an added or context line, however long, not a removed one")
+    func carriageReturnInDiffLines() {
+        let file = { (lines: String) in
+            Diff(diff: "diff --git a/A b/A\n--- a/A\n+++ b/A\n@@ -1,2 +1,2 @@\n" + lines).files[0]
+        }
+        #expect(ChangedLineDiagnostics.showsCarriageReturn(file("-a\n+b\rc\n d\n")))
+        #expect(ChangedLineDiagnostics.showsCarriageReturn(file("-a\n+b\n d\re\n")))
+        #expect(!ChangedLineDiagnostics.showsCarriageReturn(file("-a\rx\n+b\n d\n")))
+        #expect(!ChangedLineDiagnostics.showsCarriageReturn(file("-a\n+b\r\n d\r\n")))
+        let long = String(repeating: "p", count: 1_100_000)
+        #expect(ChangedLineDiagnostics.showsCarriageReturn(file("-a\n+" + long + "\rz\n d\n")))
     }
 }

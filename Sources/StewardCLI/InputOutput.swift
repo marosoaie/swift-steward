@@ -107,9 +107,10 @@ struct StreamedChanges {
 
         mutating func line(_ line: LineInfo, content: Span<UInt8>) {
             // The content leaves out a carriage return before the line feed,
-            // so one left in it is a line break git doesn't count.
+            // so one left in it is a line break git doesn't count; a line cut
+            // short could hide one.
             if line.kind != .deletion, let newPath,
-               (0..<content.count).contains(where: { content[$0] == UInt8(ascii: "\r") }) {
+               line.isTruncated || (0..<content.count).contains(where: { content[$0] == UInt8(ascii: "\r") }) {
                 carriageReturnPaths.insert(newPath)
             }
             lineNumbers.line(line, content: content)

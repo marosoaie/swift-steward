@@ -67,4 +67,15 @@ struct FilterLineBreakTests {
         #expect(result.output == "Sources/A.swift:2:1: warning: on line 2\n")
         #expect(result.error.isEmpty)
     }
+
+    @Test("a carriage return past the reader's limit on a line's length still keeps the file's diagnostics")
+    func carriageReturnInLongLine() throws {
+        let line = "let b = 2 // " + String(repeating: "p", count: 1_100_000) + "\rlet z: Int = \"x\""
+        let result = try filter(Self.diff(line), exitCode: 1)
+        #expect(result.output == """
+            Sources/A.swift:2:1: warning: on line 2
+            Sources/A.swift:3:14: warning: on line 3
+
+            """)
+    }
 }

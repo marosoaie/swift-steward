@@ -2029,7 +2029,11 @@ views, for the maintainer to overturn in review.
      having its line numbers mapped. The built-in rule reads each
      changed file's new contents, through the context's reader, so a
      carriage return in an unchanged line counts too, and says in the log
-     which files it keeps whole for this; `steward filter` reads only the
+     which files it keeps whole for this; a file it can't read, over the
+     read limit or with a name that isn't UTF-8, is judged by the new
+     side's lines its diff shows. A diagnostic in such a file stays at its
+     built line, with no map of git's lines between the built commit and
+     the head, since its tools number its lines otherwise; `steward filter` reads only the
      diff, so it checks the new side's lines the diff shows, and names
      such a file on standard error. A carriage return before a line feed,
      as in CR LF line endings, or at the very end of a file, is one line
