@@ -63,7 +63,7 @@ extension ChangedLineDiagnostics {
                 Couldn't read the changed files for line breaks git doesn't count, so their diffs' lines are \
                 read instead: \(String(errorDescription: error).escapedForReading(keeping: []))
                 """)
-            return lineBreaks(of: lineFiles(in: context), read: [:])
+            return lineBreaks(of: lineFiles(in: context).map { ($0, nil) })
         }
     }
 
@@ -77,7 +77,8 @@ extension ChangedLineDiagnostics {
     /// `FileContents.defaultLimit` bytes or with a name that isn't UTF-8,
     /// is judged by the lines its diff shows on the new side, a line cut
     /// short counting as one that holds any; one the diff shows as binary
-    /// is kept whole already.
+    /// is kept whole already. Each file is judged by its own contents,
+    /// even where two paths share a key.
     static func readLineBreaks(in context: Context) async throws -> [String: LineBreaks] {
         let files = lineFiles(in: context)
         let perBatch = max(1, Rule.changedFilesBatchBytes / FileContents.defaultLimit)
@@ -85,15 +86,19 @@ extension ChangedLineDiagnostics {
         // Imperative: each batch awaits its read.
         for start in stride(from: 0, to: files.count, by: perBatch) {
             let batch = Array(files[start..<min(start + perBatch, files.count)])
-            let readable = batch.compactMap { file in
+            let paths = batch.map { file in
                 file.header.newPath.flatMap { String(validating: $0.bytes, as: UTF8.self) }
             }
+            let readable = paths.compactMap(\.self)
             let contents = readable.isEmpty ? [] : try await context.localRepository.contents(
                 ofFilesAt: readable,
                 in: context.git.head,
                 limit: FileContents.defaultLimit
             )
-            found.merge(lineBreaks(of: batch, read: Dictionary(zip(readable, contents)) { first, _ in first })) { $1 }
+            // Each file's contents by its place in the batch, not by its
+            // path, which another file's can equal as a key.
+            let read = Dictionary(uniqueKeysWithValues: zip(paths.indices.filter { paths[$0] != nil }, contents))
+            found.merge(lineBreaks(of: batch.indices.map { (batch[$0], read[$0]) })) { $0.union($1) }
         }
         return found
     }
@@ -101,20 +106,21 @@ extension ChangedLineDiagnostics {
     /// The line breaks git doesn't count in the copy of each of `files` in
     /// the checkout at `workspace`, for the files whose copy holds one. A
     /// regular file is read a chunk at a time, up to `checkoutReadLimit`
-    /// bytes; one that's larger or can't be read counts as holding every
-    /// kind, which can't be ruled out there. A copy that isn't a regular
-    /// file, such as a link, which the matching of paths through links
-    /// judges, isn't read, and neither is one the checkout doesn't have:
-    /// each holds none.
+    /// bytes; one that's larger or can't be read, its name not UTF-8 among
+    /// them, counts as holding every kind, which can't be ruled out there.
+    /// A copy that isn't a regular file, such as a link, which the matching
+    /// of paths through links judges, isn't read, and neither is one the
+    /// checkout doesn't have: each holds none. Two paths that share a key
+    /// hold what each holds.
     private static func checkoutLineBreaks(of files: [DiffFile], in workspace: String) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         return Dictionary(files.compactMap { file in
-            guard let path = file.header.newPath.flatMap({ String(validating: $0.bytes, as: UTF8.self) }) else {
-                return nil
-            }
-            let found = Blocking.withAutoreleasePool { checkoutLineBreaks(at: root + path) }
-            return found.isEmpty ? nil : (path, found)
-        }) { first, _ in first }
+            guard let newPath = file.header.newPath else { return nil }
+            let found = String(validating: newPath.bytes, as: UTF8.self).map { path in
+                Blocking.withAutoreleasePool { checkoutLineBreaks(at: root + path) }
+            } ?? .every
+            return found.isEmpty ? nil : (newPath.string, found)
+        }) { $0.union($1) }
     }
 
     /// The most bytes of a checkout copy the rule reads: past it, a copy
@@ -170,18 +176,18 @@ extension ChangedLineDiagnostics {
     }
 
     /// The line breaks git doesn't count in each of `files` that holds
-    /// one: in its contents, when `read` has them, and in the lines its
-    /// diff shows otherwise.
-    private static func lineBreaks(of files: [DiffFile], read: [String: FileContents]) -> [String: LineBreaks] {
-        Dictionary(files.compactMap { file in
+    /// one: in its contents, when they were read, and in the lines its diff
+    /// shows otherwise. Two paths that share a key, as an NFC and an NFD
+    /// spelling of one name do, hold what each holds.
+    private static func lineBreaks(of files: [(DiffFile, FileContents?)]) -> [String: LineBreaks] {
+        Dictionary(files.compactMap { file, contents in
             guard let path = file.header.newPath else { return nil }
-            let found = if let valid = String(validating: path.bytes, as: UTF8.self),
-                case .bytes(let bytes)? = read[valid] {
+            let found = if case .bytes(let bytes)? = contents {
                 LineBreaks(inContents: bytes)
             } else {
                 LineBreaks(shownBy: file)
             }
             return found.isEmpty ? nil : (path.string, found)
-        }) { first, _ in first }
+        }) { $0.union($1) }
     }
 }

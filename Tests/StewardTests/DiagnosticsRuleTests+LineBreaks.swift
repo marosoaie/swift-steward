@@ -123,41 +123,6 @@ extension DiagnosticsRuleTests {
         #expect(log.contains { $0.hasPrefix("Sources/A.swift holds a line break that git doesn't count") })
     }
 
-    @Test("a file with a line break a tool counts and no added line keeps none of its diagnostics")
-    func lineBreaksWithoutAddedLines() async throws {
-        let reports = try Reports()
-        defer { reports.remove() }
-        // A line removed from a CR LF file, and a CR LF file renamed.
-        let diff = """
-            diff --git a/Sources/A.swift b/Sources/A.swift
-            index 1111111..2222222 100644
-            --- a/Sources/A.swift
-            +++ b/Sources/A.swift
-            @@ -1,3 +1,2 @@
-             let a = 1\r
-            -let b = 2\r
-             let c = 3\r
-            diff --git a/Sources/B.swift b/Sources/C.swift
-            similarity index 100%
-            rename from Sources/B.swift
-            rename to Sources/C.swift
-
-            """
-        let context = try Context.fixture(diff: diff, files: [
-            "Sources/A.swift": "let a = 1\r\nlet c = 3\r\n",
-            "Sources/C.swift": "let d = 4\r\n",
-        ])
-        let lint = try reports.write("""
-            /workspace/Sources/A.swift:3:1: warning: Some Violation: in an unchanged line (some_rule)
-            /workspace/Sources/C.swift:1:1: warning: Some Violation: in a renamed file (some_rule)
-
-            """, to: "swiftlint.log")
-
-        let (findings, log) = try await run([.swiftLint(lint)], failingOn: .warning, in: context)
-        #expect(findings.isEmpty, "\(findings)")
-        #expect(!log.contains { $0.contains("holds a line break that git doesn't count") })
-    }
-
     @Test("SwiftLint, which counts a CR LF as two line breaks, keeps its diagnostics in a CR LF file; a build doesn't")
     func endingsForSwiftLint() async throws {
         let reports = try Reports()

@@ -328,14 +328,14 @@ let kept = DiagnosticMatcher.match(
   line, and is named on standard error. For the other tools, CR LF line
   endings change nothing, and neither does a carriage return alone at
   the very end of a file. The diagnostics rule reads each changed file
-  whole for this, and its copy in the checkout too, which the tools
-  read: it can hold a break the commit doesn't, such as CR LF endings
-  that `eol` or `core.autocrlf` make. It reads the checkout's copy a
-  chunk at a time, up to 64 MiB; a larger one, or one that can't be
-  read, counts as holding every kind. The diff shows neither a file's
-  unchanged lines nor the checkout's line endings, so with
-  `--tool swiftlint`, run SwiftLint on a checkout whose line endings
-  are the commit's.
+  for this, up to 1 MiB, past which it reads the lines the diff shows,
+  and its copy in the checkout too, which the tools read: it can hold a
+  break the commit doesn't, such as CR LF endings that `eol` or
+  `core.autocrlf` make. It reads the checkout's copy a chunk at a time,
+  up to 64 MiB; a larger one, or one that can't be read, counts as
+  holding every kind. The diff shows neither a file's unchanged lines
+  nor the checkout's line endings, so with `--tool swiftlint`, run
+  SwiftLint on a checkout whose line endings are the commit's.
 - Each log is matched with the line breaks its tool counts. A build log
   that carries a linter's output, as an Xcode build phase writes it, is
   matched with a build log's; read it as that linter's report too, with
