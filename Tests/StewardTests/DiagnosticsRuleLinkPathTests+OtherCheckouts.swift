@@ -243,4 +243,63 @@ extension DiagnosticsRuleLinkPathTests {
             matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["/else/Sources/App/../gen2/../payload.txt:2"]
         )
     }
+
+    @Test("a path with a `..` after a changed link is kept once, as written, not also on another file's changed line")
+    func dotDotAfterLinkOnChangedLine() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources/App"),
+            withIntermediateDirectories: true
+        )
+        for file in ["Top.swift", "Sources/Top.swift"] {
+            try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent(file))
+        }
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("c").path,
+            withDestinationPath: "Sources/App"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            [
+                Diagnostic(
+                    path: "\(workspace.path)/c/../Top.swift", line: 2, column: 1, severity: .warning, message: "m"
+                ),
+            ],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["Top.swift": LineRangeSet([2...2])]),
+            workspace: workspace.path,
+            links: ["c"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["c/../Top.swift:2"])
+    }
+
+    @Test("many paths with a `..` after a changed link take linear time")
+    func manyDotDotPaths() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Other"),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("c").path,
+            withDestinationPath: "Other"
+        )
+        let diagnostics = (0..<16_000).map { index in
+            Diagnostic(path: "c/../z\(index)", line: 2, column: 9, severity: .warning, message: "w")
+        }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let matches = ChangedLineDiagnostics.matched(
+            diagnostics,
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["c"]
+        )
+        // It took about nine seconds when each place was resolved again
+        // against every other.
+        #expect(clock.now - start < .seconds(4))
+        #expect(matches.onChangedLines.count == 16_000)
+    }
 }
