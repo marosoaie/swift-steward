@@ -211,8 +211,9 @@ inside `run:`, so no branch name can become part of a script:
     test "$(git rev-parse --is-shallow-repository)" = false \
       || { echo "::error::Check out with fetch-depth: 0"; exit 1; }
     base="refs/remotes/origin/$BASE_REF"
-    test "$(git merge-base --all "$base" HEAD | wc -l)" -eq 1 \
-      || { echo "::error::More than one merge base with $BASE_REF"; exit 1; }
+    bases="$(git merge-base --all "$base" HEAD)"
+    test "$(echo "$bases" | wc -l)" -eq 1 \
+      || { echo "::error::No single merge base with $BASE_REF"; exit 1; }
     root="$(git rev-parse --show-toplevel)"
     git --attr-source="$base" \
         diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" \
@@ -235,8 +236,8 @@ how it reads it:
   `fetch-depth: 0`. In a shallow checkout git can take an earlier commit
   for the merge base, and the diff then leaves out a line the pull
   request changes back to what that commit had, so the step refuses one.
-  So it does a pull request with more than one merge base, which git
-  would leave to one of them. `actions/checkout`'s default for a pull
+  It also refuses a pull request with more than one merge base: git
+  would diff against one of them, picked by its own order. `actions/checkout`'s default for a pull
   request, its merge commit, has one, the base's tip at the time; a
   re-run after the base has moved can find two, and is refused until the
   pull request is pushed again.
@@ -251,6 +252,9 @@ how it reads it:
   matches that file exactly.
   It is `$GITHUB_WORKSPACE` only in the default layout: with
   `actions/checkout`'s `path:`, the workspace is the directory above.
+- A submodule's changes aren't in the diff: a pull request that moves a
+  submodule, or puts one where a directory was, shows only its commit,
+  and the step doesn't check the code that comes with it.
 - `steward filter` reads the diff and the log, not the checkout, so it
   follows no symbolic link: a log path that reaches a changed file
   through a link, or names it in another case on a case-insensitive
