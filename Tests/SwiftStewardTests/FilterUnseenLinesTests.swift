@@ -65,8 +65,46 @@ struct FilterUnseenLinesTests {
         )
         #expect(result.output == "Sources/App/e.swift:2:9: warning: through the link\n")
         #expect(result.error == """
-            steward: the diff adds or changes 'Sources/App/e.swift' as a symbolic link; its diagnostics are \
-            kept whatever their line
+            steward: the diff adds or changes 'Sources/App/e.swift' as a symbolic link; its diagnostics, and \
+            those of paths under it, are kept whatever their line
+
+            """)
+    }
+
+    @Test("a path under a directory link the diff adds, from the root or the top level, keeps its diagnostics")
+    func underDirectoryLink() throws {
+        let directory = try FilterPathTests.Directory()
+        defer { directory.remove() }
+        try directory.write("""
+            diff --git a/Sources/App/linked b/Sources/App/linked
+            new file mode 120000
+            index 0000000..1111111
+            --- /dev/null
+            +++ b/Sources/App/linked
+            @@ -0,0 +1 @@
+            +../../Other/sub
+            \\ No newline at end of file
+
+            """, to: "pr.diff")
+        try directory.write("""
+            /ci/Sources/App/linked/payload.swift:2:7: warning: under the link
+            Sources/App/linked/other.swift:3:1: warning: under the link, from the top level
+            /ci/Sources/App/linkedness.swift:4:1: warning: beside the link
+            /elsewhere/Sources/App/linked/far.swift:5:1: warning: from another checkout
+
+            """, to: "build.log")
+
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
+                "--fail-on", "warning",
+            ],
+            in: directory.url,
+            exitCode: 1
+        )
+        #expect(result.output == """
+            Sources/App/linked/other.swift:3:1: warning: under the link, from the top level
+            Sources/App/linked/payload.swift:2:7: warning: under the link
 
             """)
     }

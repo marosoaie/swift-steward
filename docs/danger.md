@@ -2005,9 +2005,15 @@ views, for the maintainer to overturn in review.
      in the checkout is read with its links followed, kept when it stays
      under the workspace, so an untouched link's diagnostics land on its
      target's changed lines; the walk stops at a place the checkout
-     doesn't have, and a path from another checkout is matched against
-     the links in one pass, so a log path costs time in proportion to
-     its length. So the rule reports more than before.
+     doesn't have, and knows a changed link by its identity in the
+     checkout as well as by its path, so any spelling the volume takes
+     for it counts; a path from another checkout is matched against the
+     links in one pass, and counts when the checkout has what follows
+     the link's start, so an SDK's `include/` doesn't take a changed
+     `include` link's place. A log path costs time in proportion to its
+     length. `steward filter` keeps the diagnostics of a path under a
+     changed link too, read as written from the root or the top level.
+     So the rule reports more than before.
      `steward filter` can't diff again, so it keeps the diagnostics of a
      file the diff it's given shows as binary, and says so on standard
      error. A summary line counting the diagnostics off the changed

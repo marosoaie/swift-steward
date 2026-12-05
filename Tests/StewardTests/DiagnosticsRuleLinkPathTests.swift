@@ -23,6 +23,8 @@ struct DiagnosticsRuleLinkPathTests {
         }
         try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
         try Data("let x = 1\n".utf8).write(to: workspace.appendingPathComponent("dirB/x.swift"))
+        // What a log from another checkout names through `App/Extra`.
+        try Data("let y = 1\n".utf8).write(to: workspace.appendingPathComponent("Other/Subdir/y.swift"))
         // `App/Extra` and `T` are links the pull request adds; `L` an
         // untouched one into `T`.
         let links = [("App/Extra", "../Other/Subdir"), ("T", "dirB"), ("L", "T")]
@@ -129,4 +131,70 @@ struct DiagnosticsRuleLinkPathTests {
         #expect(clock.now - start < .seconds(5))
         #expect(matches.onChangedLines.isEmpty)
     }
+
+    @Test(
+        "a changed link named in another case is the link, where the volume reads it so",
+        .enabled(if: Self.isCaseInsensitive)
+    )
+    func linkInAnotherCase() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources/App", "Other"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/App/e.swift").path,
+            withDestinationPath: "../../Other/payload.txt"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            [
+                Diagnostic(
+                    path: "\(workspace.path)/Sources/App/E.swift", line: 2, column: 7, severity: .warning, message: "m"
+                ),
+            ],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["Sources/App/e.swift"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Sources/App/E.swift:2"])
+    }
+
+    @Test("a path from outside the checkout that only holds a link's name isn't through it; one to a file there is")
+    func outsidePathWithLinkName() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources"),
+            withIntermediateDirectories: true
+        )
+        try Data("int a;\n".utf8).write(to: workspace.appendingPathComponent("Sources/bar.h"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("include").path,
+            withDestinationPath: "Sources"
+        )
+        let diagnostics = ["/Applications/Xcode.app/usr/include/foo.h", "/elsewhere/checkout/include/bar.h"].map {
+            Diagnostic(path: $0, line: 1, column: 1, severity: .warning, message: "m")
+        }
+        let matches = ChangedLineDiagnostics.matched(
+            diagnostics,
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["include"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["include/bar.h:1"])
+    }
+
+    /// Whether the temporary directory's volume reads names in any case.
+    static let isCaseInsensitive: Bool = {
+        let name = FileManager.default.temporaryDirectory.appendingPathComponent("Case-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: name) }
+        guard (try? Data().write(to: name)) != nil else { return false }
+        return FileManager.default.fileExists(atPath: name.path.uppercased())
+    }()
 }

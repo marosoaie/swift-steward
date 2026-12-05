@@ -1,10 +1,8 @@
-import DiffDiagnostics
-
 /// Paths matched against another path's components in one pass over them
 /// (Aho–Corasick): where the first part of it that is one of the paths, on
 /// component boundaries, starts. The time a path takes grows with its
 /// components alone, however many paths there are and however deep.
-struct ComponentMatcher {
+package struct ComponentMatcher: Sendable {
     /// Each component the paths hold, numbered.
     private var numbers: [Substring: Int] = [:]
     /// A trie of the paths' components: each node's children, by number.
@@ -17,7 +15,7 @@ struct ComponentMatcher {
     private var longest = [0]
 
     /// A matcher of `paths`.
-    init(_ paths: some Sequence<String>) {
+    package init(_ paths: some Sequence<String>) {
         // Imperative: the trie, then its fallbacks, breadth first.
         for path in paths {
             var node = 0
@@ -56,9 +54,22 @@ struct ComponentMatcher {
         }
     }
 
+    /// How many of `components`, from the first, the shortest of the paths
+    /// that starts them takes, or nil when none does.
+    package func prefixLength(in components: [Substring]) -> Int? {
+        var node = 0
+        // Imperative: a walk down the trie, a component at a time.
+        for (index, component) in components.enumerated() {
+            guard let number = numbers[component], let child = children[node][number] else { return nil }
+            node = child
+            if longest[node] == depths[node] { return index + 1 }
+        }
+        return nil
+    }
+
     /// Where the first part of `components` that is one of the paths
     /// starts, or nil when none is.
-    func firstStart(in components: [Substring]) -> Int? {
+    package func firstStart(in components: [Substring]) -> Int? {
         var node = 0
         var first: Int?
         // Imperative: the automaton's state, a component at a time.

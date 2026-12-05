@@ -1,4 +1,4 @@
-@testable import Steward
+import DiffDiagnostics
 import Testing
 
 /// Where the first changed link in a log path starts, in one pass.
@@ -22,6 +22,18 @@ struct ComponentMatcherTests {
                 path[start...].indices.contains { links.contains(path[start...$0].joined(separator: "/")) }
             }
             #expect(matcher.firstStart(in: path) == searched, "\(path)")
+        }
+    }
+
+    @Test(
+        "a path starts with a link when one of its runs from the start is one",
+        arguments: [["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["a/a/a", "a/a"]]
+    )
+    func prefixOracle(links: [String]) {
+        let matcher = ComponentMatcher(links)
+        for path in Self.paths {
+            let shortest = path.indices.first { links.contains(path[...$0].joined(separator: "/")) }.map { $0 + 1 }
+            #expect(matcher.prefixLength(in: path) == shortest, "\(path)")
         }
     }
 

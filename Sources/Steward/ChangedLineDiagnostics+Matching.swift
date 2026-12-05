@@ -118,34 +118,54 @@ extension ChangedLineDiagnostics {
         workspace: String
     ) -> [String: String] {
         guard !links.isEmpty else { return [:] }
-        let matcher = ComponentMatcher(links)
+        let checkout = Checkout(workspace: workspace, links: links)
         return Dictionary(
             Set(diagnostics.compactMap(\.path)).compactMap { path in
-                placeThroughLink(path, links: links, matcher: matcher, resolver: resolver, workspace: workspace)
-                    .map { (path, $0) }
+                placeThroughLink(path, in: checkout, resolver: resolver).map { (path, $0) }
             },
             uniquingKeysWith: { first, _ in first }
         )
     }
 
+    /// The checkout at `workspace`, without a trailing `/`, and the links
+    /// the pull request adds or changes: by path, matched by component,
+    /// and by what the checkout has at each, so that a link is known by
+    /// any spelling the file system takes for it.
+    private struct Checkout {
+        let root: String
+        let links: Set<String>
+        let matcher: ComponentMatcher
+        let identities: Set<[Int]>
+
+        init(workspace: String, links: Set<String>) {
+            root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
+            self.links = links
+            matcher = ComponentMatcher(links)
+            identities = Set(links.compactMap { [root] link in ChangedLineDiagnostics.identity(at: root + "/" + link) })
+        }
+    }
+
     /// Where a diagnostic at `logPath` is kept, when the path goes
-    /// through one of `links`, the links the pull request adds or changes:
-    /// the path from the repository's top level. A path in the checkout is
-    /// walked as the system walks it; one from another checkout counts
-    /// when a link is part of it, on component boundaries, as the suffix
-    /// match reads such a path, found by `matcher`, which holds `links`.
+    /// through one of the checkout's changed links: the path from the
+    /// repository's top level. A path in the checkout is walked as the
+    /// system walks it. One from another checkout counts when a link is
+    /// part of it, on component boundaries, as the suffix match reads such
+    /// a path, and the checkout has what follows the link's start: the
+    /// link itself, or a file through it. An outside path that only holds
+    /// a link's name, such as an SDK's `include/`, doesn't.
     private static func placeThroughLink(
         _ logPath: String,
-        links: Set<String>,
-        matcher: ComponentMatcher,
-        resolver: DiagnosticPathResolver,
-        workspace: String
+        in checkout: Checkout,
+        resolver: DiagnosticPathResolver
     ) -> String? {
         if let path = resolver.pathFromRoot(of: logPath) {
-            return walksThroughLink(path, links: links, in: workspace) ? DiagnosticPathResolver.normalized(path) : nil
+            return walksThroughLink(path, in: checkout) ? DiagnosticPathResolver.normalized(path) : nil
         }
         let components = DiagnosticPathResolver.components(of: DiagnosticPathResolver.normalized(logPath))
-        return matcher.firstStart(in: components).map { components[$0...].joined(separator: "/") }
+        return checkout.matcher.firstStart(in: components).flatMap { start in
+            let place = components[start...].joined(separator: "/")
+            return CheckoutEntry(at: checkout.root + "/" + place) == .missing ? nil : place
+        }
     }
 
     /// Whether `path`, from the checkout at `workspace`, goes through one
@@ -153,9 +173,9 @@ extension ChangedLineDiagnostics {
     /// back from where the walk is, through the checkout's own links to
     /// where they lead, at most 40 of them, and never above the checkout.
     /// A place the checkout doesn't have ends the walk, since nothing
-    /// below it can be a link. Each step reads one place.
-    private static func walksThroughLink(_ path: String, links: Set<String>, in workspace: String) -> Bool {
-        let root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
+    /// below it can be a link. Each step reads one place, and a link one
+    /// more, for its identity.
+    private static func walksThroughLink(_ path: String, in checkout: Checkout) -> Bool {
         // The components still to walk, the next one last, and the places
         // walked, from the top level, the current one last.
         var pending = Array(DiagnosticPathResolver.components(of: path).reversed())
@@ -169,19 +189,32 @@ extension ChangedLineDiagnostics {
                 continue
             }
             let place = places.last.map { $0 + "/" + component } ?? String(component)
-            if links.contains(place) { return true }
-            switch CheckoutEntry(at: root + "/" + place) {
+            if checkout.links.contains(place) { return true }
+            switch CheckoutEntry(at: checkout.root + "/" + place) {
             case .missing:
                 return false
             case .other:
                 places.append(place)
             case .link(let target):
+                if identity(at: checkout.root + "/" + place).map(checkout.identities.contains) == true { return true }
                 hops += 1
                 guard hops <= 40, !target.hasPrefix("/") else { return false }
                 pending += DiagnosticPathResolver.components(of: target).reversed()
             }
         }
         return false
+    }
+
+    /// The device and the file number of the entry at `path` itself, a link
+    /// not followed, or nil when there's none.
+    fileprivate static func identity(at path: String) -> [Int]? {
+        Blocking.withAutoreleasePool {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+                  let device = (attributes[.systemNumber] as? NSNumber)?.intValue,
+                  let file = (attributes[.systemFileNumber] as? NSNumber)?.intValue
+            else { return nil }
+            return [device, file]
+        }
     }
 
     /// The path, from the checkout at `workspace`, of the file a log path
