@@ -23,6 +23,7 @@ extension ChangedLineDiagnostics {
         changes: ChangedLineNumbers,
         workspace: String,
         wholeFiles: Set<String> = [],
+        lineBroken: Set<String> = [],
         links: Set<String> = []
     ) -> Matches {
         // Kept files are known paths even with no changed line, as a
@@ -52,10 +53,7 @@ extension ChangedLineDiagnostics {
             // Two built paths can be one head path, when the base renamed
             // the file: each place counts once.
             let locations = paths.map { built in
-                lineMap.headLocation(ofLine: line, inFile: built)
-                    ?? lineMap.files[built]?.headPath.flatMap {
-                        unmapped.contains($0) ? Location(path: $0, line: line) : nil
-                    }
+                place(line, of: built, lineMap: lineMap, unmapped: unmapped, lineBroken: lineBroken)
             }
             .reduce(into: [Location?]()) { unique, location in
                 if !unique.contains(location) { unique.append(location) }
@@ -89,6 +87,23 @@ extension ChangedLineDiagnostics {
                 error.path == nil ? !hasLocatedErrors : !onChangedLines.contains(error)
             }
         )
+    }
+
+    /// Where `line` of the built file `built` is at the head: by the line
+    /// map, or at its built line in a changed file the map can't map, or
+    /// whose lines the tool breaks where git doesn't: the tool numbers
+    /// those, not git, so no map of git's lines places them.
+    private static func place(
+        _ line: Int,
+        of built: String,
+        lineMap: LineMap,
+        unmapped: Set<String>,
+        lineBroken: Set<String>
+    ) -> Location? {
+        let head = lineMap.files[built]?.headPath ?? built
+        if lineBroken.contains(head) { return Location(path: head, line: line) }
+        return lineMap.headLocation(ofLine: line, inFile: built)
+            ?? lineMap.files[built]?.headPath.flatMap { unmapped.contains($0) ? Location(path: $0, line: line) : nil }
     }
 
     /// Each of `mapped`, a diagnostic and its place at the head, whose place

@@ -34,7 +34,18 @@ struct Filter: ParsableCommand {
             under such a link, read from --repo-root or the top level as \
             written. The command can't see the checkout, so it follows no \
             link, and knows none the diff only renames, which has no mode \
-            line.
+            line. A file the diff adds a line to, whose new lines, among \
+            those the diff shows, hold a line break that the --tool counts \
+            and git doesn't, keeps its diagnostics whatever their line too, \
+            and is named on standard error: every tool counts a carriage \
+            return that a line feed doesn't follow, swiftlint one before a \
+            line feed too, swiftformat a vertical tab or form feed, and \
+            sonar U+2028, U+2029 and U+0085. A build log that carries a \
+            linter's output is matched with the build log's line breaks: \
+            filter it again with that linter's --tool. The diff doesn't \
+            show a checkout's line endings, which `eol` or `core.autocrlf` \
+            can make CR LF, so with swiftlint, run it on a checkout whose \
+            endings are the commit's.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -53,6 +64,16 @@ struct Filter: ParsableCommand {
         case swiftlint
         case swiftformat
         case sonar
+
+        /// The line breaks the tool counts that git doesn't.
+        var lineBreaks: LineBreaks {
+            switch self {
+            case .generic, .xcodebuild: .loneCarriageReturn
+            case .swiftformat: [.loneCarriageReturn, .verticalTabsAndFormFeeds]
+            case .swiftlint: [.loneCarriageReturn, .carriageReturnBeforeLineFeed]
+            case .sonar: [.loneCarriageReturn, .unicodeLineBreaks]
+            }
+        }
 
         func makeParser() -> any LogParsing {
             switch self {
@@ -119,7 +140,13 @@ struct Filter: ParsableCommand {
         try forEachChunk(ofInput: logPath) { logParser.consume($0) }
         let diagnostics = logParser.finalize()
         let linked = Self.paths(of: diagnostics, under: streamed.linkPaths, repoRoots: repoRoots)
-        let every = (streamed.binaryPaths + streamed.linkPaths + linked).map { ($0, LineRangeSet([1...Int.max])) }
+        // A file with no added line has no diagnostic on a changed line,
+        // however a tool numbers its lines.
+        let lineBroken = streamed.lineBreaks.compactMap { path, found in
+            found.isDisjoint(with: tool.lineBreaks) || streamed.lineNumbers.files[path] == nil ? nil : path
+        }.sorted()
+        let every = (streamed.binaryPaths + streamed.linkPaths + linked + lineBroken)
+            .map { ($0, LineRangeSet([1...Int.max])) }
         let changes = ChangedLineNumbers(files: streamed.lineNumbers.files.merging(every) { _, all in all })
         let matched = DiagnosticMatcher.match(
             diagnostics,
@@ -132,24 +159,7 @@ struct Filter: ParsableCommand {
         // JSON, which carries any path when its issues give their `project`
         // key.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
-        streamed.binaryPaths.forEach { path in
-            writeError(readable("""
-                steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
-                its diagnostics are kept whatever their line
-                """))
-        }
-        streamed.linkPaths.forEach { path in
-            writeError(readable("""
-                steward: the diff adds or changes '\(path)' as a symbolic link; \
-                its diagnostics, and those of paths under it, are kept whatever their line
-                """))
-        }
-        unreadable.forEach { path in
-            writeError(readable("""
-                steward: a log can't name '\(path)' so that its diagnostics are found; \
-                none of them can be matched to its changed lines
-                """))
-        }
+        writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable)
 
         switch format {
         case .json:
@@ -177,6 +187,35 @@ struct Filter: ParsableCommand {
     /// and with its symbolic links resolved. None without `--repo-root`.
     private var repoRoots: [String] {
         repoRoot.map(DiagnosticPathResolver.spellings(of:)) ?? []
+    }
+
+    /// Names on standard error each file whose diagnostics are kept
+    /// whatever their line, and each a log can't name.
+    private func writeNotes(about streamed: StreamedChanges, lineBroken: [String], unreadable: [String]) {
+        streamed.binaryPaths.forEach { path in
+            writeError(readable("""
+                steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
+                its diagnostics are kept whatever their line
+                """))
+        }
+        streamed.linkPaths.forEach { path in
+            writeError(readable("""
+                steward: the diff adds or changes '\(path)' as a symbolic link; \
+                its diagnostics, and those of paths under it, are kept whatever their line
+                """))
+        }
+        lineBroken.forEach { path in
+            writeError(readable("""
+                steward: '\(path)' holds a line break that git doesn't count and the log's tool does, so the \
+                line a diagnostic names isn't the diff's; its diagnostics are kept whatever their line
+                """))
+        }
+        unreadable.forEach { path in
+            writeError(readable("""
+                steward: a log can't name '\(path)' so that its diagnostics are found; \
+                none of them can be matched to its changed lines
+                """))
+        }
     }
 
     /// The paths, from the top level, of `diagnostics` that go through one

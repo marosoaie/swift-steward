@@ -19,14 +19,25 @@ extension Rule {
     /// lines. A path the checkout has no file at resolves to every one of
     /// the pull request's paths it ends with, as `filter` resolves it.
     ///
-    /// Some files' changed lines aren't known, and every diagnostic in
-    /// them is kept: one the pull request adds, all of whose lines are its
-    /// own, so a diagnostic past its end is kept too; one git shows as
-    /// binary for what it holds, which `context.git` couldn't read again as
-    /// text; one the line map can't map; and a path through a link the
-    /// pull request adds or changes, which put that code there. A file the
-    /// merge base's `.gitattributes` mark `-diff` or `binary` has no
-    /// changed lines, as the base decided.
+    /// Some files' changed lines aren't known, and every diagnostic in them
+    /// is kept: one the pull request adds, all of whose lines are its own,
+    /// so a diagnostic past its end is kept too; one git shows as binary
+    /// for what it holds, which `context.git` couldn't read again as text;
+    /// one the line map can't map; a path through a link the pull request
+    /// adds or changes, which put that code there; and a file the pull
+    /// request adds a line to whose contents hold a line break that the
+    /// source's tool counts and git doesn't, so its lines aren't the
+    /// diff's: a carriage return that a line feed doesn't follow, for every
+    /// tool; one before a line feed too, for SwiftLint; a vertical tab or a
+    /// form feed, for SwiftFormat; and U+2028, U+2029 and U+0085, for
+    /// SonarQube; in the commit, or in the file's copy in the checkout, at
+    /// the built commit's path for it, which the tools read and whose line
+    /// endings `eol` or `core.autocrlf` can make CR LF. A build log that
+    /// carries a linter's output is matched with a build log's line breaks, so
+    /// read it as that linter's report too; a report built at another commit is
+    /// matched with the checkout's, so run Steward from a checkout of that
+    /// commit. A file the merge base's `.gitattributes` mark `-diff` or
+    /// `binary` has no changed lines, as the base decided.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a
