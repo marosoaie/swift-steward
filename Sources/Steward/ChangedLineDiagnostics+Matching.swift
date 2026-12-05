@@ -327,9 +327,10 @@ extension ChangedLineDiagnostics {
     /// names, absolute or from the workspace, as the system reads it: its
     /// symbolic links followed and each `..` taken after the link before
     /// it; nil when no file is there, or it's outside the checkout. A path
-    /// the system can't follow, through a directory that isn't there or
-    /// past its length limit, is read lexically, and the links of what
-    /// that names are followed. Both sides are resolved alike.
+    /// the system can't follow, through a directory that isn't there, or
+    /// past its length limit as written or once its links are followed,
+    /// is read lexically, and the links of what that names are followed.
+    /// Both sides are resolved alike.
     static func realPathInCheckout(at workspace: String) -> @Sendable (String) -> String? {
         let directory = URL(fileURLWithPath: workspace, isDirectory: true)
         let resolved = systemRealPath(directory.path) ?? directory.resolvingSymlinksInPath().path
@@ -346,9 +347,10 @@ extension ChangedLineDiagnostics {
     }
 
     /// The path the system resolves `path` to, with `realpath(3)`, which
-    /// reads a path up to the system's own length limit and follows as
-    /// many links as the system does; nil when it names nothing there, or
-    /// holds a NUL, which would cut it short. On macOS, the data volume is
+    /// reads a path, and gives one, up to the system's own length limit,
+    /// and follows as many links as the system does; nil when it names
+    /// nothing there, its real path is longer than that, or it holds a
+    /// NUL, which would cut it short. On macOS, the data volume is
     /// at `/` and at `/System/Volumes/Data` alike, through its firmlinks,
     /// and `realpath(3)` keeps whichever a path gave: the second is left
     /// out, so both sides spell a file one way.
