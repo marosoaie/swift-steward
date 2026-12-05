@@ -5,19 +5,34 @@ import Testing
 
 /// Which changed files the rule reads line breaks for, and under which key.
 extension DiagnosticsRuleTests {
-    @Test("head copies are read a batch at a time up to a limit in all, and a file past it by its diff's lines")
-    func headReadLimitInAll() async throws {
-        // One file more than a batch holds, each with a carriage return in
-        // a line its diff doesn't show.
-        let paths = (0...Rule.changedFilesBatchBytes / FileContents.defaultLimit).map { "Sources/F\($0).swift" }
-        let diff = paths.map { Self.changeToLineTwo("let b = 3").replacingOccurrences(of: "Sources/A.swift", with: $0) }
-        let contents = "let a = 1\nlet b = 3\nlet c = 3\n" + String(repeating: "//\n", count: 6) + "// x\r// y\n"
-        let context = try Context.fixture(
-            diff: diff.joined(),
-            files: Dictionary(uniqueKeysWithValues: paths.map { ($0, contents) })
-        )
-        let found = try await ChangedLineDiagnostics.readLineBreaks(in: context, limit: 1)
-        #expect(Set(found.keys) == Set(paths.dropLast()))
+    /// A head copy with a carriage return in line 10, which its diff
+    /// doesn't show.
+    private static let headCopy = "let a = 1\nlet b = 3\nlet c = 3\n"
+        + String(repeating: "//\n", count: 6) + "// x\r// y\n"
+
+    /// The files in a batch of head copies.
+    private static let headBatch = Rule.changedFilesBatchBytes / FileContents.defaultLimit
+
+    @Test(
+        "head copies are read in batches until a limit in all, and a file past it by its diff's lines",
+        arguments: [1, headBatch * headCopy.utf8.count, headBatch * headCopy.utf8.count + 1]
+    )
+    func headReadLimitInAll(limit: Int) async throws {
+        // Two files more than a batch holds: the first past it with
+        // `headCopy`, the last with a carriage return its diff shows.
+        let paths = (0...Self.headBatch + 1).map { "Sources/F\($0).swift" }
+        let shown = "let b = 3 // x\rlet z = 4"
+        let diff = paths.map { path in
+            Self.changeToLineTwo(path == paths.last ? shown : "let b = 3")
+                .replacingOccurrences(of: "Sources/A.swift", with: path)
+        }
+        var files = Dictionary(uniqueKeysWithValues: paths.map { ($0, Self.headCopy) })
+        files[paths.last!] = "let a = 1\n\(shown)\nlet c = 3\n"
+        let context = try Context.fixture(diff: diff.joined(), files: files)
+        let found = try await ChangedLineDiagnostics.readLineBreaks(in: context, limit: limit)
+        // The second batch is read only when the first leaves some of the limit.
+        let unread = limit > Self.headBatch * Self.headCopy.utf8.count ? [] : [paths[Self.headBatch]]
+        #expect(Set(found.keys) == Set(paths).subtracting(unread))
     }
 
     @Test("a file with a line break a tool counts and no added line keeps none of its diagnostics")

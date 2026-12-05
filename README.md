@@ -328,7 +328,7 @@ let kept = DiagnosticMatcher.match(
   line, and is named on standard error. For the other tools, CR LF line
   endings change nothing, and neither does a carriage return alone at
   the very end of a file. The diagnostics rule reads each changed file
-  for this, up to 1 MiB each and 64 MiB in all, a batch at a time, past
+  for this, up to 1 MiB each, in batches until it has read 64 MiB, past
   which it reads the lines the diff shows, and its copy in the checkout
   too, at the built commit's path for it, which the tools read: it can
   hold a break the commit doesn't, such as CR LF endings that `eol` or

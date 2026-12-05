@@ -101,6 +101,10 @@ extension ChangedLineDiagnostics {
                 in: context.git.head,
                 limit: FileContents.defaultLimit
             )
+            // A reader of a test's own may answer for fewer paths, or more.
+            guard contents.count == readable.count else {
+                throw AnswerCount(answers: contents.count, paths: readable.count)
+            }
             unread -= contents.reduce(0) { total, read in
                 if case .bytes(let bytes) = read { total + bytes.count } else { total }
             }
@@ -230,4 +234,12 @@ extension ChangedLineDiagnostics {
             return found.isEmpty ? nil : (path.string, found)
         }) { $0.union($1) }
     }
+}
+
+/// A batch read that gave another number of answers than it had paths.
+private struct AnswerCount: Error, CustomStringConvertible {
+    let answers: Int
+    let paths: Int
+
+    var description: String { "The reader gave \(answers) answers for \(paths) paths." }
 }

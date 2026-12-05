@@ -2074,7 +2074,7 @@ views, for the maintainer to overturn in review.
      comments included, which keeps more than it needs to. Checkout
      copies are read in the diff's order, so where the changed files
      come to more than 64 MiB, those past it are kept whole. Head copies
-     are read up to 64 MiB in all too, a batch at a time, and a file
+     are read a batch at a time until 64 MiB have been read, and a file
      past that is judged by the lines its diff shows.
 
 ## Checks

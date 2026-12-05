@@ -217,8 +217,11 @@ extension DiagnosticsRuleTests {
         #expect(findings.first?.text.contains("some_rule") == true)
     }
 
-    @Test("when the changed files can't be read, each is judged by the lines its diff shows")
-    func unreadableFiles() async throws {
+    @Test(
+        "when the changed files can't be read or the reader answers for fewer, each is judged by its diff's lines",
+        arguments: [FailingLocalRepository(), UnansweringLocalRepository()] as [any LocalRepository]
+    )
+    func unreadableFiles(reader: any LocalRepository) async throws {
         let reports = try Reports()
         defer { reports.remove() }
         let line = "let b = 2 // x\rlet z: Int = \"x\""
@@ -226,7 +229,7 @@ extension DiagnosticsRuleTests {
             diff: Self.changeToLineTwo(line),
             files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"]
         )
-        context.localRepository = FailingLocalRepository()
+        context.localRepository = reader
         let path = try reports.write("/workspace/Sources/A.swift:3:14: warning: after the break\n", to: "build.log")
 
         let (findings, log) = try await run([.xcodebuild(path)], failingOn: .warning, in: context)
@@ -333,5 +336,17 @@ private struct FailingLocalRepository: LocalRepository {
 
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {
         throw Failure()
+    }
+}
+
+/// A reader of a repository that answers a batch read for none of its
+/// paths.
+private struct UnansweringLocalRepository: LocalRepository {
+    func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {
+        throw FailingLocalRepository.Failure()
+    }
+
+    func contents(ofFilesAt paths: [String], in commit: String, limit: Int) async throws -> [FileContents] {
+        []
     }
 }
