@@ -119,11 +119,12 @@ enum ChangedLineDiagnostics {
             matches.errorsElsewhere = []
         }
         let submodules = context.git.changedSubmodules
+        let places = submodulePlaces(of: diagnostics, in: submodules, workspace: context.run.workspace)
         matches.underSubmodules = DiagnosticPathResolver.diagnostics(
             diagnostics,
             under: submodules,
             repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace),
-            inCheckout: submoduleInCheckout(submodules, workspace: context.run.workspace)
+            inCheckout: { places[$0] ?? .absent }
         )
         .mapValues(Set.init)
         return .success(matches)

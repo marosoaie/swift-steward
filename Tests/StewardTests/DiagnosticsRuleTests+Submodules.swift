@@ -113,4 +113,70 @@ extension DiagnosticsRuleTests {
         #expect(findings.map(\.kind) == [.failure])
         #expect(findings.first?.text.contains("1 diagnostic under it") == true, "\(findings)")
     }
+
+    @Test(
+        "a diagnostic outside a changed submodule doesn't count under it, though its path holds the submodule's",
+        arguments: ["in the checkout", "relative, in the checkout", "under a root that holds it"]
+    )
+    func submoduleNamedOutside(place: String) async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        // A checkout whose own path holds the submodule's.
+        let workspace = reports.directory.appendingPathComponent("Sources/vendor/checkout")
+        let other = workspace.appendingPathComponent("Packages/K/Sources/vendor")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources/vendor"),
+            withIntermediateDirectories: true
+        )
+        try Data("let y = 1\n".utf8).write(to: other.appendingPathComponent("y.swift"))
+        let paths = [
+            "in the checkout": "\(workspace.path)/Packages/K/Sources/vendor/y.swift",
+            "relative, in the checkout": "Packages/K/Sources/vendor/y.swift",
+            "under a root that holds it": "\(workspace.path)/Gone.swift",
+        ]
+        let logPath = try #require(paths[place])
+        let context = try Context.fixture(diff: Self.submoduleDiff(isAdded: false), workspace: workspace.path)
+        let log = try reports.write("\(logPath):1:5: warning: elsewhere\n", to: "build.log")
+
+        let (findings, _) = try await run([.xcodebuild(log)], failingOn: .warning, in: context)
+        #expect(findings.map(\.kind) == [.message])
+        #expect(findings.first?.text.hasSuffix("No report has a diagnostic under it.") == true, "\(findings)")
+    }
+
+    @Test("a log that names a file deep in the checkout many times takes about as long with a submodule changed")
+    func submoduleWithDeepFile() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = reports.directory.appendingPathComponent("checkout")
+        let deep = Array(repeating: "d", count: 300).joined(separator: "/")
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent(deep),
+            withIntermediateDirectories: true
+        )
+        try Data().write(to: workspace.appendingPathComponent("\(deep)/f.swift"))
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources/vendor"),
+            withIntermediateDirectories: true
+        )
+        let log = try reports.write(
+            (1...1_000).map { "\(workspace.path)/\(deep)/f.swift:1:\($0): warning: w\n" }.joined(),
+            to: "build.log"
+        )
+        let clock = ContinuousClock()
+        let time = { (diff: String) in
+            let context = try Context.fixture(diff: diff, workspace: workspace.path)
+            let start = clock.now
+            let (findings, _) = try await self.run([.xcodebuild(log)], failingOn: .warning, in: context)
+            return (findings, clock.now - start)
+        }
+
+        let (unchanged, plain) = try await time("")
+        let (findings, withSubmodule) = try await time(Self.submoduleDiff(isAdded: false))
+        // It took about a hundred times as long, some 30 seconds, when each
+        // diagnostic's file was placed again, its directories each asked.
+        #expect(withSubmodule < plain * 5 + .seconds(1), "\(withSubmodule) against \(plain)")
+        #expect(unchanged.isEmpty)
+        #expect(findings.map(\.kind) == [.message])
+    }
 }

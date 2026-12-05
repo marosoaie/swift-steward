@@ -7,10 +7,12 @@ import Testing
 struct FilterSubmoduleTests {
     /// What the command prints for the diff of a submodule at
     /// `Sources/vendor` that the pull request adds, or moves to another
-    /// commit, and a log of a warning under it, failing on warnings.
+    /// commit, and `log`, by default a warning under it, failing on
+    /// warnings.
     private func filter(
         isAdded: Bool,
-        repoRoot: Bool = true,
+        repoRoot: String? = "/ci",
+        log: String = "/ci/Sources/vendor/s.swift:2:6: warning: in the submodule\n",
         exitCode: Int32
     ) throws -> (output: String, error: String) {
         let directory = try FilterPathTests.Directory()
@@ -38,10 +40,10 @@ struct FilterSubmoduleTests {
 
                 """
         try directory.write(diff, to: "pr.diff")
-        try directory.write("/ci/Sources/vendor/s.swift:2:6: warning: in the submodule\n", to: "build.log")
+        try directory.write(log, to: "build.log")
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text", "--fail-on", "warning"]
-                + (repoRoot ? ["--repo-root", "/ci"] : []),
+                + (repoRoot.map { ["--repo-root", $0] } ?? []),
             in: directory.url,
             exitCode: exitCode
         )
@@ -63,7 +65,22 @@ struct FilterSubmoduleTests {
 
     @Test("without --repo-root, an absolute path that holds the submodule's counts under it")
     func submoduleWithoutRoot() throws {
-        let result = try filter(isAdded: true, repoRoot: false, exitCode: 1)
+        let result = try filter(isAdded: true, repoRoot: nil, exitCode: 1)
         #expect(result.error.contains("1 diagnostic under it can't be matched"))
+    }
+
+    @Test("a path under --repo-root is read from the root, so a submodule's path in the root's own doesn't count")
+    func submoduleInRoot() throws {
+        let result = try filter(
+            isAdded: false,
+            repoRoot: "/ci/Sources/vendor/app",
+            log: "/ci/Sources/vendor/app/Other.swift:2:6: warning: elsewhere\n",
+            exitCode: 0
+        )
+        #expect(result.error == """
+            steward: the diff adds or changes 'Sources/vendor' as a submodule, so its changed lines aren't known; \
+            0 diagnostics under it can't be matched
+
+            """)
     }
 }

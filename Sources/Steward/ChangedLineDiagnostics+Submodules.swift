@@ -43,26 +43,47 @@ extension ChangedLineDiagnostics {
         }
     }
 
-    /// The one of `submodules` that a log path's file in the checkout at
-    /// `workspace` is under, its links followed as the system follows them:
-    /// known by each directory's identity, so any spelling the volume takes
-    /// for it counts. Nil for a file the checkout doesn't have, or that's
-    /// under none.
-    static func submoduleInCheckout(_ submodules: Set<String>, workspace: String) -> (String) -> String? {
+    /// Where the file each of `diagnostics` names is in the checkout at
+    /// `workspace`, its links followed as the system follows them: under
+    /// which of `submodules`, known by each directory's identity, so any
+    /// spelling the volume takes for it counts; under none; or absent, for
+    /// a file the checkout doesn't have. Git keeps no path past a link, so
+    /// a directory with its links followed can be a submodule only at the
+    /// depth of the submodule's path. What each directory is under is
+    /// found once, however many of its files a log names.
+    static func submodulePlaces(
+        of diagnostics: [Diagnostic],
+        in submodules: Set<String>,
+        workspace: String
+    ) -> [String: DiagnosticPathResolver.CheckoutPlace] {
         let root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
         let identities = Dictionary(submodules.compactMap { path in
             identity(at: root + "/" + path).map { ($0, path) }
         }) { first, _ in first }
-        guard !identities.isEmpty else { return { _ in nil } }
+        guard !identities.isEmpty else { return [:] }
+        // Deepest first, so that the innermost directory answers.
+        let depths = Set(submodules.map { DiagnosticPathResolver.components(of: $0).count }).sorted(by: >)
         let realPath = realPathInCheckout(at: workspace)
-        return { logPath in
-            guard let real = realPath(logPath) else { return nil }
-            let components = DiagnosticPathResolver.components(of: real).dropLast()
-            // The directories the file is in, innermost first.
-            return components.indices.reversed().lazy.compactMap { end in
-                identity(at: root + "/" + components[...end].joined(separator: "/")).flatMap { identities[$0] }
+        var underDirectory: [String: String?] = [:]
+        // Imperative: each directory's answer is kept for the next file in it.
+        return Set(diagnostics.compactMap(\.path)).reduce(into: [:]) { places, logPath in
+            guard let real = realPath(logPath) else {
+                places[logPath] = .absent
+                return
             }
-            .first
+            let components = DiagnosticPathResolver.components(of: real).dropLast()
+            let directory = components.joined(separator: "/")
+            let submodule: String? = if let known = underDirectory[directory] {
+                known
+            } else {
+                depths.lazy.filter { $0 <= components.count }.compactMap { depth in
+                    let directory = root + "/" + components.prefix(depth).joined(separator: "/")
+                    return identity(at: directory).flatMap { identities[$0] }
+                }
+                .first
+            }
+            underDirectory[directory] = submodule
+            places[logPath] = submodule.map { .under($0) } ?? .underNone
         }
     }
 }
