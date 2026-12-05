@@ -2071,7 +2071,9 @@ views, for the maintainer to overturn in review.
      `trailing_newline` reports. For both, a file the pull request adds
      no line to keeps nothing, since none of its lines changed. A
      vertical tab or form feed is counted anywhere for SwiftFormat,
-     comments included, which keeps more than it needs to.
+     comments included, which keeps more than it needs to. Checkout
+     copies are read in the diff's order, so where the changed files
+     come to more than 64 MiB, those past it are kept whole.
 
 ## Checks
 

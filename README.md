@@ -332,11 +332,12 @@ let kept = DiagnosticMatcher.match(
   and its copy in the checkout too, at the built commit's path for it,
   which the tools read: it can hold a break the commit doesn't, such as
   CR LF endings that `eol` or `core.autocrlf` make. It reads the
-  checkout's copies a chunk at a time, up to 64 MiB in all; a copy past
-  that, or one that can't be read, counts as holding every kind. The
-  diff shows neither a file's unchanged lines nor the checkout's line
-  endings, so with `--tool swiftlint`, run SwiftLint on a checkout whose
-  line endings are the commit's.
+  checkout's copies a chunk at a time, in the diff's order, up to 64 MiB
+  in all; a copy past that, or one that can't be read, counts as holding
+  every kind, so where the changed files come to more than that, those
+  past it are kept whole. The diff shows neither a file's unchanged
+  lines nor the checkout's line endings, so with `--tool swiftlint`, run
+  SwiftLint on a checkout whose line endings are the commit's.
 - Each log is matched with the line breaks its tool counts. A build log
   that carries a linter's output, as an Xcode build phase writes it, is
   matched with a build log's; read it as that linter's report too, with

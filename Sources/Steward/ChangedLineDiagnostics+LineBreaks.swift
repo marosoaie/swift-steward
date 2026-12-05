@@ -111,13 +111,14 @@ extension ChangedLineDiagnostics {
     /// the checkout at `workspace`, built from the commit `lineMap` maps,
     /// for the files whose copy holds one, by head path. A file's copy is
     /// at each path whose file `lineMap` maps to its head path, as where
-    /// the base renamed it. Regular files are read a chunk at a time, up to
-    /// `limit` bytes in all; a copy past that, or one that can't be read,
-    /// its name not UTF-8 among them, counts as holding every kind, which
-    /// can't be ruled out there. A copy that isn't a regular file, or is
-    /// reached through a link, which the matching of paths through links
-    /// judges, isn't read, and neither is one the checkout doesn't have:
-    /// each holds none. Two paths that share a key hold what each holds.
+    /// the base renamed it. Regular files are read a chunk at a time, in
+    /// order, up to `limit` bytes in all; a copy past that, or one that
+    /// can't be read, its name not UTF-8 among them, counts as holding
+    /// every kind, which can't be ruled out there. A copy that isn't a
+    /// regular file, or is reached through a link, which the matching of
+    /// paths through links judges, isn't read, and neither is one the
+    /// checkout doesn't have: each holds none. Two paths that share a key
+    /// hold what each holds.
     static func checkoutLineBreaks(
         of files: [DiffFile],
         in workspace: String,
@@ -174,17 +175,19 @@ extension ChangedLineDiagnostics {
         var carried: [UInt8] = []
         // Imperative: a chunk at a time, each read after the last.
         while found != .every {
-            let data: Data?
+            let chunk: [UInt8]
             do {
                 // A byte past what's left tells a copy that goes on past it.
-                data = try handle.read(upToCount: min(checkoutChunk, unread + 1))
+                chunk = try Blocking.withAutoreleasePool {
+                    try handle.read(upToCount: min(checkoutChunk, unread + 1)).map(Array.init) ?? []
+                }
             } catch {
                 return .every
             }
-            guard let chunk = data, !chunk.isEmpty else { break }
+            guard !chunk.isEmpty else { break }
             guard chunk.count <= unread else { return .every }
             unread -= chunk.count
-            let bytes = carried + Array(chunk)
+            let bytes = carried + chunk
             found.formUnion(LineBreaks(inContents: bytes))
             carried = Array(bytes.suffix(3))
         }
