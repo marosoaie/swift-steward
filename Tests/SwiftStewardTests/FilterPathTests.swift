@@ -124,6 +124,45 @@ struct FilterPathTests {
         #expect(result.error.isEmpty)
     }
 
+    @Test(
+        "a Sonar issue on a changed file with a colon in its path is matched, with the issue's project key or without",
+        arguments: [true, false]
+    )
+    func sonarColonInPath(withProjectKey: Bool) throws {
+        let directory = try Directory()
+        defer { directory.remove() }
+        try directory.write(
+            Self.newFile("Sources/App/a:b.swift") + Self.newFile("a:b.swift") + Self.newFile("b.swift"),
+            to: "pr.diff"
+        )
+        let project = withProjectKey ? #""project": "my-org:app", "# : ""
+        try directory.write("""
+            {"issues": [
+              {\(project)"component": "my-org:app:Sources/App/a:b.swift", "line": 3, "severity": "BLOCKER", \
+            "message": "m", "rule": "swift:S1"},
+              {\(project)"component": "my-org:app:a:b.swift", "line": 2, "severity": "BLOCKER", \
+            "message": "m", "rule": "swift:S1"}
+            ]}
+            """, to: "sonar.json")
+
+        let result = try CommandLineTool.outputs(
+            arguments: [
+                "filter", "sonar.json", "--diff", "pr.diff", "--tool", "sonar",
+                "--format", "text", "--fail-on", "error",
+            ],
+            in: directory.url,
+            exitCode: 1
+        )
+        // Without the key, the top-level file's issue is also read at its
+        // name's `:`, and lands on `b.swift`.
+        #expect(result.output == """
+            Sources/App/a:b.swift:3: error: m (swift:S1)
+            a:b.swift:2: error: m (swift:S1)
+            \(withProjectKey ? "" : "b.swift:2: error: m (swift:S1)\n")
+            """)
+        #expect(result.error.isEmpty)
+    }
+
     @Test("without --repo-root, run from a subdirectory, a log path is checked against every changed path it ends with")
     func subdirectory() throws {
         let directory = try Directory()

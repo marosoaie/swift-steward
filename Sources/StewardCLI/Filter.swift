@@ -25,7 +25,8 @@ struct Filter: ParsableCommand {
             escape character, or a part that reads as a line number, or a \
             leading colon, is \
             named on standard error, and fails the command \
-            under --fail-on; a sonar report, which is JSON, can name any. \
+            under --fail-on; a sonar report, which is JSON, can name any \
+            when its issues give their project key. \
             A file the diff shows as binary has no lines to match, and a \
             symbolic link it adds or changes puts its target's code at its \
             path, so the diagnostics of either are kept whatever their line, \
@@ -128,7 +129,8 @@ struct Filter: ParsableCommand {
         )
         // A changed file a log can't name: its diagnostics can't be matched,
         // so say so rather than print nothing for it. A Sonar report is
-        // JSON, which carries any path.
+        // JSON, which carries any path when its issues give their `project`
+        // key.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
         streamed.binaryPaths.forEach { path in
             writeError(readable("""

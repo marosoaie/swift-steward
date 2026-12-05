@@ -281,9 +281,13 @@ steward filter sonar.json --diff pr.diff --tool sonar --format github
 
 (Drop `pullRequest=` when you only analyze branches.) Issue paths are
 relative to `sonar.projectBaseDir`; the usual suffix matching resolves them
-when that is the repo root. Past 500 issues the API pages (`&p=2`, …) —
-merge pages with `jq -s '[.[].issues[]]' page*.json`, a shape the parser
-also accepts.
+when that is the repo root. An issue's path is what follows its `project`
+key in its `component`. In a report you build yourself without `project`,
+a `:` in a file's first directory reads as part of the key, so
+`app:dir:x/File.swift` reads as `x/File.swift`, and an issue on a
+top-level `a:b.swift` is also reported on a changed top-level `b.swift`.
+Past 500 issues the API pages (`&p=2`, …) — merge pages with
+`jq -s '[.[].issues[]]' page*.json`, a shape the parser also accepts.
 
 **Steward, or your own bot.** In a Dangerfile, Steward's
 `Rule.diagnosticsOnChangedLines` does this filtering itself (see the
@@ -372,7 +376,8 @@ let kept = DiagnosticMatcher.match(
   number and a severity (`:<line>: warning:`) or, at its end, as a line
   number (`notes.txt:7`), or starting with `:`, is named on standard error,
   and fails the command under `--fail-on`. A `--tool sonar` report is JSON,
-  which can name any path.
+  which can name any path when its issues give their `project` key, as the
+  API's do.
 - Duplicate diagnostics are collapsed on their complete value — same
   location but a different message or violated rule stays distinct.
 - Inputs stream in constant memory, with two caveats: single lines are

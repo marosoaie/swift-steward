@@ -225,7 +225,8 @@ enum ChangedLineDiagnostics {
     /// a log can't name so as to be read back, one with a line feed, an
     /// escape character, or a part that reads as a line number, or starts
     /// with `:`, or nil when there are none or every source is a Sonar
-    /// report, whose JSON carries any path. A diagnostic in such a file goes
+    /// report, whose JSON carries any path when its issues give their
+    /// `project` key. A diagnostic in such a file goes
     /// to another path or to none, so the rule can't tell whether one is on
     /// its changed lines.
     static func unreadableInLogs(_ changes: ChangedLineNumbers, for sources: [DiagnosticSource]) -> Finding? {
