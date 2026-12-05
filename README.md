@@ -326,8 +326,8 @@ let kept = DiagnosticMatcher.match(
   line break the log's `--tool` counts, in a line the diff shows from the
   new side, keeps every diagnostic, whatever its line, and is named on
   standard error. For the other tools, CR LF line endings change
-  nothing, and for every tool, neither does a carriage return alone at
-  the very end of a file.
+  nothing, and neither does a carriage return alone at the very end of a
+  file.
   The diagnostics rule reads each changed file whole for this, and its
   copy in the checkout too, which the tools read: it can hold a break
   the commit doesn't, such as CR LF endings that `eol` or
