@@ -2040,9 +2040,11 @@ views, for the maintainer to overturn in review.
      each file that holds a break its own tool counts, rather than
      having its line numbers mapped, so CR LF endings change nothing for
      a build log, SwiftFormat or SonarQube. A tool reads the checkout,
-     whose line endings `eol` or `core.autocrlf` can make CR LF where the
-     commit's aren't, so for SwiftLint the rule also reads each changed
-     file's copy there. The built-in rule reads each
+     which can hold a break the head doesn't, one the built commit's
+     base side added, or CR LF endings that `eol` or `core.autocrlf`
+     make, so the rule also reads each changed file's copy there; one
+     over the read limit, or that isn't a regular file, counts as having
+     CR LF endings. The built-in rule reads each
      changed file's new contents, through the context's reader, so a
      carriage return in an unchanged line counts too, and says in the log
      which files it keeps whole for this; a file it can't read, over the

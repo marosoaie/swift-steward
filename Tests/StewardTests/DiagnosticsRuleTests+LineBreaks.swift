@@ -10,7 +10,7 @@ import Testing
 extension DiagnosticsRuleTests {
     /// The diff of a change to line 2 of `Sources/A.swift`, three lines
     /// long, from `old` to `new`, each line ending in `ending`.
-    private static func changeToLineTwo(_ new: String, ending: String = "\n") -> String {
+    static func changeToLineTwo(_ new: String, ending: String = "\n") -> String {
         """
         diff --git a/Sources/A.swift b/Sources/A.swift
         index 1111111..2222222 100644

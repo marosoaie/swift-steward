@@ -327,11 +327,13 @@ let kept = DiagnosticMatcher.match(
   new side, keeps every diagnostic, whatever its line, and is named on
   standard error. For the other tools, CR LF line endings change
   nothing, and neither does a carriage return at the very end of a file.
-  The diagnostics rule reads each changed file whole for this, and, for
-  SwiftLint, its copy in the checkout too, whose line endings `eol` or
-  `core.autocrlf` can make CR LF where the commit's aren't. The diff
-  shows neither, so with `--tool swiftlint`, run the command on a
-  checkout whose line endings are the commit's.
+  The diagnostics rule reads each changed file whole for this, and its
+  copy in the checkout too, which the tools read: it can hold a break
+  the commit doesn't, such as CR LF endings that `eol` or
+  `core.autocrlf` make. A copy over the read limit, or that isn't a
+  regular file, counts as having CR LF endings. The diff shows neither,
+  so with `--tool swiftlint`, run the command on a checkout whose line
+  endings are the commit's.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line

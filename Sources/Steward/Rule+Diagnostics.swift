@@ -28,11 +28,12 @@ extension Rule {
     /// file whose contents hold a line break that the source's tool counts
     /// and git doesn't, so its lines aren't the diff's: a carriage return
     /// that a line feed doesn't follow, for every tool; one before a line
-    /// feed too, for SwiftLint, in the commit or in the checkout, whose
-    /// line endings `eol` or `core.autocrlf` can make CR LF; a vertical
-    /// tab or a form feed, for SwiftFormat; and U+2028, U+2029 and U+0085,
-    /// for SonarQube. A file the merge base's `.gitattributes` mark
-    /// `-diff` or `binary` has no changed lines, as the base decided.
+    /// feed too, for SwiftLint; a vertical tab or a form feed, for
+    /// SwiftFormat; and U+2028, U+2029 and U+0085, for SonarQube; in the
+    /// commit, or in the file's copy in the checkout, which the tools read
+    /// and whose line endings `eol` or `core.autocrlf` can make CR LF. A
+    /// file the merge base's `.gitattributes` mark `-diff` or `binary` has
+    /// no changed lines, as the base decided.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a

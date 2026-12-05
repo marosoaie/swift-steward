@@ -31,12 +31,10 @@ extension ChangedLineDiagnostics {
     /// breaks git doesn't count in each changed file that holds one of
     /// `counted`, which the log names.
     static func changedFiles(in context: Context, counting counted: LineBreaks, log: Log) async throws -> ChangedFiles {
-        // A checkout's line endings, as `eol` or `core.autocrlf` make them,
-        // can hold a carriage return before each line feed that the commit
-        // doesn't, and a tool reads the checkout.
-        let inCheckout = counted.contains(.carriageReturnBeforeLineFeed)
-            ? checkoutLineBreaks(of: lineFiles(in: context), in: context.run.workspace)
-            : [:]
+        // A tool reads the checkout, which can hold a break the head
+        // doesn't: one the built commit's base side added, or a carriage
+        // return before each line feed, as `eol` or `core.autocrlf` make it.
+        let inCheckout = checkoutLineBreaks(of: lineFiles(in: context), in: context.run.workspace)
         let lineBreaks = try await lineBreaks(in: context, log: log).merging(inCheckout) { $0.union($1) }
             .filter { _, found in !found.isDisjoint(with: counted) }
         lineBreaks.keys.sorted().forEach { path in
@@ -101,23 +99,35 @@ extension ChangedLineDiagnostics {
     }
 
     /// The line breaks git doesn't count in the copy of each of `files` in
-    /// the checkout at `workspace`, for the files whose copy, of at most
-    /// `FileContents.defaultLimit` bytes, holds one.
+    /// the checkout at `workspace`, for the files whose copy holds one. A
+    /// regular file of at most `FileContents.defaultLimit` bytes is read; a
+    /// copy that's larger, isn't a regular file or can't be read counts as
+    /// holding a carriage return before a line feed, which can't be ruled
+    /// out there. A file the checkout doesn't have holds none.
     private static func checkoutLineBreaks(of files: [DiffFile], in workspace: String) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         return Dictionary(files.compactMap { file in
             guard let path = file.header.newPath.flatMap({ String(validating: $0.bytes, as: UTF8.self) }) else {
                 return nil
             }
-            let found = Blocking.withAutoreleasePool { () -> LineBreaks in
-                let size = (try? FileManager.default.attributesOfItem(atPath: root + path))?[.size] as? Int
-                guard let size, size <= FileContents.defaultLimit,
-                      let data = FileManager.default.contents(atPath: root + path)
-                else { return [] }
-                return LineBreaks(inContents: Array(data))
-            }
+            let found = Blocking.withAutoreleasePool { checkoutLineBreaks(at: root + path) }
             return found.isEmpty ? nil : (path, found)
         }) { first, _ in first }
+    }
+
+    /// The line breaks git doesn't count in the file at `path`, read as
+    /// `checkoutLineBreaks(of:in:)` reads it: at most one byte past the
+    /// limit, from a regular file the path names, not through a link.
+    private static func checkoutLineBreaks(at path: String) -> LineBreaks {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return [] }
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let handle = FileHandle(forReadingAtPath: path)
+        else { return .carriageReturnBeforeLineFeed }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: FileContents.defaultLimit + 1) ?? Data(),
+              data.count <= FileContents.defaultLimit
+        else { return .carriageReturnBeforeLineFeed }
+        return LineBreaks(inContents: Array(data))
     }
 
     /// The changed files whose new side has lines: not deleted, binary, a

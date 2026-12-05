@@ -1,0 +1,82 @@
+import Foundation
+@testable import Steward
+import StewardTesting
+import Testing
+
+/// The rule on line breaks a file's copy in the checkout holds, which its
+/// tools read, and the commit doesn't.
+extension DiagnosticsRuleTests {
+    /// A checkout in `reports` whose `Sources/A.swift` holds `contents`,
+    /// or, with `link`, is a link to a file there that does.
+    private static func checkout(_ contents: Data, link: Bool = false, in reports: Reports) throws -> URL {
+        let workspace = reports.directory.appendingPathComponent("checkout")
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Sources"),
+            withIntermediateDirectories: true
+        )
+        let file = workspace.appendingPathComponent(link ? "Elsewhere.swift" : "Sources/A.swift")
+        try contents.write(to: file)
+        if link {
+            try FileManager.default.createSymbolicLink(
+                atPath: workspace.appendingPathComponent("Sources/A.swift").path,
+                withDestinationPath: "../Elsewhere.swift"
+            )
+        }
+        return workspace
+    }
+
+    /// The findings of a build log and a SwiftLint report, each with a
+    /// warning on line 3 of `Sources/A.swift`, against a change to its line 2
+    /// in a checkout at `workspace`.
+    private func findingsOnLineThree(
+        in workspace: URL,
+        reports: Reports
+    ) async throws -> (findings: [String], log: [String]) {
+        let context = try Context.fixture(
+            diff: Self.changeToLineTwo("let b = 3"),
+            files: ["Sources/A.swift": "let a = 1\nlet b = 3\nlet c = 3\n"],
+            workspace: workspace.path
+        )
+        let build = try reports.write("\(workspace.path)/Sources/A.swift:3:1: warning: build\n", to: "build.log")
+        let lint = try reports.write(
+            "\(workspace.path)/Sources/A.swift:3:9: warning: V: lint (some_rule)\n",
+            to: "swiftlint.log"
+        )
+        let (findings, log) = try await run([.xcodebuild(build), .swiftLint(lint)], failingOn: .warning, in: context)
+        return (findings.map { "\($0.location?.line ?? 0) \($0.text)" }, log)
+    }
+
+    @Test("a checkout copy over the read limit keeps SwiftLint's diagnostics, since its endings aren't known")
+    func largeCheckoutCopy() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let padding = String(repeating: "// \(String(repeating: "p", count: 1_000))\n", count: 1_100)
+        let workspace = try Self.checkout(Data(("let a = 1\nlet b = 3\nlet c = 3\n" + padding).utf8), in: reports)
+        #expect(try await findingsOnLineThree(in: workspace, reports: reports).findings == ["3 V: lint (`some_rule`)"])
+    }
+
+    @Test("a checkout copy that's a link isn't read through it, and counts as holding CR LF endings")
+    func linkedCheckoutCopy() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = try Self.checkout(Data("let a = 1\nlet b = 3\nlet c = 3\n".utf8), link: true, in: reports)
+        // A diagnostic through the link names its target, an untouched file.
+        let log = try await findingsOnLineThree(in: workspace, reports: reports).log
+        #expect(log.contains { $0.hasPrefix("Sources/A.swift holds a line break that git doesn't count") })
+    }
+
+    @Test("a line break only the checkout holds, as the built commit's base side can add, keeps a build log's")
+    func breakOnlyInCheckout() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = try Self.checkout(Data("let a = 1 // x\rlet y = 0\nlet b = 3\nlet c = 3\n".utf8), in: reports)
+        let context = try Context.fixture(
+            diff: Self.changeToLineTwo("let b = 3"),
+            files: ["Sources/A.swift": "let a = 1\nlet b = 3\nlet c = 3\n"],
+            workspace: workspace.path
+        )
+        let build = try reports.write("\(workspace.path)/Sources/A.swift:3:1: warning: build\n", to: "build.log")
+        let (findings, _) = try await run([.xcodebuild(build)], failingOn: .warning, in: context)
+        #expect(findings.map { "\($0.location?.line ?? 0) \($0.text)" } == ["3 build"])
+    }
+}
