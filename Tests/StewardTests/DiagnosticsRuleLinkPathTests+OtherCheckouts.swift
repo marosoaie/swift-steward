@@ -80,4 +80,78 @@ extension DiagnosticsRuleLinkPathTests {
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["c/payload.txt:2"])
     }
+
+    @Test("a changed link before a `..` counts in a path that climbs above the checkout or comes from another")
+    func linkBeforeDotDotOutside() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources", "Other/sub"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\nthree\nfour\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/gen2").path,
+            withDestinationPath: "../Other/sub"
+        )
+        let paths = [
+            "../Sources/gen2/../payload.txt:2",
+            "/elsewhere/checkout/Sources/gen2/../payload.txt:3",
+            "\(workspace.path)/../\(workspace.lastPathComponent)/Sources/gen2/../payload.txt:4",
+        ]
+        let matches = ChangedLineDiagnostics.matched(
+            paths.map { location in
+                let parts = location.split(separator: ":")
+                return Diagnostic(
+                    path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                )
+            },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["Sources/gen2"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" }.sorted() == [
+            "Sources/payload.txt:2", "Sources/payload.txt:3", "Sources/payload.txt:4",
+        ])
+    }
+
+    @Test("a path that climbs out of the checkout and straight back in is the checkout's, not another's")
+    func climbBackIntoCheckout() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let name = workspace.lastPathComponent
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Other"),
+            withIntermediateDirectories: true
+        )
+        for file in ["payload.txt", "Other/payload.txt"] {
+            try Data("one\ntwo\nthree\nfour\n".utf8).write(to: workspace.appendingPathComponent(file))
+        }
+        // A changed link named like the checkout's own directory.
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent(name).path,
+            withDestinationPath: "Other"
+        )
+        let paths = [
+            "../\(name)/payload.txt:2",
+            "\(workspace.path)/../\(name)/payload.txt:3",
+            "../\(name)/\(name)/payload.txt:4",
+        ]
+        let matches = ChangedLineDiagnostics.matched(
+            paths.map { location in
+                let parts = location.split(separator: ":")
+                return Diagnostic(
+                    path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                )
+            },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: [name]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["\(name)/payload.txt:4"])
+    }
 }
