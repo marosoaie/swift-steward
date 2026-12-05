@@ -190,6 +190,35 @@ struct DiagnosticsRuleLinkPathTests {
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["include/bar.h:1"])
     }
 
+    @Test("a link named like a part of another checkout's root doesn't stand in for the link after it")
+    func decoyLinkAtRootPart() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources/App", "Other"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\nthree\n".utf8).write(to: workspace.appendingPathComponent("Other/Old.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/App/gen").path,
+            withDestinationPath: "../../Other"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("src").path,
+            withDestinationPath: "nowhere"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(path: "/src/Sources/App/gen/Old.swift", line: 3, column: 1, severity: .warning, message: "m")],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["src", "Sources/App/gen"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Sources/App/gen/Old.swift:3"])
+    }
+
     /// Whether the temporary directory's volume reads names in any case.
     static let isCaseInsensitive: Bool = {
         let name = FileManager.default.temporaryDirectory.appendingPathComponent("Case-\(UUID().uuidString)")

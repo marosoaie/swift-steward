@@ -67,6 +67,29 @@ package struct ComponentMatcher: Sendable {
         return nil
     }
 
+    /// Where the parts of `components` that are paths start, in order: at
+    /// each component that ends one, where the longest that ends there
+    /// starts.
+    package func starts(in components: [Substring]) -> [Int] {
+        var node = 0
+        var starts: [Int] = []
+        // Imperative: the automaton's state, a component at a time.
+        for (index, component) in components.enumerated() {
+            guard let number = numbers[component] else {
+                node = 0
+                continue
+            }
+            while node != 0, children[node][number] == nil {
+                node = fallbacks[node]
+            }
+            node = children[node][number] ?? 0
+            if longest[node] > 0 {
+                starts.append(index - longest[node] + 1)
+            }
+        }
+        return Array(Set(starts)).sorted()
+    }
+
     /// Where the first part of `components` that is one of the paths
     /// starts, or nil when none is.
     package func firstStart(in components: [Substring]) -> Int? {

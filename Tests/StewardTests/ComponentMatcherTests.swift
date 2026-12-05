@@ -37,6 +37,20 @@ struct ComponentMatcherTests {
         }
     }
 
+    @Test(
+        "the starts are where the longest link ending at each component starts",
+        arguments: [["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["a/a/a", "a/a"]]
+    )
+    func startsOracle(links: [String]) {
+        let matcher = ComponentMatcher(links)
+        for path in Self.paths {
+            let searched = path.indices.compactMap { end in
+                path[...end].indices.first { links.contains(path[$0...end].joined(separator: "/")) }
+            }
+            #expect(matcher.starts(in: path) == Array(Set(searched)).sorted(), "\(path)")
+        }
+    }
+
     @Test("a deep link in a long path is found in one pass")
     func deep() {
         let matcher = ComponentMatcher([Array(repeating: "a", count: 2_000).joined(separator: "/") + "/b"])

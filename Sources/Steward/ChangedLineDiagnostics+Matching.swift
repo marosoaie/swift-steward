@@ -151,8 +151,11 @@ extension ChangedLineDiagnostics {
     /// system walks it. One from another checkout counts when a link is
     /// part of it, on component boundaries, as the suffix match reads such
     /// a path, and the checkout has what follows the link's start: the
-    /// link itself, or a file through it. An outside path that only holds
-    /// a link's name, such as an SDK's `include/`, doesn't.
+    /// link itself, or a file through it. Each start where a link matches
+    /// is tried, first to last, so a link named like a part of the other
+    /// checkout's root can't stand in for the one after it. An outside
+    /// path that only holds a link's name, such as an SDK's `include/`,
+    /// doesn't.
     private static func placeThroughLink(
         _ logPath: String,
         in checkout: Checkout,
@@ -162,10 +165,9 @@ extension ChangedLineDiagnostics {
             return walksThroughLink(path, in: checkout) ? DiagnosticPathResolver.normalized(path) : nil
         }
         let components = DiagnosticPathResolver.components(of: DiagnosticPathResolver.normalized(logPath))
-        return checkout.matcher.firstStart(in: components).flatMap { start in
-            let place = components[start...].joined(separator: "/")
-            return CheckoutEntry(at: checkout.root + "/" + place) == .missing ? nil : place
-        }
+        return checkout.matcher.starts(in: components).lazy
+            .map { components[$0...].joined(separator: "/") }
+            .first { CheckoutEntry(at: checkout.root + "/" + $0) != .missing }
     }
 
     /// Whether `path`, from the checkout at `workspace`, goes through one
