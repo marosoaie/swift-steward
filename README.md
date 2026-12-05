@@ -183,8 +183,11 @@ changes, not what happened on main since branching:
 
 ```sh
 git fetch origin main
-git diff origin/main...HEAD > pr.diff
+git diff --ignore-submodules=none --submodule=short origin/main...HEAD > pr.diff
 ```
+
+The two flags show each submodule the pull request adds or changes,
+whatever `.gitmodules` or git's settings say.
 
 On GitHub you can also download the PR's diff directly
 (`https://github.com/OWNER/REPO/pull/N.diff`, or
@@ -203,14 +206,74 @@ inside `run:`, so no branch name can become part of a script:
   run: git fetch origin "$BASE_REF"
 - run: |
     set -o pipefail
-    xcodebuild build ... 2>&1 | tee build.log
+    xcodebuild build ... 2>&1 | tee "$RUNNER_TEMP/build.log"
 - env:
     BASE_REF: ${{ github.base_ref }}
   run: |
-    git diff "origin/$BASE_REF...HEAD" \
-      | .build/release/steward filter build.log --diff - \
-          --format github --fail-on error
+    set -eo pipefail
+    shallow="$(git rev-parse --is-shallow-repository)"
+    test "$shallow" = false || { echo "::error::Check out with fetch-depth: 0"; exit 1; }
+    base="refs/remotes/origin/$BASE_REF"
+    bases="$(git merge-base --all "$base" HEAD)" \
+      || { echo "::error::No merge base with $BASE_REF"; exit 1; }
+    test "$(echo "$bases" | wc -l)" -eq 1 \
+      || { echo "::error::More than one merge base with $BASE_REF"; exit 1; }
+    root="$(git rev-parse --show-toplevel)"
+    git --attr-source="$base" \
+        diff --text --no-ext-diff --no-textconv --no-color \
+          --ignore-submodules=none --submodule=short "$base...HEAD" -- \
+      | .build/release/steward filter "$RUNNER_TEMP/build.log" --diff - \
+          --repo-root "$root" --format github --fail-on error
 ```
+
+The diff is the pull request's own input, so the step takes care over
+how it reads it:
+
+- `set -eo pipefail` fails the step when a command fails, `git diff`
+  among them, rather than filtering an empty diff and passing. The root
+  is set on a line of its own, where `set -e` covers it.
+- The log is written outside the checkout, in `$RUNNER_TEMP`, so no file
+  the pull request commits, such as a `build.log` that links to
+  `/dev/null`, can take its place.
+- The base is named by its full ref: git would take a tag named
+  `origin/<base>` for the short name first.
+- The three-dot diff needs the true merge base, so check out with
+  `fetch-depth: 0`. In a shallow checkout git can take an earlier commit
+  for the merge base, and the diff then leaves out a line the pull
+  request changes back to what that commit had, so the step refuses one.
+  It also refuses a pull request with more than one merge base: git
+  would diff against one of them, picked by its own order. `actions/checkout`'s default for a pull
+  request, its merge commit, has one, the base's tip at the time; a
+  re-run after the base has moved can find two, and is refused until the
+  pull request is pushed again.
+- `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
+  later), not from the pull request, which could add one that marks its
+  files `-diff` and hide every line it changes.
+- `--text` diffs every file as text, so a source file git would take for
+  binary still shows its lines. `--no-ext-diff`, `--no-textconv` and
+  `--no-color` keep the output a plain patch.
+- `--repo-root "$root"`, the checkout's top level, strips the checkout's
+  top level from the log's paths, so a path that names a changed file
+  matches that file exactly.
+  It is `$GITHUB_WORKSPACE` only in the default layout: with
+  `actions/checkout`'s `path:`, the workspace is the directory above.
+- A submodule's changes aren't in the diff: a pull request that adds or
+  moves a submodule, or puts one where a directory was, shows only its
+  commit. `--ignore-submodules=none --submodule=short` show each such
+  submodule, whatever `.gitmodules` or git's settings say, and the step
+  names it on standard error, with how many diagnostics are under it,
+  and fails `--fail-on` on them as on a file kept whole.
+- `steward filter` reads the diff and the log, not the checkout, so it
+  follows no symbolic link: a log path that reaches a changed file
+  through a link, or names it in another case on a case-insensitive
+  volume, matches nothing. The diagnostics rule, in a Dangerfile, reads
+  the checkout and finds those.
+- The step matches each diagnostic at the path and line the tool's log
+  gives, not at ones read from the source. Where a file sets the path
+  and lines a compiler reports for the code after it, with Swift's
+  `#sourceLocation` or C's `#line`, those are what's matched. The
+  diagnostics rule starts from the same path and line, and maps them
+  from the commit the log was built at to the head.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)
@@ -231,9 +294,13 @@ steward filter sonar.json --diff pr.diff --tool sonar --format github
 
 (Drop `pullRequest=` when you only analyze branches.) Issue paths are
 relative to `sonar.projectBaseDir`; the usual suffix matching resolves them
-when that is the repo root. Past 500 issues the API pages (`&p=2`, …) —
-merge pages with `jq -s '[.[].issues[]]' page*.json`, a shape the parser
-also accepts.
+when that is the repo root. An issue's path is what follows its `project`
+key in its `component`. In a report you build yourself without `project`,
+a `:` in a file's first directory reads as part of the key, so
+`app:dir:x/File.swift` reads as `x/File.swift`, and an issue on a
+top-level `a:b.swift` is also reported on a changed top-level `b.swift`.
+Past 500 issues the API pages (`&p=2`, …) — merge pages with
+`jq -s '[.[].issues[]]' page*.json`, a shape the parser also accepts.
 
 **Steward, or your own bot.** In a Dangerfile, Steward's
 `Rule.diagnosticsOnChangedLines` does this filtering itself (see the
@@ -349,12 +416,24 @@ let kept = DiagnosticMatcher.match(
   another commit, with `builtAt:`, is matched with those: for exact
   handling, run Steward from a checkout of the commit the report was
   built at.
+- A submodule the diff adds or changes puts code under its path whose
+  lines no diff here shows, so its diagnostics can't be matched. Each
+  such submodule is named on standard error, with how many diagnostics
+  are under it, and they fail `--fail-on` as kept ones do. The
+  diagnostics rule gives one finding for each, of the kind its most
+  severe diagnostic would have in a file kept whole, or a message when
+  no report has one under it. The diff must show submodules as changed
+  entries: make it with `git diff --ignore-submodules=none
+  --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
+  `diff.ignoreSubmodules`, `submodule.<name>.ignore` or `diff.submodule`
+  setting, can leave one out.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
   number (`notes.txt:7`), or starting with `:`, is named on standard error,
   and fails the command under `--fail-on`. A `--tool sonar` report is JSON,
-  which can name any path.
+  which can name any path when its issues give their `project` key, as the
+  API's do.
 - Duplicate diagnostics are collapsed on their complete value — same
   location but a different message or violated rule stays distinct.
 - Inputs stream in constant memory, with two caveats: single lines are

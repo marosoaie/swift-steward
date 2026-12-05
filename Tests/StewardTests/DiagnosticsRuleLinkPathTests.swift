@@ -229,3 +229,106 @@ struct DiagnosticsRuleLinkPathTests {
         return FileManager.default.fileExists(atPath: name.path.uppercased())
     }()
 }
+
+extension DiagnosticsRuleLinkPathTests {
+    @Test("a relative path with `..` after a link is read as the system reads it, from the link's target")
+    func relativeDotDotAfterLink() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("App/deep"),
+            withIntermediateDirectories: true
+        )
+        try Data("let s = 1\n".utf8).write(to: workspace.appendingPathComponent("App/s.swift"))
+        // The file a lexical reading of the path names, untouched.
+        try Data("let s = 1\n".utf8).write(to: workspace.appendingPathComponent("s.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("DL").path,
+            withDestinationPath: "App/deep"
+        )
+        try Data("let d = 1\n".utf8).write(to: workspace.appendingPathComponent("App/deep/d.swift"))
+        // The system can't follow `gone/..`: read lexically, then through
+        // the link.
+        let matches = ChangedLineDiagnostics.matched(
+            ["DL/../s.swift", "gone/../DL/d.swift"].map {
+                Diagnostic(path: $0, line: 1, column: nil, severity: .warning, message: "m")
+            },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [
+                "App/s.swift": LineRangeSet([1...1]),
+                "App/deep/d.swift": LineRangeSet([1...1]),
+            ]),
+            workspace: workspace.path
+        )
+        #expect(matches.onChangedLines.map(\.path) == ["App/deep/d.swift", "App/s.swift"])
+    }
+}
+
+extension DiagnosticsRuleLinkPathTests {
+    /// Whether this is Linux, whose paths can be four times as long as
+    /// macOS's.
+    static let isLinux: Bool = {
+        #if os(Linux)
+        true
+        #else
+        false
+        #endif
+    }()
+
+    @Test(
+        "a file in a directory whose path is a kilobyte long, which the system reads, is that file",
+        .enabled(if: isLinux),
+        arguments: [1_024, 1_025]
+    )
+    func longPath(directoryLength: Int) throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        // Names of 200 bytes, `/` between them, to the length from the
+        // workspace's path, where a copy cut short there names the
+        // directory.
+        let length = directoryLength - workspace.path.utf8.count - 1
+        let directory = String((0..<length).map { $0 % 201 == 200 && $0 < length - 1 ? "/" : "d" })
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent(directory),
+            withIntermediateDirectories: true
+        )
+        try Data("let a = 1\nlet b = 2\n".utf8).write(to: workspace.appendingPathComponent("\(directory)/x.swift"))
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(
+                path: "\(workspace.path)/\(directory)/x.swift",
+                line: 2,
+                column: nil,
+                severity: .warning,
+                message: "m"
+            )],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["\(directory)/x.swift": LineRangeSet([2...2])]),
+            workspace: workspace.path
+        )
+        #expect(matches.onChangedLines.map(\.path) == ["\(directory)/x.swift"])
+    }
+
+    @Test("a path through a chain of 25 links, which the system follows, names its file")
+    func linkChain() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("App"),
+            withIntermediateDirectories: true
+        )
+        try Data("let a = 1\nlet b = 2\n".utf8).write(to: workspace.appendingPathComponent("App/x.swift"))
+        try (0..<25).forEach { link in
+            try FileManager.default.createSymbolicLink(
+                atPath: workspace.appendingPathComponent("C\(link)").path,
+                withDestinationPath: link == 0 ? "App" : "C\(link - 1)"
+            )
+        }
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(path: "C24/x.swift", line: 2, column: nil, severity: .warning, message: "m")],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["App/x.swift": LineRangeSet([2...2])]),
+            workspace: workspace.path
+        )
+        #expect(matches.onChangedLines.map(\.path) == ["App/x.swift"])
+    }
+}

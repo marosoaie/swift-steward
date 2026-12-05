@@ -68,6 +68,28 @@ package struct ComponentMatcher: Sendable {
         return nil
     }
 
+    /// The components of the first part of `components`, by where it
+    /// ends, that is one of the paths and ends before `limit`: the longest
+    /// that ends there; nil when there's none.
+    package func firstRange(in components: [Substring], endingBefore limit: Int) -> Range<Int>? {
+        var node = 0
+        // Imperative: the automaton's state, a component at a time.
+        for (index, component) in components.enumerated() where index < limit {
+            guard let number = numbers[component] else {
+                node = 0
+                continue
+            }
+            while node != 0, children[node][number] == nil {
+                node = fallbacks[node]
+            }
+            node = children[node][number] ?? 0
+            if longest[node] > 0 {
+                return (index - longest[node] + 1)..<(index + 1)
+            }
+        }
+        return nil
+    }
+
     /// Where the parts of `components` that are paths end, in order: each
     /// component that ends one.
     package func ends(in components: [Substring]) -> [Int] {

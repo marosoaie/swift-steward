@@ -33,11 +33,15 @@ extension Rule {
     /// SonarQube; in the commit, or in the file's copy in the checkout, at
     /// the built commit's path for it, which the tools read and whose line
     /// endings `eol` or `core.autocrlf` can make CR LF. A build log that
-    /// carries a linter's output is matched with a build log's line breaks, so
-    /// read it as that linter's report too; a report built at another commit is
-    /// matched with the checkout's, so run Steward from a checkout of that
-    /// commit. A file the merge base's `.gitattributes` mark `-diff` or
-    /// `binary` has no changed lines, as the base decided.
+    /// carries a linter's output is matched with a build log's line breaks,
+    /// so read it as that linter's report too; a report built at another
+    /// commit is matched with the checkout's, so run Steward from a
+    /// checkout of that commit. A file the merge base's `.gitattributes`
+    /// mark `-diff` or `binary` has no changed lines, as the base decided.
+    /// A submodule the pull request adds or changes is one finding, since
+    /// no diff shows its files' lines: of the kind its most severe
+    /// diagnostic would have, as one in a file kept whole, or a message
+    /// when none is under it.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a

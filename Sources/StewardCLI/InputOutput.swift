@@ -63,13 +63,15 @@ extension ChangedLineNumbers {
 }
 
 /// A diff's changed lines, and the new paths of the files it shows as
-/// binary, which have none, and of the symbolic links it adds or changes,
-/// whose one line is their target, read as
+/// binary, which have none, of the symbolic links it adds or changes,
+/// whose one line is their target, and of the submodules it adds or
+/// changes, whose files' lines it doesn't show, read as
 /// `ChangedLineNumbers(streamingFrom:)` reads the lines.
 struct StreamedChanges {
     var lineNumbers: ChangedLineNumbers
     var binaryPaths: [String]
     var linkPaths: [String]
+    var submodulePaths: [String]
     /// The line breaks git doesn't count in the lines the diff shows on
     /// the new side, by the new path of each file whose lines hold one.
     var lineBreaks: [String: LineBreaks]
@@ -81,15 +83,17 @@ struct StreamedChanges {
         lineNumbers = collector.lineNumbers.changedLineNumbers
         binaryPaths = collector.binaryPaths.sorted()
         linkPaths = collector.linkPaths.sorted()
+        submodulePaths = collector.submodulePaths.sorted()
         lineBreaks = collector.lineBreaks
     }
 
     /// `ChangedLineNumbers.Collector`, given every event, and the new path
-    /// of each binary file and each symbolic link.
+    /// of each binary file, each symbolic link and each submodule.
     private struct Collector: DiffEventConsumer {
         var lineNumbers = ChangedLineNumbers.Collector()
         var binaryPaths: Set<String> = []
         var linkPaths: Set<String> = []
+        var submodulePaths: Set<String> = []
         var lineBreaks: [String: LineBreaks] = [:]
         private var newPath: String?
 
@@ -97,6 +101,9 @@ struct StreamedChanges {
             newPath = header.newPath?.string
             if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
             if header.newMode == .symlink, let path = header.newPath?.string { linkPaths.insert(path) }
+            if header.newMode == .gitlink, header.change != .deleted, let path = header.newPath?.string {
+                submodulePaths.insert(path)
+            }
             lineNumbers.beginFile(header, rawHeader: rawHeader)
         }
 

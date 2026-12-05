@@ -25,7 +25,8 @@ struct Filter: ParsableCommand {
             escape character, or a part that reads as a line number, or a \
             leading colon, is \
             named on standard error, and fails the command \
-            under --fail-on; a sonar report, which is JSON, can name any. \
+            under --fail-on; a sonar report, which is JSON, can name any \
+            when its issues give their project key. \
             A file the diff shows as binary has no lines to match, and a \
             symbolic link it adds or changes puts its target's code at its \
             path, so the diagnostics of either are kept whatever their line, \
@@ -44,7 +45,12 @@ struct Filter: ParsableCommand {
             filter it again with that linter's --tool. The diff doesn't \
             show a checkout's line endings, which `eol` or `core.autocrlf` \
             can make CR LF, so with swiftlint, run it on a checkout whose \
-            endings are the commit's.
+            endings are the commit's. A submodule the diff adds or changes \
+            is named on standard error, with how many diagnostics are under \
+            it: its files' lines aren't in the diff, so they can't be \
+            matched, and they fail --fail-on as kept ones do. Make the diff \
+            with --ignore-submodules=none --submodule=short, so that it \
+            shows each changed submodule.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -155,9 +161,17 @@ struct Filter: ParsableCommand {
         )
         // A changed file a log can't name: its diagnostics can't be matched,
         // so say so rather than print nothing for it. A Sonar report is
-        // JSON, which carries any path.
+        // JSON, which carries any path when its issues give their `project`
+        // key.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
-        writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable)
+        // A submodule's files' lines aren't in the diff: its diagnostics
+        // can't be matched, so say so, and fail on them as on kept ones.
+        let underSubmodules = DiagnosticPathResolver.diagnostics(
+            diagnostics,
+            under: Set(streamed.submodulePaths),
+            repoRoots: repoRoots
+        )
+        writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable, underSubmodules: underSubmodules)
 
         switch format {
         case .json:
@@ -176,20 +190,24 @@ struct Filter: ParsableCommand {
             }
         }
 
-        if let failOn, !unreadable.isEmpty || matched.contains(where: { $0.severity >= failOn }) {
+        let failsUnderSubmodule = underSubmodules.values.joined().contains { diagnostic in
+            failOn.map { diagnostic.severity >= $0 } ?? false
+        }
+        let failsMatched = matched.contains { diagnostic in failOn.map { diagnostic.severity >= $0 } ?? false }
+        if failOn != nil, !unreadable.isEmpty || failsUnderSubmodule || failsMatched {
             throw ExitCode(1)
         }
     }
 
-    /// The repository root's spellings to strip from log paths: as given,
-    /// and with its symbolic links resolved. None without `--repo-root`.
-    private var repoRoots: [String] {
-        repoRoot.map(DiagnosticPathResolver.spellings(of:)) ?? []
-    }
-
     /// Names on standard error each file whose diagnostics are kept
-    /// whatever their line, and each a log can't name.
-    private func writeNotes(about streamed: StreamedChanges, lineBroken: [String], unreadable: [String]) {
+    /// whatever their line, each a log can't name, and each submodule, with
+    /// the diagnostics `underSubmodules` holds under it.
+    private func writeNotes(
+        about streamed: StreamedChanges,
+        lineBroken: [String],
+        unreadable: [String],
+        underSubmodules: [String: [Diagnostic]]
+    ) {
         streamed.binaryPaths.forEach { path in
             writeError(readable("""
                 steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
@@ -214,6 +232,19 @@ struct Filter: ParsableCommand {
                 none of them can be matched to its changed lines
                 """))
         }
+        streamed.submodulePaths.forEach { path in
+            let count = underSubmodules[path]?.count ?? 0
+            writeError(readable("""
+                steward: the diff adds or changes '\(path)' as a submodule, so its changed lines aren't known; \
+                \(count) \(count == 1 ? "diagnostic" : "diagnostics") under it can't be matched
+                """))
+        }
+    }
+
+    /// The repository root's spellings to strip from log paths: as given,
+    /// and with its symbolic links resolved. None without `--repo-root`.
+    private var repoRoots: [String] {
+        repoRoot.map(DiagnosticPathResolver.spellings(of:)) ?? []
     }
 
     /// The paths, from the top level, of `diagnostics` that go through one

@@ -112,6 +112,14 @@ public struct GitChanges: Sendable, Equatable {
             .union(linksWithoutModeLines)
     }
 
+    /// The head paths of the submodules the pull request adds or changes,
+    /// whose files' lines no diff here shows.
+    var changedSubmodules: Set<String> {
+        Set(diff.files.compactMap { file in
+            file.header.newMode == .gitlink && file.header.change != .deleted ? file.header.newPath?.string : nil
+        })
+    }
+
     /// The head paths of the files whose every line counts as changed:
     /// the ones the pull request adds, and the ones the diff shows as
     /// binary for what they hold, whose changed lines aren't known.

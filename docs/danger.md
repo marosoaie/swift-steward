@@ -1386,7 +1386,7 @@ builds and tests it against the pull request's own code, in two jobs
 that aren't required checks (47); it has three example rules (48) and
 the diagnostics rule commented out (49); and the quickstart leads with
 the Action's workflow (50) and keys the raw workflow's cache on
-`swift --version` too (51).
+`swift --version` too (51; the cache was dropped on 2026-12-05).
 
 ### The Action (decision 3, decided 2026-10-26)
 
@@ -1697,7 +1697,9 @@ views, for the maintainer to overturn in review.
 51. **The raw workflow's cache (S8). Answered 2026-10-27: keyed on
     `swift --version` too.** The `swift:6.2` tag moves across patch
     releases, so a key on `Package.resolved` alone would restore modules
-    another compiler built.
+    another compiler built. **Since 2026-12-05:** the raw workflow has no
+    cache, as steward-action's main branch keeps none
+    ([steward-action#19](https://github.com/marosoaie/steward-action/pull/19)).
 52. **Which rules each repository gets (S8). Answered 2026-10-28: rules
     that each enforce a line of the repository's AGENTS.md, as built**
     ("can you go with the recommended answers and continue?", for all
@@ -2076,6 +2078,36 @@ views, for the maintainer to overturn in review.
      come to more than 64 MiB, those past it are kept whole. Head copies
      are read a batch at a time until 64 MiB have been read, and a file
      past that is judged by the lines its diff shows.
+108. **Submodules. Decided 2026-12-05.** A submodule the pull request
+     adds or changes puts code under its path whose lines no diff here
+     shows, so its diagnostics can't be matched to changed lines. The
+     built-in rule gives one finding for each such submodule, of the
+     kind its most severe diagnostic would have in a file kept whole
+     (question 106): a failure at or above the rule's severity, below
+     it a warning for a warning and a message for a note, and a message
+     when no report has a diagnostic under it. Keeping each diagnostic,
+     as for a changed directory link, was considered and left out: a
+     bumped vendor tree would report every warning it holds. `steward
+     filter` names each such submodule on standard error, with how many
+     diagnostics are under it, and fails `--fail-on` on them as on kept
+     ones. A diagnostic counts as under a submodule when its path, as
+     written from the root or the top level, starts with the submodule's
+     and no `..` after that climbs out of it, or when its file in the
+     checkout is under it, its links followed
+     and in whatever case the volume reads; a path the system can't
+     follow there, through a directory that isn't there, or past its
+     length limit as written or once its links are followed, is read
+     lexically first. A path that names no file in
+     the checkout is read lexically: absolute under a root, it counts
+     when it starts with the submodule's from the root; relative, or
+     absolute under no root, also when the submodule's path is part of
+     it, with something after it, as another checkout's path is read.
+     Through a link, or in another case, such a path counts once the
+     file is there. The diff
+     must show submodules: `git diff` with `--ignore-submodules=none
+     --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
+     `diff.ignoreSubmodules`, `submodule.<name>.ignore` or
+     `diff.submodule` setting, can leave a submodule out.
 
 ## Checks
 
