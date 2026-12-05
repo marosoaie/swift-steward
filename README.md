@@ -317,6 +317,13 @@ let kept = DiagnosticMatcher.match(
   case-insensitive volume, matches nothing, and a link the diff only
   renames, which has no mode line, isn't known as one. The diagnostics
   rule reads the checkout, and finds each of these.
+- A submodule the diff adds or changes puts code under its path whose
+  lines no diff here shows, so its diagnostics can't be matched. Each
+  such submodule is named on standard error, with how many diagnostics
+  are under it, and they fail `--fail-on` as kept ones do. The
+  diagnostics rule gives one finding for each, of the kind its most
+  severe diagnostic would have in a file kept whole, or a message when
+  no report has one under it.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line

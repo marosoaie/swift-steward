@@ -33,7 +33,10 @@ struct Filter: ParsableCommand {
             under such a link, read from --repo-root or the top level as \
             written. The command can't see the checkout, so it follows no \
             link, and knows none the diff only renames, which has no mode \
-            line.
+            line. A submodule the diff adds or changes is named on standard \
+            error, with how many diagnostics are under it: its files' lines \
+            aren't in the diff, so they can't be matched, and they fail \
+            --fail-on as kept ones do.
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
@@ -130,24 +133,14 @@ struct Filter: ParsableCommand {
         // so say so rather than print nothing for it. A Sonar report is
         // JSON, which carries any path.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
-        streamed.binaryPaths.forEach { path in
-            writeError(readable("""
-                steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
-                its diagnostics are kept whatever their line
-                """))
-        }
-        streamed.linkPaths.forEach { path in
-            writeError(readable("""
-                steward: the diff adds or changes '\(path)' as a symbolic link; \
-                its diagnostics, and those of paths under it, are kept whatever their line
-                """))
-        }
-        unreadable.forEach { path in
-            writeError(readable("""
-                steward: a log can't name '\(path)' so that its diagnostics are found; \
-                none of them can be matched to its changed lines
-                """))
-        }
+        // A submodule's files' lines aren't in the diff: its diagnostics
+        // can't be matched, so say so, and fail on them as on kept ones.
+        let underSubmodules = DiagnosticPathResolver.diagnostics(
+            diagnostics,
+            under: Set(streamed.submodulePaths),
+            repoRoots: repoRoots
+        )
+        writeNotes(about: streamed, unreadable: unreadable, underSubmodules: underSubmodules)
 
         switch format {
         case .json:
@@ -166,8 +159,47 @@ struct Filter: ParsableCommand {
             }
         }
 
-        if let failOn, !unreadable.isEmpty || matched.contains(where: { $0.severity >= failOn }) {
+        let failsUnderSubmodule = underSubmodules.values.joined().contains { diagnostic in
+            failOn.map { diagnostic.severity >= $0 } ?? false
+        }
+        let failsMatched = matched.contains { diagnostic in failOn.map { diagnostic.severity >= $0 } ?? false }
+        if failOn != nil, !unreadable.isEmpty || failsUnderSubmodule || failsMatched {
             throw ExitCode(1)
+        }
+    }
+
+    /// Names on standard error each file whose diagnostics are kept
+    /// whatever their line, each a log can't name, and each submodule, with
+    /// the diagnostics `underSubmodules` holds under it.
+    private func writeNotes(
+        about streamed: StreamedChanges,
+        unreadable: [String],
+        underSubmodules: [String: [Diagnostic]]
+    ) {
+        streamed.binaryPaths.forEach { path in
+            writeError(readable("""
+                steward: the diff shows '\(path)' as binary, so its changed lines aren't known; \
+                its diagnostics are kept whatever their line
+                """))
+        }
+        streamed.linkPaths.forEach { path in
+            writeError(readable("""
+                steward: the diff adds or changes '\(path)' as a symbolic link; \
+                its diagnostics, and those of paths under it, are kept whatever their line
+                """))
+        }
+        unreadable.forEach { path in
+            writeError(readable("""
+                steward: a log can't name '\(path)' so that its diagnostics are found; \
+                none of them can be matched to its changed lines
+                """))
+        }
+        streamed.submodulePaths.forEach { path in
+            let count = underSubmodules[path]?.count ?? 0
+            writeError(readable("""
+                steward: the diff adds or changes '\(path)' as a submodule, so its changed lines aren't known; \
+                \(count) \(count == 1 ? "diagnostic" : "diagnostics") under it can't be matched
+                """))
         }
     }
 

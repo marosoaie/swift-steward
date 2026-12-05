@@ -2026,6 +2026,20 @@ views, for the maintainer to overturn in review.
      lines was considered and left out: it would show on every pull
      request that touches a file with old warnings; the count is in the
      log instead.
+108. **Submodules. Decided 2026-12-05.** A submodule the pull request
+     adds or changes puts code under its path whose lines no diff here
+     shows, so its diagnostics can't be matched to changed lines. The
+     built-in rule gives one finding for each such submodule, of the
+     kind its most severe diagnostic would have in a file kept whole
+     (question 106): a failure at or above the rule's severity, below
+     it a warning for a warning and a message for a note, and a message
+     when no report has a diagnostic under it. Keeping each diagnostic,
+     as for a changed directory link, was considered and left out: a
+     bumped vendor tree would report every warning it holds. `steward
+     filter` names each such submodule on standard error, with how many
+     diagnostics are under it, and fails `--fail-on` on them as on kept
+     ones. A diagnostic counts as under a submodule when its path, read
+     as written from the root or the top level, starts with it.
 
 ## Checks
 
