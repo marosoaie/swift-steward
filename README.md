@@ -231,7 +231,10 @@ steward filter sonar.json --diff pr.diff --tool sonar --format github
 
 (Drop `pullRequest=` when you only analyze branches.) Issue paths are
 relative to `sonar.projectBaseDir`; the usual suffix matching resolves them
-when that is the repo root. Past 500 issues the API pages (`&p=2`, …) —
+when that is the repo root. An issue's path is what follows its `project`
+key in its `component`; in a report you build yourself without `project`,
+a `:` in a file's first directory reads as part of the key. Past 500
+issues the API pages (`&p=2`, …) —
 merge pages with `jq -s '[.[].issues[]]' page*.json`, a shape the parser
 also accepts.
 

@@ -12,6 +12,7 @@ struct SonarReportParserTests {
           "key": "a1",
           "rule": "swift:S1481",
           "severity": "MINOR",
+          "project": "my-org:my-project",
           "component": "my-org:my-project:Sources/App/Foo.swift",
           "line": 42,
           "textRange": { "startLine": 42, "endLine": 42, "startOffset": 8, "endOffset": 14 },
@@ -21,6 +22,7 @@ struct SonarReportParserTests {
           "key": "a2",
           "rule": "swift:S2068",
           "severity": "BLOCKER",
+          "project": "my-org:my-project",
           "component": "my-org:my-project:Sources/App/Secrets.swift",
           "line": 7,
           "message": "Review this hardcoded credential"
@@ -29,6 +31,7 @@ struct SonarReportParserTests {
           "key": "a3",
           "rule": "swift:S1135",
           "severity": "INFO",
+          "project": "my-org:my-project",
           "component": "my-org:my-project:Sources/App/Foo.swift",
           "line": 3,
           "message": "Complete the task associated to this TODO"
@@ -37,6 +40,7 @@ struct SonarReportParserTests {
           "key": "file-level",
           "rule": "swift:S104",
           "severity": "MAJOR",
+          "project": "my-org:my-project",
           "component": "my-org:my-project:Sources/App/Huge.swift",
           "message": "File has too many lines"
         },
@@ -44,6 +48,7 @@ struct SonarReportParserTests {
           "key": "already-fixed",
           "rule": "swift:S1481",
           "severity": "MAJOR",
+          "project": "my-org:my-project",
           "component": "my-org:my-project:Sources/App/Foo.swift",
           "line": 99,
           "resolution": "FIXED",
@@ -139,6 +144,66 @@ struct SonarReportParserTests {
         }
         """
         #expect(SonarReportParser.diagnostics(in: report).count == 1)
+    }
+
+    @Test(
+        "an issue's project key, colons and all, is stripped from its component, leaving the path's own colons",
+        arguments: [
+            ("my-org:app", "my-org:app:Sources/a:b.swift", "Sources/a:b.swift"),
+            ("my-org:app", "my-org:app:a:b.swift", "a:b.swift"),
+            ("app", "app:dir:x/File.swift", "dir:x/File.swift"),
+            ("app", "app:Sources/File.swift", "Sources/File.swift"),
+        ]
+    )
+    func projectKey(project: String, component: String, path: String) {
+        let report = """
+            [ { "project": "\(project)", "component": "\(component)", "line": 1, "severity": "BLOCKER" } ]
+            """
+        #expect(SonarReportParser.diagnostics(in: report).map(\.path) == [path])
+    }
+
+    @Test(
+        """
+        without a project key, a path with a `/` follows the last `:` before it, \
+        and a top-level one is read at every `:`, longest first
+        """,
+        arguments: [
+            ("app:Sources/a:b.swift", ["Sources/a:b.swift"]),
+            ("my-org:app:Sources/a:b.swift", ["Sources/a:b.swift"]),
+            ("Sources/a:b.swift", ["Sources/a:b.swift"]),
+            // A first directory with a `:` reads as part of the key.
+            ("app:dir:x/File.swift", ["x/File.swift"]),
+            ("app:a:b.swift", ["a:b.swift", "b.swift"]),
+            ("my-org:app:a:b.swift", ["app:a:b.swift", "a:b.swift", "b.swift"]),
+        ]
+    )
+    func withoutProjectKey(component: String, paths: [String]) {
+        let report = """
+            [ { "component": "\(component)", "line": 1, "severity": "BLOCKER", "message": "m" } ]
+            """
+        let diagnostics = SonarReportParser.diagnostics(in: report)
+        #expect(diagnostics.map(\.path) == paths)
+        #expect(diagnostics.allSatisfy { $0.severity == .error && $0.line == 1 && $0.message == "m" })
+    }
+
+    @Test(
+        "a project key the component doesn't start with, or an empty one, reads as none",
+        arguments: [("other", "app:a:b.swift"), ("", "my-org:app:Sources/a:b.swift"), ("app:a", "app:ab.swift")]
+    )
+    func unusableProjectKey(project: String, component: String) {
+        let withKey = #"[ { "project": "\#(project)", "component": "\#(component)", "line": 1 } ]"#
+        let withoutKey = #"[ { "component": "\#(component)", "line": 1 } ]"#
+        #expect(SonarReportParser.diagnostics(in: withKey) == SonarReportParser.diagnostics(in: withoutKey))
+    }
+
+    @Test("a key has at most 400 characters, so a long run of colons gives only the paths such a key leaves")
+    func longRunOfColons() {
+        let component = String(repeating: "a:", count: 10_000) + "File.swift"
+        let report = #"[ { "component": "\#(component)", "line": 1 } ]"#
+        let paths = SonarReportParser.diagnostics(in: report).map(\.path)
+        #expect(paths.count == 200)
+        #expect(paths.first == String(component.dropFirst(2)))
+        #expect(paths.last == String(component.dropFirst(400)))
     }
 
     @Test("chunked input parses identically", arguments: [1, 7, 4096])

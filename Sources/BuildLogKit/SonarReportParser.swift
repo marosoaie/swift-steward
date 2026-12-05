@@ -10,11 +10,20 @@ import Foundation
 /// findings without a line number, and issues carrying a `resolution`
 /// (fetch with `resolved=false` to avoid downloading those at all).
 ///
-/// Issue paths come from `component` (`projectKey:relative/path`); project
-/// keys may contain `:` but never `/`, so the path is taken after the last
-/// `:`. Paths are relative to `sonar.projectBaseDir` — when that is not the
-/// repository root, the matcher's suffix matching usually still resolves
-/// them.
+/// Issue paths come from `component` (`projectKey:relative/path`), and
+/// either part may contain `:`. An issue that gives its `project` key, as
+/// the API's issues do, has the path that follows that key and its `:`.
+/// Otherwise, or when the component doesn't start with that key, the key
+/// ends at the last `:` before the path's first `/`, since keys have no
+/// `/`; so without the `project` key, a `:` in a path's first directory
+/// reads as part of the key. A path with no `/` names a file at the top
+/// level, whose own `:`s can't be told from the key's, so the issue gives
+/// one diagnostic for each `:` that a key, at most 400 characters long,
+/// can end at, longest path first. Having no `/`, each can only name a
+/// file at the top level, so the file's own lands and the rest land
+/// nowhere, unless a top-level file is named like one of them. Paths are
+/// relative to `sonar.projectBaseDir` — when that is not the repository
+/// root, the matcher's suffix matching usually still resolves them.
 public struct SonarReportParser: LogParsing, Sendable {
     private var buffer: [UInt8] = []
 
@@ -26,7 +35,7 @@ public struct SonarReportParser: LogParsing, Sendable {
         buffer.append(contentsOf: chunk)
     }
 
-    /// Decodes the report and returns its issues, in its order.
+    /// Decodes the report and returns its issues' diagnostics, in its order.
     public mutating func finalize() -> [Diagnostic] {
         defer { buffer.removeAll(keepingCapacity: false) }
         let data = Data(buffer)
@@ -38,7 +47,7 @@ public struct SonarReportParser: LogParsing, Sendable {
             ?? []
         var seen = Set<Diagnostic>()
         return issues
-            .compactMap(\.diagnostic)
+            .flatMap(\.diagnostics)
             .filter { seen.insert($0).inserted }
     }
 
@@ -59,23 +68,46 @@ public struct SonarReportParser: LogParsing, Sendable {
         var rule: String?
         var severity: String?
         var component: String
+        var project: String?
         var line: Int?
         var message: String?
         var resolution: String?
         var textRange: TextRange?
         var impacts: [Impact]?
 
-        var diagnostic: Diagnostic? {
-            guard resolution == nil, let line = line ?? textRange?.startLine else { return nil }
-            let path = component.split(separator: ":").last.map(String.init) ?? component
-            return Diagnostic(
-                path: path,
-                line: line,
-                column: column,
-                severity: mappedSeverity,
-                message: message ?? rule ?? "SonarQube issue",
-                rule: rule
-            )
+        var diagnostics: [Diagnostic] {
+            guard resolution == nil, let line = line ?? textRange?.startLine else { return [] }
+            return paths.map { path in
+                Diagnostic(
+                    path: path,
+                    line: line,
+                    column: column,
+                    severity: mappedSeverity,
+                    message: message ?? rule ?? "SonarQube issue",
+                    rule: rule
+                )
+            }
+        }
+
+        /// The paths `component` can name, as the type's documentation
+        /// reads them. Scalars, not `Character`s: a `:` that a combining
+        /// mark follows still separates.
+        private var paths: [String] {
+            let scalars = component.unicodeScalars
+            if let project, !project.isEmpty, scalars.starts(with: (project + ":").unicodeScalars) {
+                return [String(Substring(scalars.dropFirst(project.unicodeScalars.count + 1)))]
+            }
+            // SonarQube's longest key, and the `:` after it, bound how many
+            // paths a long run of colons gives.
+            let keyEnds = scalars.prefix(401).prefix { $0 != "/" }.indices.filter { scalars[$0] == ":" }
+            let paths = keyEnds
+                .map { String(Substring(scalars[scalars.index(after: $0)...])) }
+                .filter { !$0.isEmpty }
+            // A reading with no `/` can only name a top-level file; a
+            // longer reading of a path with a `/` would land on every
+            // changed file it ends with.
+            if scalars.contains("/"), let path = paths.last { return [path] }
+            return paths.isEmpty ? [component] : paths
         }
 
         /// The 1-based column of the issue's 0-based start offset; nil when
