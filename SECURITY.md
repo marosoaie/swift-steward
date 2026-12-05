@@ -40,6 +40,11 @@ its build decide its check. The
 [quickstart's security model](docs/quickstart.md#security-model) says
 what that means for branch protection and tokens.
 
+Diagnostics are matched at the line their tool's log gives, not at one
+read from the source: where a file sets the lines a compiler reports,
+with Swift's `#sourceLocation` or C's `#line`, those are the lines
+`steward filter` and the diagnostics rule match.
+
 ## What counts as a vulnerability
 
 Please report privately any input, such as a diff, a log, or a pull

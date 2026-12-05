@@ -261,6 +261,11 @@ how it reads it:
   through a link, or names it in another case on a case-insensitive
   volume, matches nothing. The diagnostics rule, in a Dangerfile, reads
   the checkout and finds those.
+- The step matches each diagnostic at the line its log gives, the line
+  the tool reports, not one it reads in the source. Where a file sets the
+  lines a compiler reports for the code after it, with Swift's
+  `#sourceLocation` or C's `#line`, those are the lines matched. The
+  diagnostics rule matches the same way.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)
