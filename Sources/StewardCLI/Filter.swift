@@ -113,7 +113,8 @@ struct Filter: ParsableCommand {
         )
         // A changed file a log can't name: its diagnostics can't be matched,
         // so say so rather than print nothing for it. A Sonar report is
-        // JSON, which carries any path.
+        // JSON, which carries any path when its issues give their `project`
+        // key.
         let unreadable = tool == .sonar ? [] : changes.sortedPaths.filter(DiagnosticPathResolver.isUnreadableInLogs)
         unreadable.forEach { path in
             writeError(readable("""
