@@ -83,7 +83,7 @@ extension DiagnosticsRuleTests {
     }()
 
     @Test("a diagnostic under a changed submodule counts however its path is spelled", arguments: [
-        "climb", "other checkout", "absolute link", "relative link", "case",
+        "link out of it", "climb", "other checkout", "absolute link", "relative link", "case",
     ])
     func submoduleSpellings(spelling: String) async throws {
         let reports = try Reports()
@@ -98,7 +98,18 @@ extension DiagnosticsRuleTests {
             atPath: workspace.appendingPathComponent("Alias").path,
             withDestinationPath: "Sources/vendor"
         )
+        // A link in the submodule to a file outside it.
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Other"),
+            withIntermediateDirectories: true
+        )
+        try Data("let o = 1\nlet p = 2\n".utf8).write(to: workspace.appendingPathComponent("Other/o.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/vendor/l.swift").path,
+            withDestinationPath: "../../Other/o.swift"
+        )
         let paths = [
+            "link out of it": "\(workspace.path)/Sources/vendor/l.swift",
             "climb": "\(workspace.path)/../\(workspace.lastPathComponent)/Sources/vendor/s.swift",
             "other checkout": "/elsewhere/ci/Sources/vendor/s.swift",
             "absolute link": "\(workspace.path)/Alias/s.swift",
@@ -116,7 +127,10 @@ extension DiagnosticsRuleTests {
 
     @Test(
         "a diagnostic outside a changed submodule doesn't count under it, though its path holds the submodule's",
-        arguments: ["in the checkout", "relative, in the checkout", "under a root that holds it"]
+        arguments: [
+            "in the checkout", "relative, in the checkout", "under a root that holds it",
+            "with the submodule's directory missing",
+        ]
     )
     func submoduleNamedOutside(place: String) async throws {
         let reports = try Reports()
@@ -125,15 +139,18 @@ extension DiagnosticsRuleTests {
         let workspace = reports.directory.appendingPathComponent("Sources/vendor/checkout")
         let other = workspace.appendingPathComponent("Packages/K/Sources/vendor")
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(
-            at: workspace.appendingPathComponent("Sources/vendor"),
-            withIntermediateDirectories: true
-        )
+        if place != "with the submodule's directory missing" {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent("Sources/vendor"),
+                withIntermediateDirectories: true
+            )
+        }
         try Data("let y = 1\n".utf8).write(to: other.appendingPathComponent("y.swift"))
         let paths = [
             "in the checkout": "\(workspace.path)/Packages/K/Sources/vendor/y.swift",
             "relative, in the checkout": "Packages/K/Sources/vendor/y.swift",
             "under a root that holds it": "\(workspace.path)/Gone.swift",
+            "with the submodule's directory missing": "\(workspace.path)/Packages/K/Sources/vendor/y.swift",
         ]
         let logPath = try #require(paths[place])
         let context = try Context.fixture(diff: Self.submoduleDiff(isAdded: false), workspace: workspace.path)
@@ -178,5 +195,50 @@ extension DiagnosticsRuleTests {
         #expect(withSubmodule < plain * 5 + .seconds(1), "\(withSubmodule) against \(plain)")
         #expect(unchanged.isEmpty)
         #expect(findings.map(\.kind) == [.message])
+    }
+
+    @Test("a log that names many directories deep in the checkout takes about as long with submodules at many depths")
+    func submodulesAtManyDepths() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = reports.directory.appendingPathComponent("checkout")
+        let chain = (1...100).map { Array(repeating: "a", count: $0).joined(separator: "/") }
+        let submodules = chain.map { $0 + "/s" }
+        let files = (0..<1_000).map { "\(chain[99])/x\($0)/f.swift" }
+        try (submodules + files.map { ($0 as NSString).deletingLastPathComponent }).forEach { path in
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(path),
+                withIntermediateDirectories: true
+            )
+        }
+        try files.forEach { try Data().write(to: workspace.appendingPathComponent($0)) }
+        let diff = submodules.map { path in
+            """
+            diff --git a/\(path) b/\(path)
+            index 1111111..2222222 160000
+            --- a/\(path)
+            +++ b/\(path)
+            @@ -1 +1 @@
+            -Subproject commit 1111111111111111111111111111111111111111
+            +Subproject commit 2222222222222222222222222222222222222222
+
+            """
+        }
+        .joined()
+        let log = try reports.write(files.map { "\(workspace.path)/\($0):1:1: warning: w\n" }.joined(), to: "build.log")
+        let clock = ContinuousClock()
+        let time = { (diff: String) in
+            let context = try Context.fixture(diff: diff, workspace: workspace.path)
+            let start = clock.now
+            let (findings, _) = try await self.run([.xcodebuild(log)], failingOn: .warning, in: context)
+            return (findings, clock.now - start)
+        }
+
+        let (_, plain) = try await time("")
+        let (findings, withSubmodules) = try await time(diff)
+        // It took over ten times as long when each directory was asked at
+        // every submodule's depth.
+        #expect(withSubmodules < plain * 5 + .seconds(1), "\(withSubmodules) against \(plain)")
+        #expect(findings.map(\.kind) == Array(repeating: .message, count: 100))
     }
 }

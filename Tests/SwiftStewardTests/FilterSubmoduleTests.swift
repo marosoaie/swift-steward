@@ -83,4 +83,16 @@ struct FilterSubmoduleTests {
 
             """)
     }
+
+    @Test("a path from the top level that doesn't climb out of it counts only when it starts with the submodule's")
+    func submoduleFromTopLevel() throws {
+        let result = try filter(
+            isAdded: false,
+            log: "/ci/Packages/K/Sources/vendor/y.swift:2:6: warning: elsewhere\n"
+                + "Packages/K/Sources/vendor/z.swift:3:1: warning: elsewhere\n"
+                + "/ci/../ci/Sources/vendor/s.swift:2:6: warning: in the submodule\n",
+            exitCode: 1
+        )
+        #expect(result.error.hasSuffix("1 diagnostic under it can't be matched\n"), "\(result.error)")
+    }
 }

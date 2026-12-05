@@ -2038,13 +2038,15 @@ views, for the maintainer to overturn in review.
      bumped vendor tree would report every warning it holds. `steward
      filter` names each such submodule on standard error, with how many
      diagnostics are under it, and fails `--fail-on` on them as on kept
-     ones. A diagnostic of a file the checkout has counts as under a
-     submodule when that file is, its links followed and whatever case
-     the volume reads. One whose path names no file in the checkout
-     counts when its path, from the root or the top level, starts with
-     the submodule's; or when the submodule's path is part of what
-     follows the root, or of an absolute path under no root, with
-     something after it, as another checkout's path is read. The diff
+     ones. A diagnostic counts as under a submodule when its path, from
+     the root or the top level, starts with the submodule's, or when its
+     file in the checkout is under it, its links followed and in
+     whatever case the volume reads. A path that names no file in the
+     checkout and is absolute under no root, or climbs out of the top
+     level, also counts when the submodule's path is part of it, with
+     something after it, as another checkout's path is read. A path that
+     names no file in the checkout is read as written: through a link,
+     or in another case, it counts once the file is there. The diff
      must show submodules: `git diff` with `--ignore-submodules=none
      --submodule=short`, since a `.gitmodules` entry's `ignore` or a
      `diff.submodule` setting can leave a submodule out.

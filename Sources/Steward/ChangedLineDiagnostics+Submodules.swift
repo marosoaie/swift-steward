@@ -49,40 +49,45 @@ extension ChangedLineDiagnostics {
     /// spelling the volume takes for it counts; under none; or absent, for
     /// a file the checkout doesn't have. Git keeps no path past a link, so
     /// a directory with its links followed can be a submodule only at the
-    /// depth of the submodule's path. What each directory is under is
-    /// found once, however many of its files a log names.
+    /// depth of the submodule's path. Each directory is placed once,
+    /// however many files in it, or in directories in it, a log names.
     static func submodulePlaces(
         of diagnostics: [Diagnostic],
         in submodules: Set<String>,
         workspace: String
     ) -> [String: DiagnosticPathResolver.CheckoutPlace] {
+        guard !submodules.isEmpty else { return [:] }
         let root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
         let identities = Dictionary(submodules.compactMap { path in
             identity(at: root + "/" + path).map { ($0, path) }
         }) { first, _ in first }
-        guard !identities.isEmpty else { return [:] }
-        // Deepest first, so that the innermost directory answers.
-        let depths = Set(submodules.map { DiagnosticPathResolver.components(of: $0).count }).sorted(by: >)
+        let depths = Set(identities.values.map { DiagnosticPathResolver.components(of: $0).count })
         let realPath = realPathInCheckout(at: workspace)
-        var underDirectory: [String: String?] = [:]
-        // Imperative: each directory's answer is kept for the next file in it.
+        // What each directory placed so far is under, by its path.
+        var placed: [String: String?] = [:]
+        // Imperative: up from a file's directory to the first placed, then
+        // down again, placing each.
         return Set(diagnostics.compactMap(\.path)).reduce(into: [:]) { places, logPath in
             guard let real = realPath(logPath) else {
                 places[logPath] = .absent
                 return
             }
             let components = DiagnosticPathResolver.components(of: real).dropLast()
-            let directory = components.joined(separator: "/")
-            let submodule: String? = if let known = underDirectory[directory] {
-                known
-            } else {
-                depths.lazy.filter { $0 <= components.count }.compactMap { depth in
-                    let directory = root + "/" + components.prefix(depth).joined(separator: "/")
-                    return identity(at: directory).flatMap { identities[$0] }
+            var unplaced: [(depth: Int, path: String)] = []
+            var submodule: String?
+            for depth in stride(from: components.count, to: 0, by: -1) {
+                let path = components.prefix(depth).joined(separator: "/")
+                if let known = placed[path] {
+                    submodule = known
+                    break
                 }
-                .first
+                unplaced.append((depth, path))
             }
-            underDirectory[directory] = submodule
+            for (depth, path) in unplaced.reversed() {
+                submodule = submodule ?? (depths.contains(depth) ? identity(at: root + "/" + path) : nil)
+                    .flatMap { identities[$0] }
+                placed[path] = submodule
+            }
             places[logPath] = submodule.map { .under($0) } ?? .underNone
         }
     }

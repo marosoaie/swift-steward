@@ -12,14 +12,14 @@ extension DiagnosticPathResolver {
     }
 
     /// The diagnostics among `diagnostics` whose paths are under one of
-    /// `directories`, by that directory. A path is read first by
-    /// `inCheckout`, when one is given, which places a file the checkout
-    /// has, its links followed. A path naming none is read from the top
-    /// level, under one of `repoRoots` or relative, when it starts with a
-    /// directory, on component boundaries; and otherwise, as another
-    /// checkout's path is read, when a directory is part of what follows
-    /// the root, or of an absolute path under none, on component
-    /// boundaries, with something after it.
+    /// `directories`, by that directory. A path is under one when, read
+    /// from the top level, under one of `repoRoots` or relative, it starts
+    /// with it, on component boundaries; or when `inCheckout`, when one is
+    /// given, places its file under one, its links followed. A path naming
+    /// no file in the checkout that is absolute under no root, or climbs
+    /// out of the top level, is read as another checkout's path is: under
+    /// a directory that is part of it, on component boundaries, with
+    /// something after it.
     package static func diagnostics(
         _ diagnostics: [Diagnostic],
         under directories: Set<String>,
@@ -40,14 +40,18 @@ extension DiagnosticPathResolver {
                 .map { components[$0].joined(separator: "/") }
         }
         let directory = { (path: String) -> String? in
+            let fromRoot = resolver.pathFromRoot(of: path)
+            if let directory = fromRoot.flatMap(starting) { return directory }
             switch inCheckout?(path) ?? .absent {
             case .under(let directory):
                 return directory
             case .underNone:
                 return nil
             case .absent:
-                let fromRoot = resolver.pathFromRoot(of: path)
-                return fromRoot.flatMap(starting) ?? anywhere(fromRoot ?? path)
+                // From the top level, a path names its file, unless it
+                // climbs out of it first.
+                guard let fromRoot else { return anywhere(path) }
+                return components(of: normalized(fromRoot)).first == ".." ? anywhere(fromRoot) : nil
             }
         }
         return Dictionary(grouping: diagnostics.compactMap { diagnostic -> (String, Diagnostic)? in
