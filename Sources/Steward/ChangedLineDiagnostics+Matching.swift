@@ -334,7 +334,10 @@ extension ChangedLineDiagnostics {
         let resolved = directory.resolvingSymlinksInPath().path
         let root = resolved.hasSuffix("/") ? resolved : resolved + "/"
         return { logPath in
-            let real = URL(fileURLWithPath: logPath, relativeTo: directory).resolvingSymlinksInPath().path
+            // Joined as text: a URL relative to the directory takes each
+            // `..` before it follows a link.
+            let joined = logPath.hasPrefix("/") ? logPath : directory.path + "/" + logPath
+            let real = URL(fileURLWithPath: joined).resolvingSymlinksInPath().path
             guard real.hasPrefix(root), real.count > root.count, FileManager.default.fileExists(atPath: real) else {
                 return nil
             }

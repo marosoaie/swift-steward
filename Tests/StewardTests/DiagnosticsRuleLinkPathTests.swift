@@ -229,3 +229,29 @@ struct DiagnosticsRuleLinkPathTests {
         return FileManager.default.fileExists(atPath: name.path.uppercased())
     }()
 }
+
+extension DiagnosticsRuleLinkPathTests {
+    @Test("a relative path with `..` after a link is read as the system reads it, from the link's target")
+    func relativeDotDotAfterLink() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("App/deep"),
+            withIntermediateDirectories: true
+        )
+        try Data("let s = 1\n".utf8).write(to: workspace.appendingPathComponent("App/s.swift"))
+        // The file a lexical reading of the path names, untouched.
+        try Data("let s = 1\n".utf8).write(to: workspace.appendingPathComponent("s.swift"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("DL").path,
+            withDestinationPath: "App/deep"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(path: "DL/../s.swift", line: 1, column: nil, severity: .warning, message: "m")],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["App/s.swift": LineRangeSet([1...1])]),
+            workspace: workspace.path
+        )
+        #expect(matches.onChangedLines.map(\.path) == ["App/s.swift"])
+    }
+}

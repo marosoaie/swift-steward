@@ -2039,8 +2039,9 @@ views, for the maintainer to overturn in review.
      filter` names each such submodule on standard error, with how many
      diagnostics are under it, and fails `--fail-on` on them as on kept
      ones. A diagnostic counts as under a submodule when its path, as
-     written from the root or the top level, starts with the submodule's,
-     or when its file in the checkout is under it, its links followed
+     written from the root or the top level, starts with the submodule's
+     and no `..` after that climbs out of it, or when its file in the
+     checkout is under it, its links followed
      and in whatever case the volume reads. A path that names no file in
      the checkout is read lexically: absolute under a root, it counts
      when it starts with the submodule's from the root; relative, or

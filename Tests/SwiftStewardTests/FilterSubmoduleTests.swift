@@ -91,6 +91,7 @@ struct FilterSubmoduleTests {
             log: "/ci/Packages/K/Sources/vendor/y.swift:2:6: warning: elsewhere\n"
                 + "/ci/../ci/Packages/K/Sources/vendor/y.swift:3:1: warning: elsewhere\n"
                 + "/ci/../ci/Sources/vendor/s.swift:2:6: warning: in the submodule\n"
+                + "/ci/Sources/vendor/../App/x.h:2:6: warning: out of it\n"
                 + "ci/Sources/vendor/t.swift:2:6: warning: in the submodule, from above the checkout\n"
                 + "ci/Sources/vendor/u.swift:2:6: warning: in the submodule, from above the checkout\n",
             exitCode: 1

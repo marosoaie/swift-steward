@@ -14,7 +14,8 @@ extension DiagnosticPathResolver {
     /// The diagnostics among `diagnostics` whose paths are under one of
     /// `directories`, by that directory. A path is under one when, read as
     /// written from the top level, under one of `repoRoots` or relative,
-    /// its `..` kept, it starts with it, on component boundaries; or when
+    /// its `..` kept, it starts with it, on component boundaries, and no
+    /// `..` after it climbs out of it; or when
     /// `inCheckout`, when one is given, places its file under one, its
     /// links followed. A path naming no file in the checkout is read
     /// lexically: absolute under a root, from the top level, when it starts
@@ -33,7 +34,14 @@ extension DiagnosticPathResolver {
         let starting = { (path: String) -> String? in
             let components = components(of: path)
             guard let length = matcher.prefixLength(in: components), length < components.count else { return nil }
-            return components.prefix(length).joined(separator: "/")
+            // A directory here is no link, so a `..` that climbs out of it
+            // leaves it.
+            let lowest = components[length...].reduce((depth: 0, lowest: 0)) { walk, component in
+                let depth = walk.depth + (component == ".." ? -1 : 1)
+                return (depth, Swift.min(walk.lowest, depth))
+            }
+            .lowest
+            return lowest < 0 ? nil : components.prefix(length).joined(separator: "/")
         }
         let anywhere = { (path: String) -> String? in
             let components = components(of: path)
