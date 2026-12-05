@@ -114,7 +114,7 @@ extension DiagnosticsRuleLinkPathTests {
             links: ["Sources/gen2"]
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" }.sorted() == [
-            "Sources/payload.txt:2", "Sources/payload.txt:3", "Sources/payload.txt:4",
+            "Sources/gen2/../payload.txt:2", "Sources/gen2/../payload.txt:3", "Sources/gen2/../payload.txt:4",
         ])
     }
 
@@ -153,5 +153,94 @@ extension DiagnosticsRuleLinkPathTests {
             links: [name]
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["\(name)/payload.txt:4"])
+    }
+
+    @Test("a path with a `..` after a changed link is placed as written, not on the file its lexical reading names")
+    func dotDotAfterLinkPlacedAsWritten() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources/App", "Other/sub"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        for file in ["Sources/App/Old.swift", "Other/Old.swift"] {
+            try Data(String(repeating: "let x = 1\n", count: 9).utf8).write(to: workspace.appendingPathComponent(file))
+        }
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/App/gen3").path,
+            withDestinationPath: "../../Other/sub"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            ["Sources/App/gen3/../Old.swift:3", "Sources/App/Old.swift:9"].map { location in
+                let parts = location.split(separator: ":")
+                return Diagnostic(
+                    path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                )
+            },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: ["Sources/App/Old.swift": LineRangeSet([5...5])]),
+            workspace: workspace.path,
+            links: ["Sources/App/gen3"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Sources/App/gen3/../Old.swift:3"])
+    }
+
+    @Test("an untouched link whose absolute target is in the checkout is walked on from the top level")
+    func absoluteTargetInCheckout() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources", "Other"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
+        let links = [("absl", workspace.appendingPathComponent("Sources").path), ("Sources/gen", "../Other")]
+        try links.forEach { path, target in
+            try FileManager.default.createSymbolicLink(
+                atPath: workspace.appendingPathComponent(path).path,
+                withDestinationPath: target
+            )
+        }
+        let matches = ChangedLineDiagnostics.matched(
+            [Diagnostic(path: "absl/gen/payload.txt", line: 2, column: 1, severity: .warning, message: "m")],
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["Sources/gen"]
+        )
+        #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["absl/gen/payload.txt:2"])
+    }
+
+    @Test("another checkout's path with a `..` after a changed link's name is kept as written; another name's isn't")
+    func dotDotAfterLinkNameKept() throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for directory in ["Sources/App", "Other/sub"] {
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent(directory),
+                withIntermediateDirectories: true
+            )
+        }
+        try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("Sources/gen2").path,
+            withDestinationPath: "../Other/sub"
+        )
+        let matches = ChangedLineDiagnostics.matched(
+            ["/else/Sources/App/../gen2/../payload.txt", "/else/Sources/App/../other/../payload.txt"].map {
+                Diagnostic(path: $0, line: 2, column: 1, severity: .warning, message: "m")
+            },
+            lineMap: .identity,
+            changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
+            workspace: workspace.path,
+            links: ["Sources/gen2"]
+        )
+        #expect(
+            matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["/else/Sources/App/../gen2/../payload.txt:2"]
+        )
     }
 }

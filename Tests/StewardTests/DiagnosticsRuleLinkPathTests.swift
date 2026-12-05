@@ -45,7 +45,7 @@ struct DiagnosticsRuleLinkPathTests {
             links: ["App/Extra", "T"]
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == [
-            "App/Extra/y.swift:2", "App/payload.txt:2", "L/x.swift:2",
+            "App/Extra/../payload.txt:2", "App/Extra/y.swift:2", "L/x.swift:2",
         ])
     }
 

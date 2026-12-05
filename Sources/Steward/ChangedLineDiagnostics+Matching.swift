@@ -154,13 +154,19 @@ extension ChangedLineDiagnostics {
     /// takes for it.
     private struct Checkout {
         let root: String
+        /// The root as a path may spell it, its links resolved or not.
+        let spellings: [String]
         let links: Set<String>
+        /// Each link's last component.
+        let linkNames: Set<Substring>
         let reversedLinks: ComponentMatcher
         let identities: Set<[Int]>
 
         init(workspace: String, links: Set<String>) {
             root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
+            spellings = DiagnosticPathResolver.spellings(of: root)
             self.links = links
+            linkNames = Set(links.compactMap { DiagnosticPathResolver.components(of: $0).last })
             reversedLinks = ComponentMatcher(links.map { link in
                 DiagnosticPathResolver.components(of: link).reversed().joined(separator: "/")
             })
@@ -179,20 +185,38 @@ extension ChangedLineDiagnostics {
             else { return path }
             return components.dropFirst(2 * climb).joined(separator: "/")
         }
+
+        /// Where a walk goes on through a link to `target`: its components,
+        /// and whether they start from the top level, as an absolute target
+        /// in the checkout, named by one of the root's spellings, does, or
+        /// from the link's directory; nil for a target elsewhere.
+        func walkOn(to target: String) -> (components: [Substring], fromTopLevel: Bool)? {
+            guard target.hasPrefix("/") else { return (DiagnosticPathResolver.components(of: target), false) }
+            return spellings.lazy.compactMap { spelling -> String? in
+                guard target != spelling else { return "" }
+                return target.hasPrefix(spelling + "/") ? String(target.dropFirst(spelling.count + 1)) : nil
+            }
+            .first
+            .map { (DiagnosticPathResolver.components(of: $0), true) }
+        }
     }
 
     /// Where a diagnostic at `logPath` is kept, when the path goes
-    /// through one of the checkout's changed links: the path from the
-    /// repository's top level. A path in the checkout is walked as the
-    /// system walks it. One from another checkout counts when a link is
-    /// part of it, on component boundaries, as the suffix match reads such
-    /// a path, and the checkout has what follows the link's start: the
-    /// link itself, or a file through it. So does one from the workspace
-    /// whose walk leaves the checkout. Each start where a link matches is
-    /// tried, first to last, so a link named like a part of the other
-    /// checkout's root can't stand in for the one after it. An outside
-    /// path that only holds a link's name, such as an SDK's `include/`,
-    /// doesn't.
+    /// through one of the checkout's changed links: the path, as written,
+    /// from the repository's top level, or from the link on. A path in the
+    /// checkout is walked as the system walks it, with a climb out and
+    /// straight back in at its start dropped. One from another checkout,
+    /// or one from the workspace whose walk leaves the checkout, is
+    /// matched as written and with each `..` taken lexically: it counts
+    /// when a link is part of it, on component boundaries, as the suffix
+    /// match reads such a path, and the checkout has what follows the
+    /// link's start, the link itself or a file through it. Each start
+    /// where a link matches is tried, first to last, so a link named like
+    /// a part of the other checkout's root can't stand in for the one
+    /// after it. An outside path that only holds a link's name, such as an
+    /// SDK's `include/`, doesn't count, unless a `..` follows that name:
+    /// such a path is kept as written, since the `..` would climb from the
+    /// link's target, which neither reading follows.
     private static func placeThroughLink(
         _ logPath: String,
         in checkout: Checkout,
@@ -201,7 +225,7 @@ extension ChangedLineDiagnostics {
         if let path = resolver.pathFromRoot(of: logPath).map(checkout.returned) {
             switch walk(path, in: checkout) {
             case .throughLink:
-                return DiagnosticPathResolver.normalized(path)
+                return DiagnosticPathResolver.withoutDots(path)
             case .notThroughLink:
                 return nil
             case .aboveCheckout:
@@ -214,12 +238,11 @@ extension ChangedLineDiagnostics {
         let written = DiagnosticPathResolver.withoutDots(logPath)
         let tails = tails(of: normalized, in: checkout)
             + (written == normalized ? [] : tails(of: written, in: checkout))
-        return tails.lazy
-            .first { CheckoutEntry(at: checkout.root + "/" + $0) != .missing }
-            .map { tail in
-                let place = DiagnosticPathResolver.normalized(tail)
-                return place.hasPrefix("../") ? tail : place
-            }
+        let components = DiagnosticPathResolver.components(of: written)
+        let followsLinkName = components.firstIndex(where: checkout.linkNames.contains)
+            .map { components[$0...].contains("..") } ?? false
+        return tails.lazy.first { CheckoutEntry(at: checkout.root + "/" + $0) != .missing }
+            ?? (followsLinkName ? written : nil)
     }
 
     /// The parts of `path` that start where a changed link does, in
@@ -254,12 +277,11 @@ extension ChangedLineDiagnostics {
     private static func walk(_ path: String, in checkout: Checkout) -> Walk {
         // The components still to walk, the next one last, and the places
         // walked, from the top level, the current one last.
-        var pending = Array(DiagnosticPathResolver.components(of: path).reversed())
+        var pending = Array(DiagnosticPathResolver.components(of: path).filter { $0 != "." }.reversed())
         var places: [String] = []
         var hops = 0
         // Imperative: each step depends on what the checkout holds.
         while let component = pending.popLast() {
-            if component == "." { continue }
             if component == ".." {
                 guard places.popLast() != nil else { return .aboveCheckout }
                 continue
@@ -276,8 +298,9 @@ extension ChangedLineDiagnostics {
                     return .throughLink
                 }
                 hops += 1
-                guard hops <= 40, !target.hasPrefix("/") else { return .notThroughLink }
-                pending += DiagnosticPathResolver.components(of: target).reversed()
+                guard hops <= 40, let next = checkout.walkOn(to: target) else { return .notThroughLink }
+                if next.fromTopLevel { places = [] }
+                pending += next.components.filter { $0 != "." }.reversed()
             }
         }
         return .notThroughLink
