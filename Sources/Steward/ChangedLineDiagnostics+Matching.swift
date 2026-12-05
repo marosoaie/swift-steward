@@ -151,6 +151,19 @@ extension ChangedLineDiagnostics {
             })
             identities = Set(links.compactMap { [root] link in ChangedLineDiagnostics.identity(at: root + "/" + link) })
         }
+
+        /// `path`, from the top level, without a climb at its start that
+        /// comes straight back into the checkout by the names of the
+        /// checkout's own directories, as `../<checkout>/` does.
+        func returned(_ path: String) -> String {
+            let components = DiagnosticPathResolver.components(of: path)
+            let climb = components.prefix { $0 == ".." }.count
+            let rootComponents = DiagnosticPathResolver.components(of: root)
+            guard climb > 0, climb <= rootComponents.count,
+                  components.dropFirst(climb).prefix(climb).elementsEqual(rootComponents.suffix(climb))
+            else { return path }
+            return components.dropFirst(2 * climb).joined(separator: "/")
+        }
     }
 
     /// Where a diagnostic at `logPath` is kept, when the path goes
@@ -170,7 +183,7 @@ extension ChangedLineDiagnostics {
         in checkout: Checkout,
         resolver: DiagnosticPathResolver
     ) -> String? {
-        if let path = resolver.pathFromRoot(of: logPath) {
+        if let path = resolver.pathFromRoot(of: logPath).map(checkout.returned) {
             switch walk(path, in: checkout) {
             case .throughLink:
                 return DiagnosticPathResolver.normalized(path)
@@ -180,16 +193,30 @@ extension ChangedLineDiagnostics {
                 break
             }
         }
+        // Read with each `..` taken lexically, and as written, where a `..`
+        // after a link climbs from its target, as the system climbs.
         let normalized = DiagnosticPathResolver.normalized(logPath)
-        let components = DiagnosticPathResolver.components(of: normalized)
-        let starts = checkout.reversedLinks.ends(in: components.reversed()).reversed().map { components.count - 1 - $0 }
-        // Each tail is a slice of the path, and one longer than any path
-        // the system opens names nothing in the checkout.
-        return starts.lazy
-            .map { components[$0].startIndex }
-            .filter { normalized.utf8.distance(from: $0, to: normalized.utf8.endIndex) <= longestPath }
-            .map { String(normalized[$0...]) }
+        let written = DiagnosticPathResolver.withoutDots(logPath)
+        let tails = tails(of: normalized, in: checkout)
+            + (written == normalized ? [] : tails(of: written, in: checkout))
+        return tails.lazy
             .first { CheckoutEntry(at: checkout.root + "/" + $0) != .missing }
+            .map { tail in
+                let place = DiagnosticPathResolver.normalized(tail)
+                return place.hasPrefix("../") ? tail : place
+            }
+    }
+
+    /// The parts of `path` that start where a changed link does, in
+    /// order, each a slice of it. One longer than any path the system
+    /// opens names nothing in the checkout, and isn't one.
+    private static func tails(of path: String, in checkout: Checkout) -> [String] {
+        let components = DiagnosticPathResolver.components(of: path)
+        let starts = checkout.reversedLinks.ends(in: components.reversed()).reversed().map { components.count - 1 - $0 }
+        return starts
+            .map { components[$0].startIndex }
+            .filter { path.utf8.distance(from: $0, to: path.utf8.endIndex) <= longestPath }
+            .map { String(path[$0...]) }
     }
 
     /// Where a walk of a path from the checkout's top level goes.
