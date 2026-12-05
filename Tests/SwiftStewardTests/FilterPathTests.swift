@@ -131,7 +131,10 @@ struct FilterPathTests {
     func sonarColonInPath(withProjectKey: Bool) throws {
         let directory = try Directory()
         defer { directory.remove() }
-        try directory.write(Self.newFile("Sources/App/a:b.swift") + Self.newFile("a:b.swift"), to: "pr.diff")
+        try directory.write(
+            Self.newFile("Sources/App/a:b.swift") + Self.newFile("a:b.swift") + Self.newFile("b.swift"),
+            to: "pr.diff"
+        )
         let project = withProjectKey ? #""project": "my-org:app", "# : ""
         try directory.write("""
             {"issues": [
@@ -150,10 +153,12 @@ struct FilterPathTests {
             in: directory.url,
             exitCode: 1
         )
+        // Without the key, the top-level file's issue is also read at its
+        // name's `:`, and lands on `b.swift`.
         #expect(result.output == """
             Sources/App/a:b.swift:3: error: m (swift:S1)
             a:b.swift:2: error: m (swift:S1)
-
+            \(withProjectKey ? "" : "b.swift:2: error: m (swift:S1)\n")
             """)
         #expect(result.error.isEmpty)
     }

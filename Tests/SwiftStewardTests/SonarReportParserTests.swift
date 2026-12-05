@@ -194,7 +194,7 @@ struct SonarReportParserTests {
         "a project key the component doesn't start with, an empty one, or one no path follows, reads as none",
         arguments: [
             ("other", "app:a:b.swift"), ("", "my-org:app:Sources/a:b.swift"), ("app:a", "app:ab.swift"),
-            ("app", "app:"),
+            ("app", "app:"), ("my-org:app", "my-org:app"), ("app", "Sources/a:b.swift"),
         ]
     )
     func unusableProjectKey(project: String, component: String) {

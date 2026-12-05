@@ -24,7 +24,8 @@ import Foundation
 /// file name's 255 characters; keys have at most 400 characters, which
 /// bounds how many. Having no `/`, each can only name a top-level file:
 /// the file's own lands, and the rest land nowhere unless a changed
-/// top-level file has one of their names.
+/// top-level file has one of their names. A component that leaves no path
+/// is read whole.
 ///
 /// Paths are relative to `sonar.projectBaseDir` — when that is not the
 /// repository root, the matcher's suffix matching usually still resolves
@@ -110,8 +111,9 @@ public struct SonarReportParser: LogParsing, Sendable {
                 .filter { scalars[$0] == ":" }
                 .map { scalars[scalars.index(after: $0)...] }
                 .filter { !$0.isEmpty }
-            // A longer reading of a path with a `/` would land on every
-            // changed file it ends with.
+            // A longer reading of a path with a `/` names no changed file,
+            // so it would land on every changed file it ends with, which the
+            // right reading, named exactly, doesn't.
             if scalars.contains("/"), let path = readings.last { return [String(Substring(path))] }
             // A reading with no `/` can only name a top-level file, whose
             // name has at most 255 scalars on any file system; leaving out
