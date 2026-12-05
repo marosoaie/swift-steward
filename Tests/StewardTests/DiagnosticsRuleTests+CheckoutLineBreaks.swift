@@ -93,6 +93,21 @@ extension DiagnosticsRuleTests {
         #expect(!log.contains { $0.contains("holds a line break") })
     }
 
+    @Test("a checkout copy in a directory that's a link isn't read through it for line breaks")
+    func checkoutCopyInLinkedDirectory() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = try Self.checkout(Data("let a = 1\nlet b = 3\nlet c = 3\n".utf8), in: reports)
+        // `Sources` is a link to a directory whose copy holds a carriage
+        // return, which reading through the link would find.
+        let sources = workspace.appendingPathComponent("Sources")
+        try FileManager.default.moveItem(at: sources, to: workspace.appendingPathComponent("Elsewhere"))
+        try FileManager.default.createSymbolicLink(atPath: sources.path, withDestinationPath: "Elsewhere")
+        try Data("let a = 1\r\nlet b = 3\r\n".utf8).write(to: sources.appendingPathComponent("A.swift"))
+        let log = try await findingsOnLineThree(in: workspace, reports: reports).log
+        #expect(!log.contains { $0.contains("holds a line break") })
+    }
+
     @Test("a line break only the checkout holds, as the built commit's base side can add, keeps a build log's")
     func breakOnlyInCheckout() async throws {
         let reports = try Reports()

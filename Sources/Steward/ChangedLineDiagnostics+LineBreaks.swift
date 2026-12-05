@@ -34,7 +34,11 @@ extension ChangedLineDiagnostics {
         // A tool reads the checkout, which can hold a break the head
         // doesn't: one the built commit's base side added, or a carriage
         // return before each line feed, as `eol` or `core.autocrlf` make it.
-        let inCheckout = checkoutLineBreaks(of: lineFiles(in: context), in: context.run.workspace)
+        let inCheckout = checkoutLineBreaks(
+            of: lineFiles(in: context),
+            in: context.run.workspace,
+            lineMap: context.run.lineMap
+        )
         let lineBreaks = try await lineBreaks(in: context, log: log).merging(inCheckout) { $0.union($1) }
             .filter { _, found in !found.isDisjoint(with: counted) }
         lineBreaks.keys.sorted().forEach { path in
@@ -104,20 +108,33 @@ extension ChangedLineDiagnostics {
     }
 
     /// The line breaks git doesn't count in the copy of each of `files` in
-    /// the checkout at `workspace`, for the files whose copy holds one. A
-    /// regular file is read a chunk at a time, up to `checkoutReadLimit`
-    /// bytes; one that's larger or can't be read, its name not UTF-8 among
-    /// them, counts as holding every kind, which can't be ruled out there.
-    /// A copy that isn't a regular file, such as a link, which the matching
-    /// of paths through links judges, isn't read, and neither is one the
-    /// checkout doesn't have: each holds none. Two paths that share a key
-    /// hold what each holds.
-    private static func checkoutLineBreaks(of files: [DiffFile], in workspace: String) -> [String: LineBreaks] {
+    /// the checkout at `workspace`, built from the commit `lineMap` maps,
+    /// for the files whose copy holds one, by head path. A file's copy is
+    /// at each path whose file `lineMap` maps to its head path, as where
+    /// the base renamed it. A regular file is read a chunk at a time, up to
+    /// `checkoutReadLimit` bytes; one that's larger or can't be read, its
+    /// name not UTF-8 among them, counts as holding every kind, which can't
+    /// be ruled out there. A copy that isn't a regular file, or is reached
+    /// through a link, which the matching of paths through links judges,
+    /// isn't read, and neither is one the checkout doesn't have: each holds
+    /// none. Two paths that share a key hold what each holds.
+    private static func checkoutLineBreaks(
+        of files: [DiffFile],
+        in workspace: String,
+        lineMap: LineMap
+    ) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
+        let builtPaths = Dictionary(grouping: lineMap.files.keys) { lineMap.files[$0]?.headPath }
         return Dictionary(files.compactMap { file in
             guard let newPath = file.header.newPath else { return nil }
             let found = String(validating: newPath.bytes, as: UTF8.self).map { path in
-                Blocking.withAutoreleasePool { checkoutLineBreaks(at: root + path) }
+                let paths = builtPaths[path, default: []] + (lineMap.files[path] == nil ? [path] : [])
+                return paths.reduce(into: LineBreaks()) { found, built in
+                    // A lossy path names no file there.
+                    found.formUnion(built.contains("\u{FFFD}") ? .every : Blocking.withAutoreleasePool {
+                        checkoutLineBreaks(at: built, under: root)
+                    })
+                }
             } ?? .every
             return found.isEmpty ? nil : (newPath.string, found)
         }) { $0.union($1) }
@@ -130,16 +147,20 @@ extension ChangedLineDiagnostics {
     /// The bytes of a checkout copy read at a time.
     static let checkoutChunk = 1 << 16
 
-    /// The line breaks git doesn't count in the file at `path`, read as
-    /// `checkoutLineBreaks(of:in:)` reads it: from a regular file the path
-    /// names, not through a link, a chunk at a time. Each chunk is scanned
-    /// with the last bytes before it, as many as a break takes, so a break
-    /// across two chunks is found, and one at a chunk's end is judged with
-    /// the byte after it.
-    private static func checkoutLineBreaks(at path: String) -> LineBreaks {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
-              attributes[.type] as? FileAttributeType == .typeRegular
-        else { return [] }
+    /// The line breaks git doesn't count in the file at `relativePath`
+    /// under `root`, read as `checkoutLineBreaks(of:in:lineMap:)` reads it:
+    /// from a regular file the path names, through directories, not links,
+    /// a chunk at a time. Each chunk is scanned with the last bytes before
+    /// it, as many as a break takes, so a break across two chunks is found,
+    /// and one at a chunk's end is judged with the byte after it.
+    private static func checkoutLineBreaks(at relativePath: String, under root: String) -> LineBreaks {
+        let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
+        let types = components.indices.map { last in
+            let prefix = root + components[...last].joined(separator: "/")
+            return (try? FileManager.default.attributesOfItem(atPath: prefix))?[.type] as? FileAttributeType
+        }
+        guard types.dropLast().allSatisfy({ $0 == .typeDirectory }), types.last == .typeRegular else { return [] }
+        let path = root + relativePath
         guard let handle = FileHandle(forReadingAtPath: path) else { return .every }
         defer { try? handle.close() }
         var found: LineBreaks = []

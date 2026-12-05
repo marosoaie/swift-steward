@@ -2043,35 +2043,35 @@ views, for the maintainer to overturn in review.
      tool reads the checkout, which can hold a break the head doesn't,
      one the built commit's base side added, or CR LF endings that `eol`
      or `core.autocrlf` make, so the rule also reads each changed file's
-     copy there, a regular file only, never through a link, a chunk at a
-     time up to 64 MiB; a larger one, or one that can't be read, counts
-     as holding every kind. Each log is matched with the line breaks its
-     own tool counts, so a build log that carries a linter's output, as
-     an Xcode build phase writes it, is matched with a build log's; such
-     a log is read as that linter's report too, with that tool. Line
-     breaks are checked in the head's copy and the checkout's, so a
-     report built at another commit, with `builtAt:`, is matched with
-     those; for exact handling, Steward runs from a checkout of the
-     commit the report was built at. Both were decided as documented
-     behaviour. The built-in rule reads each changed file's new
-     contents, through the context's reader, so a carriage return in an
-     unchanged line counts too, and says in the log which files it keeps
-     whole for this; a file it can't read, over the read limit or with a
-     name that isn't UTF-8, is judged by the new side's lines its diff
-     shows, and so is every file when the reader fails. A diagnostic in
-     such a file stays at its built line, with no map of git's lines
-     between the built commit and the head, since its tools number its
-     lines otherwise; `steward filter` reads only the diff, so it checks
-     the new side's lines the diff shows, for the breaks its `--tool`
-     counts, wherever they are in them, and names such a file on
-     standard error; it can't see the checkout's line endings. For the
-     rule, a break at the very end of a file moves no line, and changes
-     nothing, but for a CR LF, whose carriage return ends a line of its
-     own for SwiftLint there too, where its `trailing_newline` reports.
-     For both, a file the pull request adds no line to keeps nothing,
-     since none of its lines changed. A vertical tab or form feed is
-     counted anywhere for SwiftFormat, comments included, which keeps
-     more than it needs to.
+     copy there, at the built commit's path for it, a regular file only,
+     never through a link, a chunk at a time up to 64 MiB; a larger one,
+     or one that can't be read, counts as holding every kind. Each log
+     is matched with the line breaks its own tool counts, so a build log
+     that carries a linter's output, as an Xcode build phase writes it,
+     is matched with a build log's; such a log is read as that linter's
+     report too, with that tool. Line breaks are checked in the head's
+     copy and the checkout's, so a report built at another commit, with
+     `builtAt:`, is matched with those; for exact handling, Steward runs
+     from a checkout of the commit the report was built at. Both were
+     decided as documented behaviour. The built-in rule reads each
+     changed file's new contents, through the context's reader, so a
+     carriage return in an unchanged line counts too, and says in the
+     log which files it keeps whole for this; a file it can't read, over
+     the read limit or with a name that isn't UTF-8, is judged by the
+     new side's lines its diff shows, and so is every file when the
+     reader fails. A diagnostic in such a file stays at its built line,
+     with no map of git's lines between the built commit and the head,
+     since its tools number its lines otherwise; `steward filter` reads
+     only the diff, so it checks the new side's lines the diff shows,
+     for the breaks its `--tool` counts, wherever they are in them, and
+     names such a file on standard error; it can't see the checkout's
+     line endings. For the rule, a break at the very end of a file moves
+     no line, and changes nothing, but for a CR LF, whose carriage
+     return ends a line of its own for SwiftLint there too, where its
+     `trailing_newline` reports. For both, a file the pull request adds
+     no line to keeps nothing, since none of its lines changed. A
+     vertical tab or form feed is counted anywhere for SwiftFormat,
+     comments included, which keeps more than it needs to.
 
 ## Checks
 
