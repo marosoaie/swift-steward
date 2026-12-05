@@ -335,6 +335,16 @@ let kept = DiagnosticMatcher.match(
   every kind. The diff shows neither,
   so with `--tool swiftlint`, run the command on a checkout whose line
   endings are the commit's.
+- Each log is matched with the line breaks its tool counts. A build log
+  that carries a linter's output, as an Xcode build phase writes it, is
+  matched with a build log's; read it as that linter's report too, with
+  that tool: `.swiftLint("build.log")` beside `.xcodebuild("build.log")`
+  in the rule, or a second `steward filter build.log --tool swiftlint`.
+  The rule checks line breaks in
+  the head's copy of each file and the checkout's, so a report built at
+  another commit, with `builtAt:`, is matched with those: for exact
+  handling, run Steward from a checkout of the commit the report was
+  built at.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line

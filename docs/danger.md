@@ -2045,7 +2045,15 @@ views, for the maintainer to overturn in review.
      make, so the rule also reads each changed file's copy there, a
      regular file only, never through a link, a chunk at a time up to
      64 MiB; a larger one, or one that can't be read, counts as holding
-     every kind. The built-in rule reads each
+     every kind. Each log is matched with the line breaks its own tool
+     counts, so a build log that carries a linter's output, as an Xcode
+     build phase writes it, is matched with a build log's; such a log is
+     read as that linter's report too, with that tool. Line breaks are
+     checked in the head's
+     copy and the checkout's, so a report built at another commit, with
+     `builtAt:`, is matched with those; for exact handling, Steward runs
+     from a checkout of the commit the report was built at. Both were
+     decided as documented behaviour. The built-in rule reads each
      changed file's new contents, through the context's reader, so a
      carriage return in an unchanged line counts too, and says in the log
      which files it keeps whole for this; a file it can't read, over the

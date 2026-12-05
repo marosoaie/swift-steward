@@ -39,7 +39,9 @@ struct Filter: ParsableCommand {
             error: every tool counts a carriage return that a line feed \
             doesn't follow, swiftlint one before a line feed too, \
             swiftformat a vertical tab or form feed, and sonar U+2028, \
-            U+2029 and U+0085. The diff doesn't show a checkout's line \
+            U+2029 and U+0085. A build log that carries a linter's output \
+            is matched with the build log's line breaks: filter it again \
+            with that linter's --tool. The diff doesn't show a checkout's line \
             endings, which `eol` or `core.autocrlf` can make CR LF, so \
             with swiftlint, run it on a checkout whose endings are the \
             commit's.
