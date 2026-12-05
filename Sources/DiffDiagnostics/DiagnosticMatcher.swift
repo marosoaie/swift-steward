@@ -107,9 +107,13 @@ public enum DiagnosticMatcher {
                     )
                 }
         }
-        .sorted {
-            ($0.path, $0.line, $0.column ?? 0, $0.message)
-                < ($1.path, $1.line, $1.column ?? 0, $1.message)
-        }
+        .sorted(by: isOrdered)
+    }
+
+    /// Whether `first` comes before `second` in a match's order: by path,
+    /// line, column and message.
+    package static func isOrdered(_ first: MatchedDiagnostic, before second: MatchedDiagnostic) -> Bool {
+        (first.path, first.line, first.column ?? 0, first.message)
+            < (second.path, second.line, second.column ?? 0, second.message)
     }
 }

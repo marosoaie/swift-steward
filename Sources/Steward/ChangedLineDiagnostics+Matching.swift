@@ -77,20 +77,40 @@ extension ChangedLineDiagnostics {
             }
         }
         let counted = changes.withEveryLine(of: Set(mapped.compactMap(\.atHead.path).filter(isKept)))
-        let onChangedLines = Set(mapped.filter { _, atHead in
-            guard let path = atHead.path, let line = atHead.line else { return false }
-            return counted.contains(line: line, in: path)
-        }.map(\.original))
+        let kept = onChangedLines(mapped, counted: counted)
+        let onChangedLines = Set(kept.map(\.0))
         let errors = diagnostics.filter { $0.severity == .error }
         let hasLocatedErrors = errors.contains { $0.path != nil }
         return Matches(
-            onChangedLines: DiagnosticMatcher.match(mapped.map(\.atHead), against: counted),
+            onChangedLines: kept.map(\.1).sorted(by: DiagnosticMatcher.isOrdered),
             offChangedLines: Set(mapped.map(\.original)).subtracting(onChangedLines).count,
             dropped: located.count { $0.1.allSatisfy { $0 == nil } },
             errorsElsewhere: errors.filter { error in
                 error.path == nil ? !hasLocatedErrors : !onChangedLines.contains(error)
             }
         )
+    }
+
+    /// Each of `mapped`, a diagnostic and its place at the head, whose place
+    /// is on one of `counted`'s lines, with its match. A place is a head
+    /// path already, so it's matched as it is, not resolved again.
+    private static func onChangedLines(
+        _ mapped: [(original: Diagnostic, atHead: Diagnostic)],
+        counted: ChangedLineNumbers
+    ) -> [(Diagnostic, MatchedDiagnostic)] {
+        mapped.compactMap { original, atHead in
+            guard let path = atHead.path, let line = atHead.line, counted.contains(line: line, in: path) else {
+                return nil
+            }
+            return (original, MatchedDiagnostic(
+                path: path,
+                line: line,
+                column: atHead.column,
+                severity: atHead.severity,
+                message: atHead.message,
+                rule: atHead.rule
+            ))
+        }
     }
 
     /// The longest path, in bytes, a log path is checked for through a link
