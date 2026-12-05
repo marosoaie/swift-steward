@@ -147,19 +147,23 @@ extension ChangedLineDiagnostics {
     }
 
     /// The checkout at `workspace`, without a trailing `/`, and the links
-    /// the pull request adds or changes: by path, matched by component,
-    /// and by what the checkout has at each, so that a link is known by
-    /// any spelling the file system takes for it.
+    /// the pull request adds or changes: by path; matched by component,
+    /// each read from its end, so that where one ends in a path read from
+    /// its end, one starts in the path; and by what the checkout has at
+    /// each, so that a link is known by any spelling the file system
+    /// takes for it.
     private struct Checkout {
         let root: String
         let links: Set<String>
-        let matcher: ComponentMatcher
+        let reversedLinks: ComponentMatcher
         let identities: Set<[Int]>
 
         init(workspace: String, links: Set<String>) {
             root = workspace.hasSuffix("/") ? String(workspace.dropLast()) : workspace
             self.links = links
-            matcher = ComponentMatcher(links)
+            reversedLinks = ComponentMatcher(links.map { link in
+                DiagnosticPathResolver.components(of: link).reversed().joined(separator: "/")
+            })
             identities = Set(links.compactMap { [root] link in ChangedLineDiagnostics.identity(at: root + "/" + link) })
         }
     }
@@ -170,8 +174,9 @@ extension ChangedLineDiagnostics {
     /// system walks it. One from another checkout counts when a link is
     /// part of it, on component boundaries, as the suffix match reads such
     /// a path, and the checkout has what follows the link's start: the
-    /// link itself, or a file through it. Each start where a link matches
-    /// is tried, first to last, so a link named like a part of the other
+    /// link itself, or a file through it. So does one from the workspace
+    /// whose walk leaves the checkout. Each start where a link matches is
+    /// tried, first to last, so a link named like a part of the other
     /// checkout's root can't stand in for the one after it. An outside
     /// path that only holds a link's name, such as an SDK's `include/`,
     /// doesn't.
@@ -181,27 +186,45 @@ extension ChangedLineDiagnostics {
         resolver: DiagnosticPathResolver
     ) -> String? {
         if let path = resolver.pathFromRoot(of: logPath) {
-            return walksThroughLink(path, in: checkout) ? DiagnosticPathResolver.normalized(path) : nil
+            switch walk(path, in: checkout) {
+            case .throughLink:
+                return DiagnosticPathResolver.normalized(path)
+            case .notThroughLink:
+                return nil
+            case .aboveCheckout:
+                break
+            }
         }
         let normalized = DiagnosticPathResolver.normalized(logPath)
         let components = DiagnosticPathResolver.components(of: normalized)
+        let starts = checkout.reversedLinks.ends(in: components.reversed()).reversed().map { components.count - 1 - $0 }
         // Each tail is a slice of the path, and one longer than any path
         // the system opens names nothing in the checkout.
-        return checkout.matcher.starts(in: components).lazy
+        return starts.lazy
             .map { components[$0].startIndex }
             .filter { normalized.utf8.distance(from: $0, to: normalized.utf8.endIndex) <= longestPath }
             .map { String(normalized[$0...]) }
             .first { CheckoutEntry(at: checkout.root + "/" + $0) != .missing }
     }
 
-    /// Whether `path`, from the checkout at `workspace`, goes through one
-    /// of `links` as the system walks it: a component at a time, each `..`
-    /// back from where the walk is, through the checkout's own links to
-    /// where they lead, at most 40 of them, and never above the checkout.
-    /// A place the checkout doesn't have ends the walk, since nothing
-    /// below it can be a link. Each step reads one place, and a link one
-    /// more, for its identity.
-    private static func walksThroughLink(_ path: String, in checkout: Checkout) -> Bool {
+    /// Where a walk of a path from the checkout's top level goes.
+    private enum Walk {
+        /// Through one of the checkout's changed links.
+        case throughLink
+        /// Through none of them.
+        case notThroughLink
+        /// Above the checkout's top level, with a `..`.
+        case aboveCheckout
+    }
+
+    /// Where `path`, from the checkout's top level, goes as the system
+    /// walks it: a component at a time, each `..` back from where the walk
+    /// is, through the checkout's own links to where they lead, at most 40
+    /// of them. A place the checkout doesn't have ends the walk, since
+    /// nothing below it can be a link, and so does a `..` above the
+    /// checkout. Each step reads one place, and a link one more, for its
+    /// identity.
+    private static func walk(_ path: String, in checkout: Checkout) -> Walk {
         // The components still to walk, the next one last, and the places
         // walked, from the top level, the current one last.
         var pending = Array(DiagnosticPathResolver.components(of: path).reversed())
@@ -211,24 +234,26 @@ extension ChangedLineDiagnostics {
         while let component = pending.popLast() {
             if component == "." { continue }
             if component == ".." {
-                guard places.popLast() != nil else { return false }
+                guard places.popLast() != nil else { return .aboveCheckout }
                 continue
             }
             let place = places.last.map { $0 + "/" + component } ?? String(component)
-            if checkout.links.contains(place) { return true }
+            if checkout.links.contains(place) { return .throughLink }
             switch CheckoutEntry(at: checkout.root + "/" + place) {
             case .missing:
-                return false
+                return .notThroughLink
             case .other:
                 places.append(place)
             case .link(let target):
-                if identity(at: checkout.root + "/" + place).map(checkout.identities.contains) == true { return true }
+                if identity(at: checkout.root + "/" + place).map(checkout.identities.contains) == true {
+                    return .throughLink
+                }
                 hops += 1
-                guard hops <= 40, !target.hasPrefix("/") else { return false }
+                guard hops <= 40, !target.hasPrefix("/") else { return .notThroughLink }
                 pending += DiagnosticPathResolver.components(of: target).reversed()
             }
         }
-        return false
+        return .notThroughLink
     }
 
     /// The device and the file number of the entry at `path` itself, a link
