@@ -2011,7 +2011,13 @@ views, for the maintainer to overturn in review.
      links in one pass, and counts when the checkout has what follows
      the link's start, so an SDK's `include/` doesn't take a changed
      `include` link's place. A log path costs time in proportion to its
-     length. `steward filter` keeps the diagnostics of a path under a
+     length. What is matched, by design: a path from the workspace is
+     walked in the checkout, with a climb out and straight back in at
+     its start dropped; another checkout's path, or one that climbs out
+     elsewhere, is matched as written and lexically; and such a path
+     with a `..` after a component named like a changed link is kept as
+     written. A diagnostic through a link is placed at its path as
+     written. `steward filter` keeps the diagnostics of a path under a
      changed link too, read as written from the root or the top level.
      So the rule reports more than before.
      `steward filter` can't diff again, so it keeps the diagnostics of a
