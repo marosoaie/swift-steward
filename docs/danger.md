@@ -2020,6 +2020,22 @@ views, for the maintainer to overturn in review.
      lines was considered and left out: it would show on every pull
      request that touches a file with old warnings; the count is in the
      log instead.
+107. **Lines a carriage return breaks. Decided 2026-12-05.** Compilers
+     and linters (swiftc, clang, SwiftLint and SwiftFormat were checked)
+     count a carriage return that a line feed doesn't follow as a line
+     break, and git doesn't, so in a file that holds one, the line a
+     diagnostic names isn't the diff's line. Such a file is kept whole,
+     as one whose changed lines aren't known (question 106), rather than
+     having its line numbers mapped. The built-in rule reads each
+     changed file's new contents, through the context's reader, so a
+     carriage return in an unchanged line counts too, and says in the log
+     which files it keeps whole for this; `steward filter` reads only the
+     diff, so it checks the new side's lines the diff shows, and names
+     such a file on standard error. A carriage return before a line feed,
+     as in CR LF line endings, or at the very end of a file, is one line
+     break for both, and changes nothing. Vertical tab, form feed, NEL
+     and U+2028 and U+2029 don't break lines for those tools, and aren't
+     counted.
 
 ## Checks
 

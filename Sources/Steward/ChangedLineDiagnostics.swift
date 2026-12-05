@@ -27,7 +27,8 @@ enum ChangedLineDiagnostics {
         let changes = context.git.changedLineNumbers
         let lineMaps = await lineMaps(for: sources, in: context)
         // Files kept whole are changed files too, with lines or not.
-        let checked = changes.withEveryLine(of: context.git.filesKeptWhole)
+        let wholeFiles = try await filesKeptWhole(in: context, log: log)
+        let checked = changes.withEveryLine(of: wholeFiles)
         var findings = unreadableInLogs(checked, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
@@ -37,7 +38,7 @@ enum ChangedLineDiagnostics {
             let result = await diagnosticsOnChangedLines(
                 of: source,
                 in: context,
-                changes: changes,
+                changed: (changes, wholeFiles),
                 lineMaps: lineMaps,
                 log: log
             )
@@ -79,7 +80,7 @@ enum ChangedLineDiagnostics {
     private static func diagnosticsOnChangedLines(
         of source: DiagnosticSource,
         in context: Context,
-        changes: ChangedLineNumbers,
+        changed: (lines: ChangedLineNumbers, wholeFiles: Set<String>),
         lineMaps: [String: Result<BuiltLineMap, LineMapError>],
         log: Log
     ) async -> Result<Matches, UnreadableSource> {
@@ -102,9 +103,9 @@ enum ChangedLineDiagnostics {
         var matches = matched(
             diagnostics,
             lineMap: lineMap,
-            changes: changes,
+            changes: changed.lines,
             workspace: context.run.workspace,
-            wholeFiles: context.git.filesKeptWhole,
+            wholeFiles: changed.wholeFiles,
             links: context.git.changedLinks
         )
         log.write("""

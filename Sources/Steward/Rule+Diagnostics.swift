@@ -23,8 +23,11 @@ extension Rule {
     /// them is kept: one the pull request adds, all of whose lines are its
     /// own, so a diagnostic past its end is kept too; one git shows as
     /// binary for what it holds, which `context.git` couldn't read again as
-    /// text; one the line map can't map; and a path through a link the
-    /// pull request adds or changes, which put that code there. A file the
+    /// text; one the line map can't map; a path through a link the pull
+    /// request adds or changes, which put that code there; and a changed
+    /// file whose contents hold a carriage return that a line feed
+    /// doesn't follow, which compilers and linters count as a line break
+    /// and git doesn't, so their lines aren't the diff's. A file the
     /// merge base's `.gitattributes` mark `-diff` or `binary` has no
     /// changed lines, as the base decided.
     ///

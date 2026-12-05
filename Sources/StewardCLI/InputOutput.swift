@@ -69,6 +69,11 @@ struct StreamedChanges {
     var lineNumbers: ChangedLineNumbers
     var binaryPaths: [String]
     var linkPaths: [String]
+    /// The new paths of the files with a line on the new side, among the
+    /// lines the diff shows, that holds a carriage return: one a line feed
+    /// doesn't follow, which compilers and linters count as a line break
+    /// and git doesn't.
+    var carriageReturnPaths: [String]
 
     init(streamingFrom pathArgument: String) throws {
         var parser = DiffEventParser(consumer: Collector())
@@ -77,6 +82,7 @@ struct StreamedChanges {
         lineNumbers = collector.lineNumbers.changedLineNumbers
         binaryPaths = collector.binaryPaths.sorted()
         linkPaths = collector.linkPaths.sorted()
+        carriageReturnPaths = collector.carriageReturnPaths.sorted()
     }
 
     /// `ChangedLineNumbers.Collector`, given every event, and the new path
@@ -85,8 +91,11 @@ struct StreamedChanges {
         var lineNumbers = ChangedLineNumbers.Collector()
         var binaryPaths: Set<String> = []
         var linkPaths: Set<String> = []
+        var carriageReturnPaths: Set<String> = []
+        private var newPath: String?
 
         mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
+            newPath = header.newPath?.string
             if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
             if header.newMode == .symlink, let path = header.newPath?.string { linkPaths.insert(path) }
             lineNumbers.beginFile(header, rawHeader: rawHeader)
@@ -97,6 +106,12 @@ struct StreamedChanges {
         }
 
         mutating func line(_ line: LineInfo, content: Span<UInt8>) {
+            // The content leaves out a carriage return before the line feed,
+            // so one left in it is a line break git doesn't count.
+            if line.kind != .deletion, let newPath,
+               (0..<content.count).contains(where: { content[$0] == UInt8(ascii: "\r") }) {
+                carriageReturnPaths.insert(newPath)
+            }
             lineNumbers.line(line, content: content)
         }
 

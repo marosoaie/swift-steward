@@ -317,6 +317,14 @@ let kept = DiagnosticMatcher.match(
   case-insensitive volume, matches nothing, and a link the diff only
   renames, which has no mode line, isn't known as one. The diagnostics
   rule reads the checkout, and finds each of these.
+- Compilers and linters count a carriage return that a line feed doesn't
+  follow as a line break, and git doesn't, so in a file that holds one
+  their line numbers aren't the diff's. A changed file with such a
+  carriage return in a line the diff shows from the new side keeps every
+  diagnostic, whatever its line, and is named on standard error. A
+  carriage return before a line feed, as in CR LF line endings, or at the
+  very end of a file, is one line break for both. The diagnostics rule
+  reads each changed file whole for this.
 - A changed file whose path a log can't name so as to be read back, one
   holding a line feed, an escape character, or a part that reads as a line
   number and a severity (`:<line>: warning:`) or, at its end, as a line
