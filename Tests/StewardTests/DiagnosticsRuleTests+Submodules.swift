@@ -83,7 +83,8 @@ extension DiagnosticsRuleTests {
     }()
 
     @Test("a diagnostic under a changed submodule counts however its path is spelled", arguments: [
-        "link out of it", "climb", "other checkout", "absolute link", "relative link", "case",
+        "link out of it", "from above the checkout", "climb", "other checkout", "absolute link", "relative link",
+        "case",
     ])
     func submoduleSpellings(spelling: String) async throws {
         let reports = try Reports()
@@ -110,6 +111,7 @@ extension DiagnosticsRuleTests {
         )
         let paths = [
             "link out of it": "\(workspace.path)/Sources/vendor/l.swift",
+            "from above the checkout": "\(workspace.lastPathComponent)/Sources/vendor/s.swift",
             "climb": "\(workspace.path)/../\(workspace.lastPathComponent)/Sources/vendor/s.swift",
             "other checkout": "/elsewhere/ci/Sources/vendor/s.swift",
             "absolute link": "\(workspace.path)/Alias/s.swift",
@@ -129,7 +131,7 @@ extension DiagnosticsRuleTests {
         "a diagnostic outside a changed submodule doesn't count under it, though its path holds the submodule's",
         arguments: [
             "in the checkout", "relative, in the checkout", "under a root that holds it",
-            "with the submodule's directory missing",
+            "with the submodule's directory missing", "through a link and `..`",
         ]
     )
     func submoduleNamedOutside(place: String) async throws {
@@ -146,11 +148,22 @@ extension DiagnosticsRuleTests {
             )
         }
         try Data("let y = 1\n".utf8).write(to: other.appendingPathComponent("y.swift"))
+        // `LK/..` is `Packages`, which the system reads, not `.`.
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("LK").path,
+            withDestinationPath: "Packages/K"
+        )
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("Packages/Sources/vendor"),
+            withIntermediateDirectories: true
+        )
+        try Data().write(to: workspace.appendingPathComponent("Packages/Sources/vendor/z.swift"))
         let paths = [
             "in the checkout": "\(workspace.path)/Packages/K/Sources/vendor/y.swift",
             "relative, in the checkout": "Packages/K/Sources/vendor/y.swift",
             "under a root that holds it": "\(workspace.path)/Gone.swift",
             "with the submodule's directory missing": "\(workspace.path)/Packages/K/Sources/vendor/y.swift",
+            "through a link and `..`": "\(workspace.path)/LK/../Sources/vendor/z.swift",
         ]
         let logPath = try #require(paths[place])
         let context = try Context.fixture(diff: Self.submoduleDiff(isAdded: false), workspace: workspace.path)
