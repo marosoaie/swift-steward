@@ -221,9 +221,9 @@ how it reads it:
 - `set -eo pipefail` fails the step when a command fails, `git diff`
   among them, rather than filtering an empty diff and passing.
 - The three-dot diff needs the true merge base, so check out with
-  `fetch-depth: 0`. In a shallow checkout git can take a later commit for
-  the merge base, and the diff then leaves out some of the pull request's
-  lines, so the step refuses one.
+  `fetch-depth: 0`. In a shallow checkout git can take an earlier commit
+  for the merge base, and the diff then leaves out a line the pull
+  request changes back to what that commit had, so the step refuses one.
 - `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
   later), not from the pull request, which could add one that marks its
   files `-diff` and hide every line it changes.
@@ -235,6 +235,11 @@ how it reads it:
   matches that file exactly.
   It is `$GITHUB_WORKSPACE` only in the default layout: with
   `actions/checkout`'s `path:`, the workspace is the directory above.
+- `steward filter` reads the diff and the log, not the checkout, so it
+  follows no symbolic link: a log path that reaches a changed file
+  through a link, or names it in another case on a case-insensitive
+  volume, matches nothing. The diagnostics rule, in a Dangerfile, reads
+  the checkout and finds those.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)
