@@ -1,7 +1,7 @@
 import DiffDiagnostics
 import Testing
 
-/// Where the first changed link in a log path starts, in one pass.
+/// Where the changed links in a log path end, in one pass.
 @Suite("ComponentMatcher")
 struct ComponentMatcherTests {
     /// Every path of up to six components from `a`, `b` and `c`.
@@ -10,18 +10,19 @@ struct ComponentMatcherTests {
     }
 
     @Test(
-        "the first link found starts where a search of every part from every start finds one",
+        "the ends are where a search of every part ending at each component finds a link",
         arguments: [
             ["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["c/a/b", "a/b/c/a"], ["a/a/a", "a/a"],
+            ["c", "b/c"], ["c", "a/b/c", "b/c"],
         ]
     )
     func oracle(links: [String]) {
         let matcher = ComponentMatcher(links)
         for path in Self.paths {
-            let searched = path.indices.first { start in
-                path[start...].indices.contains { links.contains(path[start...$0].joined(separator: "/")) }
+            let searched = path.indices.filter { end in
+                path[...end].indices.contains { links.contains(path[$0...end].joined(separator: "/")) }
             }
-            #expect(matcher.firstStart(in: path) == searched, "\(path)")
+            #expect(matcher.ends(in: path) == searched, "\(path)")
         }
     }
 
@@ -37,24 +38,10 @@ struct ComponentMatcherTests {
         }
     }
 
-    @Test(
-        "the starts are where the longest link ending at each component starts",
-        arguments: [["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["a/a/a", "a/a"]]
-    )
-    func startsOracle(links: [String]) {
-        let matcher = ComponentMatcher(links)
-        for path in Self.paths {
-            let searched = path.indices.compactMap { end in
-                path[...end].indices.first { links.contains(path[$0...end].joined(separator: "/")) }
-            }
-            #expect(matcher.starts(in: path) == Array(Set(searched)).sorted(), "\(path)")
-        }
-    }
-
     @Test("a deep link in a long path is found in one pass")
     func deep() {
         let matcher = ComponentMatcher([Array(repeating: "a", count: 2_000).joined(separator: "/") + "/b"])
         let path = Array(repeating: Substring("a"), count: 100_000) + ["b"]
-        #expect(matcher.firstStart(in: path) == 98_000)
+        #expect(matcher.ends(in: path) == [100_000])
     }
 }

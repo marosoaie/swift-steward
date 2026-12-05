@@ -1,7 +1,8 @@
 /// Paths matched against another path's components in one pass over them
-/// (Aho–Corasick): where the first part of it that is one of the paths, on
-/// component boundaries, starts. The time a path takes grows with its
-/// components alone, however many paths there are and however deep.
+/// (Aho–Corasick): where the parts of it that are paths, on component
+/// boundaries, end, and how much of its start the shortest path that
+/// starts it takes. The time a path takes grows with its components
+/// alone, however many paths there are and however deep.
 package struct ComponentMatcher: Sendable {
     /// Each component the paths hold, numbered.
     private var numbers: [Substring: Int] = [:]
@@ -67,12 +68,11 @@ package struct ComponentMatcher: Sendable {
         return nil
     }
 
-    /// Where the parts of `components` that are paths start, in order: at
-    /// each component that ends one, where the longest that ends there
-    /// starts.
-    package func starts(in components: [Substring]) -> [Int] {
+    /// Where the parts of `components` that are paths end, in order: each
+    /// component that ends one.
+    package func ends(in components: [Substring]) -> [Int] {
         var node = 0
-        var starts: [Int] = []
+        var ends: [Int] = []
         // Imperative: the automaton's state, a component at a time.
         for (index, component) in components.enumerated() {
             guard let number = numbers[component] else {
@@ -84,31 +84,9 @@ package struct ComponentMatcher: Sendable {
             }
             node = children[node][number] ?? 0
             if longest[node] > 0 {
-                starts.append(index - longest[node] + 1)
+                ends.append(index)
             }
         }
-        return Array(Set(starts)).sorted()
-    }
-
-    /// Where the first part of `components` that is one of the paths
-    /// starts, or nil when none is.
-    package func firstStart(in components: [Substring]) -> Int? {
-        var node = 0
-        var first: Int?
-        // Imperative: the automaton's state, a component at a time.
-        for (index, component) in components.enumerated() {
-            guard let number = numbers[component] else {
-                node = 0
-                continue
-            }
-            while node != 0, children[node][number] == nil {
-                node = fallbacks[node]
-            }
-            node = children[node][number] ?? 0
-            if longest[node] > 0 {
-                first = Swift.min(first ?? index, index - longest[node] + 1)
-            }
-        }
-        return first
+        return ends
     }
 }
