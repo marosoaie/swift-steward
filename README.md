@@ -209,21 +209,30 @@ inside `run:`, so no branch name can become part of a script:
   run: |
     set -eo pipefail
     test "$(git rev-parse --is-shallow-repository)" = false
-    git --attr-source="origin/$BASE_REF" \
-        diff --text --no-ext-diff --no-textconv --no-color "origin/$BASE_REF...HEAD" \
+    base="refs/remotes/origin/$BASE_REF"
+    test "$(git merge-base --all "$base" HEAD | wc -l)" -eq 1
+    root="$(git rev-parse --show-toplevel)"
+    git --attr-source="$base" \
+        diff --text --no-ext-diff --no-textconv --no-color "$base...HEAD" \
       | .build/release/steward filter build.log --diff - \
-          --repo-root "$(git rev-parse --show-toplevel)" --format github --fail-on error
+          --repo-root "$root" --format github --fail-on error
 ```
 
 The diff is the pull request's own input, so the step takes care over
 how it reads it:
 
 - `set -eo pipefail` fails the step when a command fails, `git diff`
-  among them, rather than filtering an empty diff and passing.
+  among them, rather than filtering an empty diff and passing. The root
+  is set on a line of its own, where `set -e` covers it.
+- The base is named by its full ref: git would take a tag named
+  `origin/<base>` for the short name first.
 - The three-dot diff needs the true merge base, so check out with
   `fetch-depth: 0`. In a shallow checkout git can take an earlier commit
   for the merge base, and the diff then leaves out a line the pull
   request changes back to what that commit had, so the step refuses one.
+  So it does a pull request with more than one merge base, which git
+  would leave to one of them. `actions/checkout`'s default for a pull
+  request, its merge commit, has one: the base's tip.
 - `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or
   later), not from the pull request, which could add one that marks its
   files `-diff` and hide every line it changes.
