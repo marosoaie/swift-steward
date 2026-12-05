@@ -31,6 +31,7 @@ enum ChangedLineDiagnostics {
         var findings = unreadableInLogs(checked, for: sources).map { [$0] } ?? []
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
+        var underSubmodules: [String: Set<Diagnostic>] = [:]
         // Imperative: each source awaits its read, which `reduce` can't.
         for source in sources {
             try Task.checkCancellation()
@@ -53,6 +54,7 @@ enum ChangedLineDiagnostics {
                         """)
                 }
                 findings += new.map { finding(for: $0, failingOn: threshold) }
+                underSubmodules.merge(matches.underSubmodules) { $0.union($1) }
                 let elsewhere = matches.errorsElsewhere
                 // By commit, not name: `HEAD` and no name can be one commit.
                 let built = source.builtCommit.flatMap { try? lineMaps[$0]?.get().commit } ?? context.run.builtCommit
@@ -71,7 +73,7 @@ enum ChangedLineDiagnostics {
             case .failure(let unreadable): findings.append(.failure(unreadable.text))
             }
         }
-        return findings
+        return findings + submoduleFindings(context.git.changedSubmodules, under: underSubmodules, failingOn: threshold)
     }
 
     /// What became of the source's diagnostics, or why it couldn't be read.
@@ -116,6 +118,15 @@ enum ChangedLineDiagnostics {
         if source.tool != .xcodebuild {
             matches.errorsElsewhere = []
         }
+        let submodules = context.git.changedSubmodules
+        let places = submodulePlaces(of: diagnostics, in: submodules, workspace: context.run.workspace)
+        matches.underSubmodules = DiagnosticPathResolver.diagnostics(
+            diagnostics,
+            under: submodules,
+            repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace),
+            inCheckout: { places[$0] ?? .absent }
+        )
+        .mapValues(Set.init)
         return .success(matches)
     }
 
@@ -141,6 +152,9 @@ enum ChangedLineDiagnostics {
         /// without a location, as Swift 6.4's "SwiftCompile … failed" and
         /// "Build failed".
         var errorsElsewhere: [Diagnostic]
+        /// The diagnostics under each submodule the pull request adds or
+        /// changes, by its path, whose lines can't be matched.
+        var underSubmodules: [String: Set<Diagnostic>] = [:]
     }
 
     /// A source that gave no diagnostics, with its failure finding's text.
@@ -261,7 +275,7 @@ enum ChangedLineDiagnostics {
         return ([subject] + listed + more).joined(separator: "\n")
     }
 
-    private static func count(_ count: Int, _ noun: String) -> String {
+    static func count(_ count: Int, _ noun: String) -> String {
         count == 1 ? "1 \(noun)" : "\(count) \(noun)s"
     }
 }

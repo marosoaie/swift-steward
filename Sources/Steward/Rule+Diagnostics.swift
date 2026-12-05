@@ -26,7 +26,10 @@ extension Rule {
     /// text; one the line map can't map; and a path through a link the
     /// pull request adds or changes, which put that code there. A file the
     /// merge base's `.gitattributes` mark `-diff` or `binary` has no
-    /// changed lines, as the base decided.
+    /// changed lines, as the base decided. A submodule the pull request
+    /// adds or changes is one finding, since no diff shows its files'
+    /// lines: of the kind its most severe diagnostic would have, as one in
+    /// a file kept whole, or a message when none is under it.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a
