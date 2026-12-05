@@ -20,10 +20,11 @@ import Foundation
 ///
 /// A path with no `/` is a file at the top level, and its own `:`s can't
 /// be told from the key's. Such an issue gives one diagnostic for each `:`
-/// a key could end at, longest path first; keys have at most 400
-/// characters, which bounds how many. Having no `/`, each can only name a
-/// top-level file: the file's own lands, and the rest land nowhere unless
-/// a changed top-level file has one of their names.
+/// a key could end at, longest path first, leaving out paths longer than a
+/// file name's 255 characters; keys have at most 400 characters, which
+/// bounds how many. Having no `/`, each can only name a top-level file:
+/// the file's own lands, and the rest land nowhere unless a changed
+/// top-level file has one of their names.
 ///
 /// Paths are relative to `sonar.projectBaseDir` — when that is not the
 /// repository root, the matcher's suffix matching usually still resolves
@@ -99,20 +100,24 @@ public struct SonarReportParser: LogParsing, Sendable {
         private var paths: [String] {
             let scalars = component.unicodeScalars
             if let project, !project.isEmpty, scalars.starts(with: (project + ":").unicodeScalars) {
-                return [String(Substring(scalars.dropFirst(project.unicodeScalars.count + 1)))]
+                let path = scalars.dropFirst(project.unicodeScalars.count + 1)
+                if !path.isEmpty { return [String(Substring(path))] }
             }
             // SonarQube's longest key, and the `:` after it, bound how many
-            // paths a long run of colons gives. A key's letters, digits and
-            // punctuation are one scalar each.
-            let keyEnds = scalars.prefix(401).prefix { $0 != "/" }.indices.filter { scalars[$0] == ":" }
-            let paths = keyEnds
-                .map { String(Substring(scalars[scalars.index(after: $0)...])) }
+            // readings a long run of colons gives. A key's letters, digits
+            // and punctuation are one scalar each.
+            let readings = scalars.prefix(401).prefix { $0 != "/" }.indices
+                .filter { scalars[$0] == ":" }
+                .map { scalars[scalars.index(after: $0)...] }
                 .filter { !$0.isEmpty }
-            // A reading with no `/` can only name a top-level file; a
-            // longer reading of a path with a `/` would land on every
+            // A longer reading of a path with a `/` would land on every
             // changed file it ends with.
-            if scalars.contains("/"), let path = paths.last { return [path] }
-            return paths.isEmpty ? [component] : paths
+            if scalars.contains("/"), let path = readings.last { return [String(Substring(path))] }
+            // A reading with no `/` can only name a top-level file, whose
+            // name has at most 255 scalars on any file system; leaving out
+            // longer ones also bounds what a long component costs.
+            let names = readings.filter { $0.dropFirst(255).isEmpty }
+            return names.isEmpty ? [component] : names.map { String(Substring($0)) }
         }
 
         /// The 1-based column of the issue's 0-based start offset; nil when

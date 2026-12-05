@@ -191,8 +191,11 @@ struct SonarReportParserTests {
     }
 
     @Test(
-        "a project key the component doesn't start with, or an empty one, reads as none",
-        arguments: [("other", "app:a:b.swift"), ("", "my-org:app:Sources/a:b.swift"), ("app:a", "app:ab.swift")]
+        "a project key the component doesn't start with, an empty one, or one no path follows, reads as none",
+        arguments: [
+            ("other", "app:a:b.swift"), ("", "my-org:app:Sources/a:b.swift"), ("app:a", "app:ab.swift"),
+            ("app", "app:"),
+        ]
     )
     func unusableProjectKey(project: String, component: String) {
         let withKey = #"[ { "project": "\#(project)", "component": "\#(component)", "line": 1 } ]"#
@@ -200,14 +203,22 @@ struct SonarReportParserTests {
         #expect(SonarReportParser.diagnostics(in: withKey) == SonarReportParser.diagnostics(in: withoutKey))
     }
 
-    @Test("a key has at most 400 characters, so a long run of colons gives only the paths such a key leaves")
-    func longRunOfColons() {
-        let component = String(repeating: "a:", count: 10_000) + "File.swift"
+    @Test("a key has at most 400 characters and a file name 255, so a run of colons gives only the paths both allow")
+    func runOfColons() {
+        // 610 characters, with a `:` at every odd offset below 600: a key
+        // can end at those below 401, and 255 characters or fewer follow
+        // those from 355 on.
+        let component = String(repeating: "a:", count: 300) + "File.swift"
         let report = #"[ { "component": "\#(component)", "line": 1 } ]"#
         let paths = SonarReportParser.diagnostics(in: report).map(\.path)
-        #expect(paths.count == 200)
-        #expect(paths.first == String(component.dropFirst(2)))
-        #expect(paths.last == String(component.dropFirst(400)))
+        #expect(paths == stride(from: 355, through: 399, by: 2).map { String(component.dropFirst($0 + 1)) })
+    }
+
+    @Test("a component that no path of a file name's length follows reads as itself")
+    func longComponent() {
+        let component = String(repeating: "a:", count: 10_000) + "File.swift"
+        let report = #"[ { "component": "\#(component)", "line": 1 } ]"#
+        #expect(SonarReportParser.diagnostics(in: report).map(\.path) == [component])
     }
 
     @Test("chunked input parses identically", arguments: [1, 7, 4096])

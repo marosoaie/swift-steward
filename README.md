@@ -233,12 +233,11 @@ steward filter sonar.json --diff pr.diff --tool sonar --format github
 relative to `sonar.projectBaseDir`; the usual suffix matching resolves them
 when that is the repo root. An issue's path is what follows its `project`
 key in its `component`. In a report you build yourself without `project`,
-a `:` in a file's first directory reads as part of the key, and an issue on
-a top-level `a:b.swift` is also reported on a changed top-level `b.swift`.
-Past 500
-issues the API pages (`&p=2`, …) —
-merge pages with `jq -s '[.[].issues[]]' page*.json`, a shape the parser
-also accepts.
+a `:` in a file's first directory reads as part of the key, so
+`app:dir:x/File.swift` reads as `x/File.swift`, and an issue on a
+top-level `a:b.swift` is also reported on a changed top-level `b.swift`.
+Past 500 issues the API pages (`&p=2`, …) — merge pages with
+`jq -s '[.[].issues[]]' page*.json`, a shape the parser also accepts.
 
 **Steward, or your own bot.** In a Dangerfile, Steward's
 `Rule.diagnosticsOnChangedLines` does this filtering itself (see the
