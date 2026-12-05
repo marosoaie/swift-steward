@@ -5,6 +5,21 @@ import Testing
 
 /// Which changed files the rule reads line breaks for, and under which key.
 extension DiagnosticsRuleTests {
+    @Test("head copies are read a batch at a time up to a limit in all, and a file past it by its diff's lines")
+    func headReadLimitInAll() async throws {
+        // One file more than a batch holds, each with a carriage return in
+        // a line its diff doesn't show.
+        let paths = (0...Rule.changedFilesBatchBytes / FileContents.defaultLimit).map { "Sources/F\($0).swift" }
+        let diff = paths.map { Self.changeToLineTwo("let b = 3").replacingOccurrences(of: "Sources/A.swift", with: $0) }
+        let contents = "let a = 1\nlet b = 3\nlet c = 3\n" + String(repeating: "//\n", count: 6) + "// x\r// y\n"
+        let context = try Context.fixture(
+            diff: diff.joined(),
+            files: Dictionary(uniqueKeysWithValues: paths.map { ($0, contents) })
+        )
+        let found = try await ChangedLineDiagnostics.readLineBreaks(in: context, limit: 1)
+        #expect(Set(found.keys) == Set(paths.dropLast()))
+    }
+
     @Test("a file with a line break a tool counts and no added line keeps none of its diagnostics")
     func lineBreaksWithoutAddedLines() async throws {
         let reports = try Reports()

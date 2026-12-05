@@ -77,28 +77,33 @@ extension ChangedLineDiagnostics {
     /// diagnostic in such a file names isn't the diff's line.
     ///
     /// The files are read a batch at a time through the context's reader,
-    /// as `Rule.changedFiles` reads them. One it can't read, over
+    /// as `Rule.changedFiles` reads them, until `limit` bytes have been
+    /// read in all. One it doesn't read, past that, over
     /// `FileContents.defaultLimit` bytes or with a name that isn't UTF-8,
     /// is judged by the lines its diff shows on the new side, a line cut
     /// short counting as one that holds any; one the diff shows as binary
     /// is kept whole already. Each file is judged by its own contents,
     /// even where two paths share a key.
-    static func readLineBreaks(in context: Context) async throws -> [String: LineBreaks] {
+    static func readLineBreaks(in context: Context, limit: Int = headReadLimit) async throws -> [String: LineBreaks] {
         let files = lineFiles(in: context)
         let perBatch = max(1, Rule.changedFilesBatchBytes / FileContents.defaultLimit)
         var found: [String: LineBreaks] = [:]
+        var unread = limit
         // Imperative: each batch awaits its read.
         for start in stride(from: 0, to: files.count, by: perBatch) {
             let batch = Array(files[start..<min(start + perBatch, files.count)])
             let paths = batch.map { file in
                 file.header.newPath.flatMap { String(validating: $0.bytes, as: UTF8.self) }
             }
-            let readable = paths.compactMap(\.self)
+            let readable = unread > 0 ? paths.compactMap(\.self) : []
             let contents = readable.isEmpty ? [] : try await context.localRepository.contents(
                 ofFilesAt: readable,
                 in: context.git.head,
                 limit: FileContents.defaultLimit
             )
+            unread -= contents.reduce(0) { total, read in
+                if case .bytes(let bytes) = read { total + bytes.count } else { total }
+            }
             // Each file's contents by its place in the batch, not by its
             // path, which another file's can equal as a key.
             let read = Dictionary(uniqueKeysWithValues: zip(paths.indices.filter { paths[$0] != nil }, contents))
@@ -142,6 +147,10 @@ extension ChangedLineDiagnostics {
             return found.isEmpty ? nil : (newPath.string, found)
         }) { $0.union($1) }
     }
+
+    /// The most bytes of head copies the rule reads, in all, but for the
+    /// rest of the batch that reaches it.
+    static let headReadLimit = 64 << 20
 
     /// The most bytes of checkout copies the rule reads, in all: past it, a
     /// copy counts as holding every kind of line break.

@@ -2073,7 +2073,9 @@ views, for the maintainer to overturn in review.
      vertical tab or form feed is counted anywhere for SwiftFormat,
      comments included, which keeps more than it needs to. Checkout
      copies are read in the diff's order, so where the changed files
-     come to more than 64 MiB, those past it are kept whole.
+     come to more than 64 MiB, those past it are kept whole. Head copies
+     are read up to 64 MiB in all too, a batch at a time, and a file
+     past that is judged by the lines its diff shows.
 
 ## Checks
 
