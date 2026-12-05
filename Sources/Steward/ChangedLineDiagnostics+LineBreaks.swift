@@ -111,20 +111,22 @@ extension ChangedLineDiagnostics {
     /// the checkout at `workspace`, built from the commit `lineMap` maps,
     /// for the files whose copy holds one, by head path. A file's copy is
     /// at each path whose file `lineMap` maps to its head path, as where
-    /// the base renamed it. A regular file is read a chunk at a time, up to
-    /// `checkoutReadLimit` bytes; one that's larger or can't be read, its
-    /// name not UTF-8 among them, counts as holding every kind, which can't
-    /// be ruled out there. A copy that isn't a regular file, or is reached
-    /// through a link, which the matching of paths through links judges,
-    /// isn't read, and neither is one the checkout doesn't have: each holds
-    /// none. Two paths that share a key hold what each holds.
-    private static func checkoutLineBreaks(
+    /// the base renamed it. Regular files are read a chunk at a time, up to
+    /// `limit` bytes in all; a copy past that, or one that can't be read,
+    /// its name not UTF-8 among them, counts as holding every kind, which
+    /// can't be ruled out there. A copy that isn't a regular file, or is
+    /// reached through a link, which the matching of paths through links
+    /// judges, isn't read, and neither is one the checkout doesn't have:
+    /// each holds none. Two paths that share a key hold what each holds.
+    static func checkoutLineBreaks(
         of files: [DiffFile],
         in workspace: String,
-        lineMap: LineMap
+        lineMap: LineMap,
+        limit: Int = checkoutReadLimit
     ) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         let builtPaths = Dictionary(grouping: lineMap.files.keys) { lineMap.files[$0]?.headPath }
+        var unread = limit
         return Dictionary(files.compactMap { file in
             guard let newPath = file.header.newPath else { return nil }
             let found = String(validating: newPath.bytes, as: UTF8.self).map { path in
@@ -132,7 +134,7 @@ extension ChangedLineDiagnostics {
                 return paths.reduce(into: LineBreaks()) { found, built in
                     // A lossy path names no file there.
                     found.formUnion(built.contains("\u{FFFD}") ? .every : Blocking.withAutoreleasePool {
-                        checkoutLineBreaks(at: built, under: root)
+                        checkoutLineBreaks(at: built, under: root, unread: &unread)
                     })
                 }
             } ?? .every
@@ -140,20 +142,25 @@ extension ChangedLineDiagnostics {
         }) { $0.union($1) }
     }
 
-    /// The most bytes of a checkout copy the rule reads: past it, a copy
-    /// counts as holding every kind of line break.
+    /// The most bytes of checkout copies the rule reads, in all: past it, a
+    /// copy counts as holding every kind of line break.
     static let checkoutReadLimit = 64 << 20
 
     /// The bytes of a checkout copy read at a time.
     static let checkoutChunk = 1 << 16
 
     /// The line breaks git doesn't count in the file at `relativePath`
-    /// under `root`, read as `checkoutLineBreaks(of:in:lineMap:)` reads it:
-    /// from a regular file the path names, through directories, not links,
-    /// a chunk at a time. Each chunk is scanned with the last bytes before
-    /// it, as many as a break takes, so a break across two chunks is found,
-    /// and one at a chunk's end is judged with the byte after it.
-    private static func checkoutLineBreaks(at relativePath: String, under root: String) -> LineBreaks {
+    /// under `root`, read as `checkoutLineBreaks(of:in:lineMap:limit:)`
+    /// reads it: from a regular file the path names, through directories,
+    /// not links, a chunk at a time, taking what it reads from `unread`.
+    /// Each chunk is scanned with the last bytes before it, as many as a
+    /// break takes, so a break across two chunks is found, and one at a
+    /// chunk's end is judged with the byte after it.
+    private static func checkoutLineBreaks(
+        at relativePath: String,
+        under root: String,
+        unread: inout Int
+    ) -> LineBreaks {
         let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
         let types = components.indices.map { last in
             let prefix = root + components[...last].joined(separator: "/")
@@ -165,18 +172,18 @@ extension ChangedLineDiagnostics {
         defer { try? handle.close() }
         var found: LineBreaks = []
         var carried: [UInt8] = []
-        var read = 0
         // Imperative: a chunk at a time, each read after the last.
         while found != .every {
             let data: Data?
             do {
-                data = try handle.read(upToCount: checkoutChunk)
+                // A byte past what's left tells a copy that goes on past it.
+                data = try handle.read(upToCount: min(checkoutChunk, unread + 1))
             } catch {
                 return .every
             }
             guard let chunk = data, !chunk.isEmpty else { break }
-            read += chunk.count
-            guard read <= checkoutReadLimit else { return .every }
+            guard chunk.count <= unread else { return .every }
+            unread -= chunk.count
             let bytes = carried + Array(chunk)
             found.formUnion(LineBreaks(inContents: bytes))
             carried = Array(bytes.suffix(3))

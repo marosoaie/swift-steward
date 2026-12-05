@@ -2044,7 +2044,7 @@ views, for the maintainer to overturn in review.
      one the built commit's base side added, or CR LF endings that `eol`
      or `core.autocrlf` make, so the rule also reads each changed file's
      copy there, at the built commit's path for it, a regular file only,
-     never through a link, a chunk at a time up to 64 MiB; a larger one,
+     never through a link, in chunks up to 64 MiB in all; one past that,
      or one that can't be read, counts as holding every kind. Each log
      is matched with the line breaks its own tool counts, so a build log
      that carries a linter's output, as an Xcode build phase writes it,

@@ -1,3 +1,4 @@
+import DiffDiagnostics
 import Foundation
 @testable import Steward
 import StewardTesting
@@ -44,6 +45,29 @@ extension DiagnosticsRuleTests {
         )
         let (findings, log) = try await run([.xcodebuild(build), .swiftLint(lint)], failingOn: .warning, in: context)
         return (findings.map { "\($0.location?.line ?? 0) \($0.text)" }, log)
+    }
+
+    /// The diff's files for a change to line 2 of each of `paths`.
+    private static func files(_ paths: [String]) throws -> [DiffFile] {
+        let diff = paths.map { changeToLineTwo("let b = 3").replacingOccurrences(of: "Sources/A.swift", with: $0) }
+        return try Context.fixture(diff: diff.joined()).git.diff.files
+    }
+
+    @Test("checkout copies are read up to a limit in all, past which a copy holds every kind")
+    func checkoutReadLimitInAll() throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let workspace = try Self.checkout(Data("let a = 1\nlet b = 3\nlet c = 3\n".utf8), in: reports)
+        try Data("let d = 1\nlet e = 3\nlet f = 3\n".utf8)
+            .write(to: workspace.appendingPathComponent("Sources/B.swift"))
+        // 30 bytes each: the second goes past 40.
+        let found = ChangedLineDiagnostics.checkoutLineBreaks(
+            of: try Self.files(["Sources/A.swift", "Sources/B.swift"]),
+            in: workspace.path,
+            lineMap: .identity,
+            limit: 40
+        )
+        #expect(found == ["Sources/B.swift": .every])
     }
 
     @Test("a checkout copy over the head's read limit is read whole: one with no break keeps nothing")
