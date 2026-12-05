@@ -94,6 +94,35 @@ extension DiagnosticsRuleTests {
         #expect(!log.contains { $0.contains("line break") })
     }
 
+    @Test("SwiftLint keeps a diagnostic on the line it counts after a CR LF that ends the file, and only there")
+    func finalLineEndingForSwiftLint() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        // A line added with a CR LF to a file whose other lines end in LF.
+        let diff = """
+            diff --git a/Sources/A.swift b/Sources/A.swift
+            index 1111111..2222222 100644
+            --- a/Sources/A.swift
+            +++ b/Sources/A.swift
+            @@ -1,2 +1,3 @@
+             let a = 1
+             let b = 2
+            +let c = 3\r
+
+            """
+        let context = try Context.fixture(diff: diff, files: ["Sources/A.swift": "let a = 1\nlet b = 2\nlet c = 3\r\n"])
+        let lint = try reports.write("""
+            /workspace/Sources/A.swift:4:1: warning: Trailing Newline Violation: one trailing newline (trailing_newline)
+
+            """, to: "swiftlint.log")
+        let build = try reports.write("/workspace/Sources/A.swift:4:1: warning: past the last line\n", to: "build.log")
+
+        let (findings, log) = try await run([.swiftLint(lint), .xcodebuild(build)], failingOn: .warning, in: context)
+        #expect(findings.map { "\($0.location?.path ?? ""):\($0.location?.line ?? 0)" } == ["Sources/A.swift:4"])
+        #expect(findings.allSatisfy { $0.text.hasPrefix("Trailing Newline Violation") })
+        #expect(log.contains { $0.hasPrefix("Sources/A.swift holds a line break that git doesn't count") })
+    }
+
     @Test("SwiftLint, which counts a CR LF as two line breaks, keeps its diagnostics in a CR LF file; a build doesn't")
     func endingsForSwiftLint() async throws {
         let reports = try Reports()
@@ -207,15 +236,16 @@ extension DiagnosticsRuleTests {
 
     /// Contents, and the line breaks git doesn't count in them.
     private static let contentsAndLineBreaks: [(String, LineBreaks)] = [
-        ("a\rb", .loneCarriageReturn), ("a\r\r\n", .loneCarriageReturn), ("\rb", .loneCarriageReturn),
+        ("a\rb", .loneCarriageReturn), ("a\r\r\n", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
+        ("\rb", .loneCarriageReturn), ("a\r\n", .carriageReturnBeforeLineFeed),
         ("a\r\nb", .carriageReturnBeforeLineFeed), ("a\r\nb\rc", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
         ("a\u{2028}b", .unicodeLineBreaks), ("a\u{2029}\n", .unicodeLineBreaks), ("a\u{85}b", .unicodeLineBreaks),
         ("a\u{0C}b", .verticalTabsAndFormFeeds), ("a\u{0B}b", .verticalTabsAndFormFeeds), ("a\u{0C}", []),
-        ("a\r", []), ("a\r\n", []), ("a\u{2028}", []), ("a\nb", []), ("", []),
+        ("a\r", []), ("a\u{2028}", []), ("a\nb", []), ("", []),
     ]
 
     @Test(
-        "the line breaks git doesn't count in a file are those with a byte after them",
+        "the line breaks git doesn't count in a file are those with a byte after them, and every CR LF",
         arguments: contentsAndLineBreaks
     )
     func lineBreaksInContents(text: String, found: LineBreaks) {

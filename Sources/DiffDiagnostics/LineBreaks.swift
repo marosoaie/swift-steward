@@ -30,7 +30,9 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
     ]
 
     /// The line breaks in `bytes`, a file's contents, that have a byte
-    /// after them: one at the very end moves no line.
+    /// after them, since one at the very end moves no line, and every CR
+    /// LF, whose carriage return ends a line of its own for SwiftLint even
+    /// at the very end.
     package init(inContents bytes: [UInt8]) {
         self = Self.scan(bytes.span, isWholeFile: true)
     }
@@ -59,9 +61,10 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
     }
 
     /// The line breaks in `bytes`, each a byte at a time. In a whole file,
-    /// one counts only with a byte after it; in a diff line's content, a
-    /// line feed or the file's end follows, so each counts. A line's
-    /// content leaves out the carriage return before its line feed.
+    /// one counts only with a byte after it, but for a CR LF; in a diff
+    /// line's content, a line feed or the file's end follows, so each
+    /// counts. A line's content leaves out the carriage return before its
+    /// line feed.
     private static func scan(_ bytes: Span<UInt8>, isWholeFile: Bool) -> LineBreaks {
         var found: LineBreaks = []
         var index = 0
@@ -84,7 +87,7 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
             default:
                 (length, kind) = (1, [])
             }
-            if !isWholeFile || index + length < bytes.count {
+            if !isWholeFile || index + length < bytes.count || kind == .carriageReturnBeforeLineFeed {
                 found.formUnion(kind)
             }
             index += length
