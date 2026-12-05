@@ -262,11 +262,11 @@ how it reads it:
   volume, matches nothing. The diagnostics rule, in a Dangerfile, reads
   the checkout and finds those.
 - The step matches each diagnostic at the path and line the tool's log
-  gives, not ones read from the source. Where a file sets the path and
-  lines a compiler reports for the code after it, with Swift's
+  gives, not at ones read from the source. Where a file sets the path
+  and lines a compiler reports for the code after it, with Swift's
   `#sourceLocation` or C's `#line`, those are what's matched. The
-  diagnostics rule starts from the same path and line, and maps the line
-  from the built commit to the head.
+  diagnostics rule starts from the same path and line, and maps them
+  from the commit the log was built at to the head.
 
 This repository's own pull requests use Steward for this:
 [pr.yml](.github/workflows/pr.yml) runs [its Dangerfile](Dangerfile/)
