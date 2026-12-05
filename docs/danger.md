@@ -1386,7 +1386,7 @@ builds and tests it against the pull request's own code, in two jobs
 that aren't required checks (47); it has three example rules (48) and
 the diagnostics rule commented out (49); and the quickstart leads with
 the Action's workflow (50) and keys the raw workflow's cache on
-`swift --version` too (51).
+`swift --version` too (51; the cache was dropped on 2026-12-05).
 
 ### The Action (decision 3, decided 2026-10-26)
 
@@ -1697,7 +1697,9 @@ views, for the maintainer to overturn in review.
 51. **The raw workflow's cache (S8). Answered 2026-10-27: keyed on
     `swift --version` too.** The `swift:6.2` tag moves across patch
     releases, so a key on `Package.resolved` alone would restore modules
-    another compiler built.
+    another compiler built. **Since 2026-12-05:** the raw workflow has no
+    cache, as steward-action's main branch keeps none
+    ([steward-action#19](https://github.com/marosoaie/steward-action/pull/19)).
 52. **Which rules each repository gets (S8). Answered 2026-10-28: rules
     that each enforce a line of the repository's AGENTS.md, as built**
     ("can you go with the recommended answers and continue?", for all
