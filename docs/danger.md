@@ -2063,13 +2063,15 @@ views, for the maintainer to overturn in review.
      built line, with no map of git's lines between the built commit and
      the head, since its tools number its lines otherwise; `steward filter` reads only the
      diff, so it checks the new side's lines the diff shows, for the
-     breaks its `--tool` counts, and names such a file on standard
-     error; it can't see the checkout's line endings. A break at the very
-     end of a file moves no line, and changes nothing, but for a CR LF,
-     whose carriage return ends a line of its own for SwiftLint there too,
-     where its `trailing_newline` reports. A vertical tab or
-     form feed is counted anywhere for SwiftFormat, comments included,
-     which keeps more than it needs to.
+     breaks its `--tool` counts, wherever they are in them, and names
+     such a file on standard error; it can't see the checkout's line
+     endings. For the rule, a break at the very end of a file moves no
+     line, and changes nothing, but for a CR LF, whose carriage return
+     ends a line of its own for SwiftLint there too, where its
+     `trailing_newline` reports. For both, a file the pull request adds
+     no line to keeps nothing, since none of its lines changed. A vertical
+     tab or form feed is counted anywhere for SwiftFormat, comments
+     included, which keeps more than it needs to.
 
 ## Checks
 

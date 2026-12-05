@@ -92,6 +92,29 @@ struct FilterLineBreakTests {
         #expect(result.error.contains("'Sources/A.swift' holds a line break that git doesn't count"))
     }
 
+    @Test("a file with no added line keeps nothing, whatever the line breaks of the lines the diff shows")
+    func lineBreaksWithoutAddedLines() throws {
+        let diff = """
+            diff --git a/Sources/A.swift b/Sources/A.swift
+            index 1111111..2222222 100644
+            --- a/Sources/A.swift
+            +++ b/Sources/A.swift
+            @@ -1,3 +1,2 @@
+             let a = 1\r
+            -let b = 2\r
+             let c = 3\r
+
+            """
+        let log = """
+            /ci/Sources/A.swift:2:1: warning: V: on line 2 (some_rule)
+            /ci/Sources/A.swift:3:9: warning: V: on line 3 (some_rule)
+
+            """
+        let result = try filter(diff, log: log, tool: "swiftlint", exitCode: 0)
+        #expect(result.output.isEmpty, "\(result.output)")
+        #expect(!result.error.contains("holds a line break"))
+    }
+
     @Test("SwiftFormat, which counts a form feed between tokens as a line break, keeps every diagnostic there")
     func formFeedForSwiftFormat() throws {
         let log = """

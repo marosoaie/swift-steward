@@ -322,20 +322,20 @@ let kept = DiagnosticMatcher.match(
   return that a line feed doesn't follow. SwiftLint also counts the
   carriage return of a CR LF line ending as a break of its own,
   SwiftFormat a vertical tab or a form feed between tokens, and some of
-  SonarQube's analyzers U+2028, U+2029 and U+0085. A changed file with a
-  line break the log's `--tool` counts, in a line the diff shows from the
-  new side, keeps every diagnostic, whatever its line, and is named on
-  standard error. For the other tools, CR LF line endings change
-  nothing, and neither does a carriage return alone at the very end of a
-  file.
-  The diagnostics rule reads each changed file whole for this, and its
-  copy in the checkout too, which the tools read: it can hold a break
-  the commit doesn't, such as CR LF endings that `eol` or
-  `core.autocrlf` make. It reads a copy a chunk at a time, up to
-  64 MiB; a larger one, or one that can't be read, counts as holding
-  every kind. The diff shows neither,
-  so with `--tool swiftlint`, run the command on a checkout whose line
-  endings are the commit's.
+  SonarQube's analyzers U+2028, U+2029 and U+0085. A file the diff adds
+  a line to, with a line break the log's `--tool` counts in a line the
+  diff shows from the new side, keeps every diagnostic, whatever its
+  line, and is named on standard error. For the other tools, CR LF line
+  endings change nothing, and neither does a carriage return alone at
+  the very end of a file. The diagnostics rule reads each changed file
+  whole for this, and its copy in the checkout too, which the tools
+  read: it can hold a break the commit doesn't, such as CR LF endings
+  that `eol` or `core.autocrlf` make. It reads the checkout's copy a
+  chunk at a time, up to 64 MiB; a larger one, or one that can't be
+  read, counts as holding every kind. The diff shows neither a file's
+  unchanged lines nor the checkout's line endings, so with
+  `--tool swiftlint`, run SwiftLint on a checkout whose line endings
+  are the commit's.
 - Each log is matched with the line breaks its tool counts. A build log
   that carries a linter's output, as an Xcode build phase writes it, is
   matched with a build log's; read it as that linter's report too, with

@@ -24,9 +24,10 @@ extension Rule {
     /// own, so a diagnostic past its end is kept too; one git shows as
     /// binary for what it holds, which `context.git` couldn't read again as
     /// text; one the line map can't map; a path through a link the pull
-    /// request adds or changes, which put that code there; and a changed
-    /// file whose contents hold a line break that the source's tool counts
-    /// and git doesn't, so its lines aren't the diff's: a carriage return
+    /// request adds or changes, which put that code there; and a file the
+    /// pull request adds a line to whose contents hold a line break that
+    /// the source's tool counts and git doesn't, so its lines aren't the
+    /// diff's: a carriage return
     /// that a line feed doesn't follow, for every tool; one before a line
     /// feed too, for SwiftLint; a vertical tab or a form feed, for
     /// SwiftFormat; and U+2028, U+2029 and U+0085, for SonarQube; in the

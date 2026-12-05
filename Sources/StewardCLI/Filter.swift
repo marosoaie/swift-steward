@@ -33,13 +33,13 @@ struct Filter: ParsableCommand {
             under such a link, read from --repo-root or the top level as \
             written. The command can't see the checkout, so it follows no \
             link, and knows none the diff only renames, which has no mode \
-            line. A file whose new lines, among those the diff shows, hold a \
-            line break that the --tool counts and git doesn't keeps its \
-            diagnostics whatever their line too, and is named on standard \
-            error: every tool counts a carriage return that a line feed \
-            doesn't follow, swiftlint one before a line feed too, \
-            swiftformat a vertical tab or form feed, and sonar U+2028, \
-            U+2029 and U+0085. A build log that carries a linter's output \
+            line. A file the diff adds a line to, whose new lines, among \
+            those the diff shows, hold a line break that the --tool counts \
+            and git doesn't, keeps its diagnostics whatever their line too, \
+            and is named on standard error: every tool counts a carriage \
+            return that a line feed doesn't follow, swiftlint one before a \
+            line feed too, swiftformat a vertical tab or form feed, and \
+            sonar U+2028, U+2029 and U+0085. A build log that carries a linter's output \
             is matched with the build log's line breaks: filter it again \
             with that linter's --tool. The diff doesn't show a checkout's line \
             endings, which `eol` or `core.autocrlf` can make CR LF, so \
@@ -139,8 +139,10 @@ struct Filter: ParsableCommand {
         try forEachChunk(ofInput: logPath) { logParser.consume($0) }
         let diagnostics = logParser.finalize()
         let linked = Self.paths(of: diagnostics, under: streamed.linkPaths, repoRoots: repoRoots)
+        // A file with no added line has no diagnostic on a changed line,
+        // however a tool numbers its lines.
         let lineBroken = streamed.lineBreaks.compactMap { path, found in
-            found.isDisjoint(with: tool.lineBreaks) ? nil : path
+            found.isDisjoint(with: tool.lineBreaks) || streamed.lineNumbers.files[path] == nil ? nil : path
         }.sorted()
         let every = (streamed.binaryPaths + streamed.linkPaths + linked + lineBroken)
             .map { ($0, LineRangeSet([1...Int.max])) }

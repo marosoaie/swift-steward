@@ -157,12 +157,15 @@ extension ChangedLineDiagnostics {
         return found
     }
 
-    /// The changed files whose new side has lines: not deleted, binary, a
-    /// link or a submodule.
+    /// The changed files whose new side has lines, one of them added: not
+    /// deleted, binary, a link or a submodule. In a file with no added
+    /// line, no diagnostic is on a changed line, however a tool numbers it.
     private static func lineFiles(in context: Context) -> [DiffFile] {
-        context.git.diff.files.filter { file in
+        let added = context.git.changedLineNumbers.files
+        return context.git.diff.files.filter { file in
             file.header.change != .deleted && !file.header.isBinary
-                && file.header.newMode != .symlink && file.header.newMode != .gitlink && file.header.newPath != nil
+                && file.header.newMode != .symlink && file.header.newMode != .gitlink
+                && file.header.newPath.map { added[$0.string] != nil } == true
         }
     }
 
