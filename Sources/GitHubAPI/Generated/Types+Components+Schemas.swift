@@ -190,6 +190,37 @@ extension Components {
                 case status
             }
         }
+        /// Validation Error Simple
+        ///
+        /// - Remark: Generated from `#/components/schemas/validation-error-simple`.
+        internal struct ValidationErrorSimple: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/validation-error-simple/message`.
+            internal var message: Swift.String
+            /// - Remark: Generated from `#/components/schemas/validation-error-simple/documentation_url`.
+            internal var documentationUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/validation-error-simple/errors`.
+            internal var errors: [Swift.String]?
+            /// Creates a new `ValidationErrorSimple`.
+            ///
+            /// - Parameters:
+            ///   - message:
+            ///   - documentationUrl:
+            ///   - errors:
+            internal init(
+                message: Swift.String,
+                documentationUrl: Swift.String,
+                errors: [Swift.String]? = nil
+            ) {
+                self.message = message
+                self.documentationUrl = documentationUrl
+                self.errors = errors
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case message
+                case documentationUrl = "documentation_url"
+                case errors
+            }
+        }
         /// An enterprise on GitHub.
         ///
         /// - Remark: Generated from `#/components/schemas/enterprise`.
@@ -2281,6 +2312,330 @@ extension Components {
                 case number
             }
         }
+        /// Pull Request Review Comments are comments on a portion of the Pull Request's diff.
+        ///
+        /// - Remark: Generated from `#/components/schemas/pull-request-review-comment`.
+        internal struct PullRequestReviewComment: Codable, Hashable, Sendable {
+            /// URL for the pull request review comment
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/url`.
+            internal var url: Swift.String
+            /// The ID of the pull request review to which the comment belongs.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/pull_request_review_id`.
+            internal var pullRequestReviewId: Swift.Int64?
+            /// The ID of the pull request review comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/id`.
+            internal var id: Swift.Int64
+            /// The node ID of the pull request review comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/node_id`.
+            internal var nodeId: Swift.String
+            /// The diff of the line that the comment refers to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/diff_hunk`.
+            internal var diffHunk: Swift.String
+            /// The relative path of the file to which the comment applies.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/path`.
+            internal var path: Swift.String
+            /// The line index in the diff to which the comment applies. This field is closing down; use `line` instead.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/position`.
+            internal var position: Swift.Int?
+            /// The index of the original line in the diff to which the comment applies. This field is closing down; use `original_line` instead.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/original_position`.
+            internal var originalPosition: Swift.Int?
+            /// The SHA of the commit to which the comment applies.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/commit_id`.
+            internal var commitId: Swift.String
+            /// The SHA of the original commit to which the comment applies.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/original_commit_id`.
+            internal var originalCommitId: Swift.String
+            /// The comment ID to reply to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/in_reply_to_id`.
+            internal var inReplyToId: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/user`.
+            internal var user: Components.Schemas.NullableSimpleUser?
+            /// The text of the comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/body`.
+            internal var body: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/created_at`.
+            internal var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/updated_at`.
+            internal var updatedAt: Foundation.Date
+            /// HTML URL for the pull request review comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/html_url`.
+            internal var htmlUrl: Swift.String
+            /// URL for the pull request that the review comment belongs to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/pull_request_url`.
+            internal var pullRequestUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/author_association`.
+            internal var authorAssociation: Components.Schemas.AuthorAssociation
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links`.
+            internal struct _LinksPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/self`.
+                internal struct _SelfPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/self/href`.
+                    internal var href: Swift.String
+                    /// Creates a new `_SelfPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - href:
+                    internal init(href: Swift.String) {
+                        self.href = href
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case href
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/self`.
+                internal var _self: Components.Schemas.PullRequestReviewComment._LinksPayload._SelfPayload
+                /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/html`.
+                internal struct HtmlPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/html/href`.
+                    internal var href: Swift.String
+                    /// Creates a new `HtmlPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - href:
+                    internal init(href: Swift.String) {
+                        self.href = href
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case href
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/html`.
+                internal var html: Components.Schemas.PullRequestReviewComment._LinksPayload.HtmlPayload
+                /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/pull_request`.
+                internal struct PullRequestPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/pull_request/href`.
+                    internal var href: Swift.String
+                    /// Creates a new `PullRequestPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - href:
+                    internal init(href: Swift.String) {
+                        self.href = href
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case href
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links/pull_request`.
+                internal var pullRequest: Components.Schemas.PullRequestReviewComment._LinksPayload.PullRequestPayload
+                /// Creates a new `_LinksPayload`.
+                ///
+                /// - Parameters:
+                ///   - _self:
+                ///   - html:
+                ///   - pullRequest:
+                internal init(
+                    _self: Components.Schemas.PullRequestReviewComment._LinksPayload._SelfPayload,
+                    html: Components.Schemas.PullRequestReviewComment._LinksPayload.HtmlPayload,
+                    pullRequest: Components.Schemas.PullRequestReviewComment._LinksPayload.PullRequestPayload
+                ) {
+                    self._self = _self
+                    self.html = html
+                    self.pullRequest = pullRequest
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case _self = "self"
+                    case html
+                    case pullRequest = "pull_request"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/_links`.
+            internal var _links: Components.Schemas.PullRequestReviewComment._LinksPayload
+            /// The first line of the range for a multi-line comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/start_line`.
+            internal var startLine: Swift.Int?
+            /// The first line of the range for a multi-line comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/original_start_line`.
+            internal var originalStartLine: Swift.Int?
+            /// The side of the first line of the range for a multi-line comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/start_side`.
+            internal enum StartSidePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case left = "LEFT"
+                case right = "RIGHT"
+            }
+            /// The side of the first line of the range for a multi-line comment.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/start_side`.
+            internal var startSide: Components.Schemas.PullRequestReviewComment.StartSidePayload?
+            /// The line of the blob to which the comment applies. The last line of the range for a multi-line comment
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/line`.
+            internal var line: Swift.Int?
+            /// The line of the blob to which the comment applies. The last line of the range for a multi-line comment
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/original_line`.
+            internal var originalLine: Swift.Int?
+            /// The side of the diff to which the comment applies. The side of the last line of the range for a multi-line comment
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/side`.
+            internal enum SidePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case left = "LEFT"
+                case right = "RIGHT"
+            }
+            /// The side of the diff to which the comment applies. The side of the last line of the range for a multi-line comment
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/side`.
+            internal var side: Components.Schemas.PullRequestReviewComment.SidePayload?
+            /// The level at which the comment is targeted, can be a diff line or a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/subject_type`.
+            internal enum SubjectTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case line = "line"
+                case file = "file"
+            }
+            /// The level at which the comment is targeted, can be a diff line or a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/subject_type`.
+            internal var subjectType: Components.Schemas.PullRequestReviewComment.SubjectTypePayload?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/reactions`.
+            internal var reactions: Components.Schemas.ReactionRollup?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/body_html`.
+            internal var bodyHtml: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review-comment/body_text`.
+            internal var bodyText: Swift.String?
+            /// Creates a new `PullRequestReviewComment`.
+            ///
+            /// - Parameters:
+            ///   - url: URL for the pull request review comment
+            ///   - pullRequestReviewId: The ID of the pull request review to which the comment belongs.
+            ///   - id: The ID of the pull request review comment.
+            ///   - nodeId: The node ID of the pull request review comment.
+            ///   - diffHunk: The diff of the line that the comment refers to.
+            ///   - path: The relative path of the file to which the comment applies.
+            ///   - position: The line index in the diff to which the comment applies. This field is closing down; use `line` instead.
+            ///   - originalPosition: The index of the original line in the diff to which the comment applies. This field is closing down; use `original_line` instead.
+            ///   - commitId: The SHA of the commit to which the comment applies.
+            ///   - originalCommitId: The SHA of the original commit to which the comment applies.
+            ///   - inReplyToId: The comment ID to reply to.
+            ///   - user:
+            ///   - body: The text of the comment.
+            ///   - createdAt:
+            ///   - updatedAt:
+            ///   - htmlUrl: HTML URL for the pull request review comment.
+            ///   - pullRequestUrl: URL for the pull request that the review comment belongs to.
+            ///   - authorAssociation:
+            ///   - _links:
+            ///   - startLine: The first line of the range for a multi-line comment.
+            ///   - originalStartLine: The first line of the range for a multi-line comment.
+            ///   - startSide: The side of the first line of the range for a multi-line comment.
+            ///   - line: The line of the blob to which the comment applies. The last line of the range for a multi-line comment
+            ///   - originalLine: The line of the blob to which the comment applies. The last line of the range for a multi-line comment
+            ///   - side: The side of the diff to which the comment applies. The side of the last line of the range for a multi-line comment
+            ///   - subjectType: The level at which the comment is targeted, can be a diff line or a file.
+            ///   - reactions:
+            ///   - bodyHtml:
+            ///   - bodyText:
+            internal init(
+                url: Swift.String,
+                pullRequestReviewId: Swift.Int64? = nil,
+                id: Swift.Int64,
+                nodeId: Swift.String,
+                diffHunk: Swift.String,
+                path: Swift.String,
+                position: Swift.Int? = nil,
+                originalPosition: Swift.Int? = nil,
+                commitId: Swift.String,
+                originalCommitId: Swift.String,
+                inReplyToId: Swift.Int? = nil,
+                user: Components.Schemas.NullableSimpleUser? = nil,
+                body: Swift.String,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date,
+                htmlUrl: Swift.String,
+                pullRequestUrl: Swift.String,
+                authorAssociation: Components.Schemas.AuthorAssociation,
+                _links: Components.Schemas.PullRequestReviewComment._LinksPayload,
+                startLine: Swift.Int? = nil,
+                originalStartLine: Swift.Int? = nil,
+                startSide: Components.Schemas.PullRequestReviewComment.StartSidePayload? = nil,
+                line: Swift.Int? = nil,
+                originalLine: Swift.Int? = nil,
+                side: Components.Schemas.PullRequestReviewComment.SidePayload? = nil,
+                subjectType: Components.Schemas.PullRequestReviewComment.SubjectTypePayload? = nil,
+                reactions: Components.Schemas.ReactionRollup? = nil,
+                bodyHtml: Swift.String? = nil,
+                bodyText: Swift.String? = nil
+            ) {
+                self.url = url
+                self.pullRequestReviewId = pullRequestReviewId
+                self.id = id
+                self.nodeId = nodeId
+                self.diffHunk = diffHunk
+                self.path = path
+                self.position = position
+                self.originalPosition = originalPosition
+                self.commitId = commitId
+                self.originalCommitId = originalCommitId
+                self.inReplyToId = inReplyToId
+                self.user = user
+                self.body = body
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+                self.htmlUrl = htmlUrl
+                self.pullRequestUrl = pullRequestUrl
+                self.authorAssociation = authorAssociation
+                self._links = _links
+                self.startLine = startLine
+                self.originalStartLine = originalStartLine
+                self.startSide = startSide
+                self.line = line
+                self.originalLine = originalLine
+                self.side = side
+                self.subjectType = subjectType
+                self.reactions = reactions
+                self.bodyHtml = bodyHtml
+                self.bodyText = bodyText
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case url
+                case pullRequestReviewId = "pull_request_review_id"
+                case id
+                case nodeId = "node_id"
+                case diffHunk = "diff_hunk"
+                case path
+                case position
+                case originalPosition = "original_position"
+                case commitId = "commit_id"
+                case originalCommitId = "original_commit_id"
+                case inReplyToId = "in_reply_to_id"
+                case user
+                case body
+                case createdAt = "created_at"
+                case updatedAt = "updated_at"
+                case htmlUrl = "html_url"
+                case pullRequestUrl = "pull_request_url"
+                case authorAssociation = "author_association"
+                case _links
+                case startLine = "start_line"
+                case originalStartLine = "original_start_line"
+                case startSide = "start_side"
+                case line
+                case originalLine = "original_line"
+                case side
+                case subjectType = "subject_type"
+                case reactions
+                case bodyHtml = "body_html"
+                case bodyText = "body_text"
+            }
+        }
         /// Pull requests let you tell others about changes you've pushed to a repository on GitHub. Once a pull request is sent, interested parties can review the set of changes, discuss potential modifications, and even push follow-up commits if necessary.
         ///
         /// - Remark: Generated from `#/components/schemas/pull-request`.
@@ -2833,6 +3188,156 @@ extension Components {
                 case additions
                 case deletions
                 case changedFiles = "changed_files"
+            }
+        }
+        /// Pull Request Reviews are reviews on pull requests.
+        ///
+        /// - Remark: Generated from `#/components/schemas/pull-request-review`.
+        internal struct PullRequestReview: Codable, Hashable, Sendable {
+            /// Unique identifier of the review
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/id`.
+            internal var id: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/node_id`.
+            internal var nodeId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/user`.
+            internal var user: Components.Schemas.NullableSimpleUser?
+            /// The text of the review.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/body`.
+            internal var body: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/state`.
+            internal var state: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/html_url`.
+            internal var htmlUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/pull_request_url`.
+            internal var pullRequestUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/_links`.
+            internal struct _LinksPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/pull-request-review/_links/html`.
+                internal struct HtmlPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/pull-request-review/_links/html/href`.
+                    internal var href: Swift.String
+                    /// Creates a new `HtmlPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - href:
+                    internal init(href: Swift.String) {
+                        self.href = href
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case href
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/pull-request-review/_links/html`.
+                internal var html: Components.Schemas.PullRequestReview._LinksPayload.HtmlPayload
+                /// - Remark: Generated from `#/components/schemas/pull-request-review/_links/pull_request`.
+                internal struct PullRequestPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/pull-request-review/_links/pull_request/href`.
+                    internal var href: Swift.String
+                    /// Creates a new `PullRequestPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - href:
+                    internal init(href: Swift.String) {
+                        self.href = href
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case href
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/pull-request-review/_links/pull_request`.
+                internal var pullRequest: Components.Schemas.PullRequestReview._LinksPayload.PullRequestPayload
+                /// Creates a new `_LinksPayload`.
+                ///
+                /// - Parameters:
+                ///   - html:
+                ///   - pullRequest:
+                internal init(
+                    html: Components.Schemas.PullRequestReview._LinksPayload.HtmlPayload,
+                    pullRequest: Components.Schemas.PullRequestReview._LinksPayload.PullRequestPayload
+                ) {
+                    self.html = html
+                    self.pullRequest = pullRequest
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case html
+                    case pullRequest = "pull_request"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/_links`.
+            internal var _links: Components.Schemas.PullRequestReview._LinksPayload
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/submitted_at`.
+            internal var submittedAt: Foundation.Date?
+            /// A commit SHA for the review. If the commit object was garbage collected or forcibly deleted, then it no longer exists in Git and this value will be `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/commit_id`.
+            internal var commitId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/body_html`.
+            internal var bodyHtml: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/body_text`.
+            internal var bodyText: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/pull-request-review/author_association`.
+            internal var authorAssociation: Components.Schemas.AuthorAssociation
+            /// Creates a new `PullRequestReview`.
+            ///
+            /// - Parameters:
+            ///   - id: Unique identifier of the review
+            ///   - nodeId:
+            ///   - user:
+            ///   - body: The text of the review.
+            ///   - state:
+            ///   - htmlUrl:
+            ///   - pullRequestUrl:
+            ///   - _links:
+            ///   - submittedAt:
+            ///   - commitId: A commit SHA for the review. If the commit object was garbage collected or forcibly deleted, then it no longer exists in Git and this value will be `null`.
+            ///   - bodyHtml:
+            ///   - bodyText:
+            ///   - authorAssociation:
+            internal init(
+                id: Swift.Int64,
+                nodeId: Swift.String,
+                user: Components.Schemas.NullableSimpleUser? = nil,
+                body: Swift.String,
+                state: Swift.String,
+                htmlUrl: Swift.String,
+                pullRequestUrl: Swift.String,
+                _links: Components.Schemas.PullRequestReview._LinksPayload,
+                submittedAt: Foundation.Date? = nil,
+                commitId: Swift.String? = nil,
+                bodyHtml: Swift.String? = nil,
+                bodyText: Swift.String? = nil,
+                authorAssociation: Components.Schemas.AuthorAssociation
+            ) {
+                self.id = id
+                self.nodeId = nodeId
+                self.user = user
+                self.body = body
+                self.state = state
+                self.htmlUrl = htmlUrl
+                self.pullRequestUrl = pullRequestUrl
+                self._links = _links
+                self.submittedAt = submittedAt
+                self.commitId = commitId
+                self.bodyHtml = bodyHtml
+                self.bodyText = bodyText
+                self.authorAssociation = authorAssociation
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case nodeId = "node_id"
+                case user
+                case body
+                case state
+                case htmlUrl = "html_url"
+                case pullRequestUrl = "pull_request_url"
+                case _links
+                case submittedAt = "submitted_at"
+                case commitId = "commit_id"
+                case bodyHtml = "body_html"
+                case bodyText = "body_text"
+                case authorAssociation = "author_association"
             }
         }
     }

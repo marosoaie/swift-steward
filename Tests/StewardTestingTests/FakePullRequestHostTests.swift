@@ -85,7 +85,8 @@ struct FakePullRequestHostTests {
     }
 
     @Test("another pull request's number is not found, as on GitHub", arguments: [
-        "pulls/get", "issues/list-comments", "issues/create-comment",
+        "pulls/get", "issues/list-comments", "issues/create-comment", "pulls/list-review-comments",
+        "pulls/create-review",
     ])
     func rejectsOtherPullRequests(operation: String) async {
         let host = FakePullRequestHost(pullRequest: .fixture(number: 5))
@@ -93,12 +94,108 @@ struct FakePullRequestHostTests {
             switch operation {
             case "pulls/get": _ = try await host.pullRequest(number: 6)
             case "issues/list-comments": _ = try await host.summaryComments(onPullRequest: 6)
-            default: _ = try await host.createSummaryComment(onPullRequest: 6, body: "text")
+            case "issues/create-comment": _ = try await host.createSummaryComment(onPullRequest: 6, body: "text")
+            case "pulls/list-review-comments": _ = try await host.reviewComments(onPullRequest: 6)
+            default: try await host.createReview(onPullRequest: 6, commit: "abc", comments: [Self.draft])
             }
         }
         #expect(error?.kind == .notFound)
         #expect(error?.operation == operation)
         #expect(await host.comments.isEmpty)
+        #expect(await host.reviewComments.isEmpty)
+    }
+
+    @Test("review comments already posted are kept, outdated ones too, and a review's are numbered after them")
+    func numbersReviewComments() async throws {
+        let outdated = ReviewComment(
+            id: .init(rawValue: 7),
+            path: "a.swift",
+            line: nil,
+            body: "old",
+            author: "github-actions[bot]",
+            webURL: "https://github.com/octocat/hello-world/pull/1#discussion_r7"
+        )
+        let host = FakePullRequestHost(comments: ["summary"], reviewComments: [outdated])
+        let first = try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
+            Self.draft, .init(path: "b.swift", line: 3, body: "second"),
+        ])
+        let second = try await host.createReview(onPullRequest: 1, commit: "abc", comments: [Self.draft])
+        #expect(first == "https://github.com/octocat/hello-world/pull/1#pullrequestreview-1")
+        #expect(second == "https://github.com/octocat/hello-world/pull/1#pullrequestreview-2")
+        let found = try await host.reviewComments(onPullRequest: 1)
+        #expect(found == (await host.reviewComments))
+        #expect(found.first == outdated)
+        #expect(found.map(\.id.rawValue) == [7, 8, 9, 10])
+        #expect(found.map(\.path) == ["a.swift", "a.swift", "b.swift", "a.swift"])
+        #expect(found.map(\.line) == [nil, 1, 3, 1])
+        #expect(found.map(\.body) == ["old", "first", "second", "first"])
+        #expect(found.allSatisfy { $0.author == "github-actions[bot]" })
+        #expect(found[1].webURL == "https://github.com/octocat/hello-world/pull/1#discussion_r8")
+        #expect(await host.comments.map(\.id.rawValue) == [1])
+    }
+
+    @Test("review requests are recorded in order, with what they asked for")
+    func recordsReviewRequests() async throws {
+        let host = FakePullRequestHost()
+        let id = ReviewComment.ID(rawValue: 1)
+        try await host.createReview(onPullRequest: 1, commit: "abc", comments: [Self.draft])
+        _ = try await host.reviewComments(onPullRequest: 1)
+        _ = try await host.updateReviewComment(id, body: "new")
+        try await host.deleteReviewComment(id)
+        #expect(await host.requests == [
+            .createReview(pullRequest: 1, commit: "abc", comments: [Self.draft]),
+            .reviewComments(pullRequest: 1),
+            .updateReviewComment(id, body: "new"),
+            .deleteReviewComment(id),
+        ])
+    }
+
+    @Test("a review comment's update changes the text in place, and fails as not found once it's gone")
+    func updatesReviewComments() async throws {
+        let host = FakePullRequestHost()
+        try await host.createReview(onPullRequest: 1, commit: "abc", comments: [Self.draft, Self.draft])
+        let id = ReviewComment.ID(rawValue: 2)
+        let updated = try await host.updateReviewComment(id, body: "new")
+        #expect(updated.id == id)
+        #expect(updated.body == "new")
+        #expect(await host.reviewComments.map(\.body) == ["first", "new"])
+
+        #expect(try await host.deleteReviewComment(id))
+        #expect(try await !host.deleteReviewComment(id))
+        let error = await #expect(throws: PullRequestHostError.self) {
+            try await host.updateReviewComment(id, body: "again")
+        }
+        #expect(error?.kind == .notFound)
+        #expect(error?.operation == "pulls/update-review-comment")
+        #expect(await host.reviewComments.map(\.body) == ["first"])
+    }
+
+    @Test("a review with no comments, or with one comment too long, is rejected whole", arguments: [0, 1])
+    func rejectsReviews(fittingComments: Int) async throws {
+        // "first" fits in five bytes; "abcdé" is six.
+        let host = FakePullRequestHost(maximumSummarySize: 5)
+        let comments = Array(repeating: Self.draft, count: fittingComments)
+            + (fittingComments == 0 ? [] : [.init(path: "a.swift", line: 1, body: "abcdé")])
+        let error = await #expect(throws: PullRequestHostError.self) {
+            try await host.createReview(onPullRequest: 1, commit: "abc", comments: comments)
+        }
+        #expect(error?.kind == .rejected)
+        #expect(error?.operation == "pulls/create-review")
+        #expect(await host.reviewComments.isEmpty)
+    }
+
+    @Test("a review comment of exactly the maximum size posts and updates, and one byte more is rejected")
+    func enforcesTheReviewCommentSize() async throws {
+        let host = FakePullRequestHost(maximumSummarySize: 5)
+        try await host.createReview(onPullRequest: 1, commit: "abc", comments: [Self.draft])
+        let id = ReviewComment.ID(rawValue: 1)
+        #expect(try await host.updateReviewComment(id, body: "abcé").body == "abcé")
+        let error = await #expect(throws: PullRequestHostError.self) {
+            try await host.updateReviewComment(id, body: "abcdé")
+        }
+        #expect(error?.kind == .rejected)
+        #expect(error?.operation == "pulls/update-review-comment")
+        #expect(await host.reviewComments.map(\.body) == ["abcé"])
     }
 
     @Test("a push moves the pull request's head and nothing else")
@@ -109,4 +206,6 @@ struct FakePullRequestHostTests {
         expected.head.commit = String(repeating: "f", count: 40)
         #expect(try await host.pullRequest(number: 1) == expected)
     }
+
+    static let draft = ReviewComment.Draft(path: "a.swift", line: 1, body: "first")
 }

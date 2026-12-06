@@ -150,8 +150,9 @@ field, a duplicate name, or a correction without a fixture all fail.
 
 Steward talks to GitHub only through `PullRequestHost`, a protocol in the
 dependency-free `PullRequestHosting` target: read a pull request; find,
-create, update, and delete the summary comment. Its models
-(`PullRequest`, `SummaryComment`, `PullRequestHostError`) are
+create, update, and delete the summary comment; and find, post, update,
+and delete Steward's review comments. Its models (`PullRequest`,
+`SummaryComment`, `ReviewComment`, `PullRequestHostError`) are
 hand-written, so regenerating the client never changes public API, and a
 rule's tests can fake a host without the OpenAPI runtime. `GitHubHost`
 implements it for one repository:
@@ -182,6 +183,23 @@ The choices, made in step 3.5:
   to keep. The marker is fixed for now; 4.1's design doc decides the
   summary's format, and whether several Dangerfiles need markers of
   their own.
+- **Which review comments are Steward's.** The same rule, with the same
+  marker and `summaryAuthor`: review comments are listed apart from
+  issue comments, so one marker serves both, and nobody's review comment
+  can be edited or deleted by putting the marker on its first line.
+  `reviewComments(onPullRequest:)` pages through `pulls/list-review-comments`
+  as above. A comment's `line` is nil once GitHub no longer shows it on a
+  line, as after a push that changed the lines around it.
+- **One review per run.** `createReview(onPullRequest:commit:comments:)`
+  posts every comment in one review of the given commit (`event: COMMENT`,
+  no text of its own, each comment on the head's side of its line), so
+  the pull request's people get one notification. GitHub refuses the
+  whole review when any line isn't in the diff, with a 422 whose
+  `errors` says "Line could not be resolved", and posts nothing. A review
+  with no comments is refused before sending: GitHub can't delete a
+  submitted review, only its comments, so an empty one would stay on the
+  pull request for good. Deleting a review's last comment removes the
+  review too.
 - **Pagination.** Comments are listed 100 a page (GitHub's maximum), and
   the next page is read only while the `link` header names a
   `rel="next"`. An empty page ends the list whatever the header says.
@@ -214,7 +232,13 @@ The choices, made in step 3.5:
   Updating a comment someone deleted fails as `notFound` (thanks to the
   `update-comment-404` fix), so 4.4 can post a new one. Deleting a
   comment that's already gone succeeds (the `delete-comment-404` fix),
-  and returns false, so the caller can tell it didn't delete it.
+  and returns false, so the caller can tell it didn't delete it. Review
+  comments answer the same, with no fix: GitHub's description declares
+  `pulls/delete-review-comment`'s 404, and `pulls/update-review-comment`'s
+  undeclared 404 maps to `notFound` by status. A refused review's
+  `message` joins GitHub's `message` and `errors` when `errors` are
+  strings; a validation failure lists objects, which the declared
+  response doesn't decode, so it maps by status alone.
   Nothing is retried here: whether a rate limit is worth waiting for is
   the runner's call. A `rateLimited` error, or a `serverError` whose
   response has a `retry-after`, carries the wait GitHub asked for as
@@ -233,7 +257,11 @@ The choices, made in step 3.5:
 GitHub caps a comment at 65,536 characters and answers a longer one with
 a 422 (`rejected`). `GitHubHost.maximumSummarySize` is what's left of
 65,536 UTF-8 bytes once the marker line is added, and Steward cuts its
-summary to it (docs/danger.md, section 5). Left for later: `head.repo` is
+summary to it (docs/danger.md, section 5). Review comments take more:
+on 2026-12-07 GitHub took 262,144 bytes of ASCII and refused one byte
+more, though its error still says 65,536 characters. The protocol
+promises only that text that fits `maximumSummarySize` fits a review
+comment too. Left for later: `head.repo` is
 null for a pull request from a deleted fork, which the schema doesn't
 allow, so it fails as `malformedResponse`. v1 posts on same-repository
 pull requests only, so that can't happen yet.
@@ -249,12 +277,13 @@ pull requests only, so that can't happen yet.
 | `RepositoryFixListTests` (Tooling) | Every fix has a test named after it and no test outlives its fix; every fixture a fix names exists; every fix detects its own result |
 | `GitHubHostPullRequestTests` | `GitHubHost` maps every recorded pull request, and `PullRequestEvent` both event payloads, compared with the JSON read by `JSONSerialization`; JSON that isn't a `pull_request` payload throws; the request it sends |
 | `GitHubHostCommentTests` | The spike's recorded create → list → update → delete exchange, replayed request by request; the marker and author rules; pagination over made-up pages; deleted comments; the size budget, marker included |
+| `GitHubHostReviewCommentTests` | The live write test's recorded review → list → update → delete exchange, replayed request by request, with the review's JSON checked; the marker and author rules; pagination over made-up pages, outdated comments included; an empty review, refused before sending; refused reviews and updates, recorded and made up; deleted comments; the size budget, marker included |
 | `GitHubHostErrorTests` | Every status, recorded or made up, maps to its `kind`; the wait a throttled response asks for; network failures and cancellation; the token never shows up in descriptions, `dump`, or errors |
 | `SummaryMarkerTests`, `LinkHeaderTests` | The first-line rule, CRLF included; `rel="next"` parsing |
 | `LiveClientSupportTests` | The live test's client, offline: it refuses writes, sends the token without ever printing it, and records fixtures byte for byte |
 | `LiveSandboxSupportTests` | The write test's fence, offline: it lets through the sandbox pull request's requests and nothing else |
 | `LiveTests`, `LiveHostTests` | Opt-in: real responses from api.github.com decode, and `GitHubHost` maps them as the raw responses say |
-| `LiveSandboxTests` | Opt-in, writes: the summary comment's whole life on a sandbox pull request |
+| `LiveSandboxTests` | Opt-in, writes: the whole life of a summary comment and of a review comment on a sandbox pull request |
 
 The offline suites run on macOS and Linux in PR CI. The Tooling suites run
 in the drift guard's job.
@@ -314,11 +343,11 @@ The one test that writes, for Phase 3's "the client creates, updates, and
 deletes a comment on a sandbox PR". It's skipped unless
 `STEWARD_LIVE_GITHUB_WRITE_TESTS` is `1`, and it fails before sending
 anything if the other three variables are missing. The token needs to
-be able to comment on the pull request. Its comment carries a marker
-unique to the run, and `SandboxOnlyMiddleware` refuses every request
-except reads in the sandbox repository, comments on its pull request,
-and edits of issue comments there, before the request leaves the
-process. So the test can't touch another repository, another pull
+be able to comment on and review the pull request. Its comments carry a
+marker unique to the run, and `SandboxOnlyMiddleware` refuses every
+request except reads in the sandbox repository, comments and reviews on
+its pull request, and edits and deletions of issue and review comments
+there, before the request leaves the process. So the test can't touch another repository, another pull
 request, or a comment it didn't find through its own marker.
 
 It reads the pull request, creates the comment, finds it (two comments a
@@ -329,6 +358,20 @@ deleting it again succeeds, and updating it fails as `notFound`. If a
 step fails after the comment exists, it deletes the comment before
 failing. At least 13 requests in all, more when the pull request has
 other comments.
+
+The review comment's test reads the pull request and its diff, and
+takes the first line the diff changes. It checks that a review with a
+second comment on a line outside the diff is refused whole and leaves
+nothing. Then it posts a review with one comment on that line, finds
+it (two a page), updates it, checks that text of `maximumSummarySize`
+fits and four times GitHub's comment limit doesn't, deletes it, and
+checks GitHub's two 404s, as above. After each step it checks the raw
+review comment list; if a step fails, it deletes every review comment
+carrying its marker before failing. Deleting the comment removes its
+review, so a run leaves nothing behind. At least 19 requests. With
+`STEWARD_LIVE_GITHUB_RECORD_DIR` set, it records each step's responses
+as `<operation>.live-<step>.http`; the `pulls-*review*` fixtures came
+from such a run.
 
 Steward's `LiveStickyCommentTests` (in `StewardTests`) takes the same
 variables, and `STEWARD_SANDBOX_SUMMARY_AUTHOR`, the token's login, so

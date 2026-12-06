@@ -24,6 +24,13 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/comment-id`.
         internal typealias CommentId = Swift.Int64
+        /// The property to sort the results by.
+        ///
+        /// - Remark: Generated from `#/components/parameters/sort`.
+        internal enum Sort: String, Codable, Hashable, Sendable, CaseIterable {
+            case created = "created"
+            case updated = "updated"
+        }
         /// The account owner of the repository. The name is not case sensitive.
         ///
         /// - Remark: Generated from `#/components/parameters/owner`.

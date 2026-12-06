@@ -8,6 +8,8 @@ import Foundation
 /// - `STEWARD_SANDBOX_PULL_REQUEST` is the pull request's number.
 /// - `GITHUB_TOKEN` authenticates; it needs write access to the pull
 ///   request's comments.
+/// - `STEWARD_LIVE_GITHUB_RECORD_DIR`, when set, records the review comment
+///   test's responses there, as `LiveGitHub` does.
 struct LiveSandbox {
     static let isRequested = ProcessInfo.processInfo.environment["STEWARD_LIVE_GITHUB_WRITE_TESTS"] == "1"
 
@@ -17,6 +19,7 @@ struct LiveSandbox {
     let repository: String
     let pullRequest: Int
     let token: String
+    let recordDirectory: URL?
 
     init?(environment: [String: String]) {
         let parts = (environment["STEWARD_SANDBOX_REPOSITORY"] ?? "")
@@ -30,5 +33,7 @@ struct LiveSandbox {
         repository = String(parts[1])
         self.pullRequest = pullRequest
         self.token = token
+        recordDirectory = environment["STEWARD_LIVE_GITHUB_RECORD_DIR"]
+            .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
     }
 }

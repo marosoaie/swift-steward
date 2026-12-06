@@ -12,12 +12,14 @@ import PullRequestHosting
 /// `<!-- steward-summary -->`, which GitHub renders as nothing; the host
 /// adds that line when it posts and strips it from what it returns. Any
 /// other comment, a reply quoting the summary included, is left alone.
+/// Steward's review comments carry the same first line, and are told from
+/// the others the same way.
 ///
 /// Works with GitHub Enterprise Server too: pass its API URL, which Actions
 /// sets as `GITHUB_API_URL`. Requests use API version 2022-11-28.
 public struct GitHubHost: PullRequestHost, CustomStringConvertible {
-    /// How many pages of comments `summaryComments(onPullRequest:)` reads
-    /// before giving up: 10,000 comments at 100 a page, far beyond any real
+    /// How many pages of comments `summaryComments(onPullRequest:)` and
+    /// `reviewComments(onPullRequest:)` read before giving up: 10,000 comments at 100 a page, far beyond any real
     /// pull request, so a server that always links a next page can't keep
     /// it reading forever.
     static let maximumCommentPages = 100
@@ -63,8 +65,8 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     ///     repositories only. It never appears in descriptions or errors.
     ///   - apiURL: The API's root, `https://api.github.com` for github.com.
     ///   - summaryAuthor: When set, only comments by this login count as
-    ///     summary comments, for example `github-actions[bot]` in a
-    ///     workflow. Nil accepts any author.
+    ///     Steward's summary and review comments, for example
+    ///     `github-actions[bot]` in a workflow. Nil accepts any author.
     public init(owner: String, repository: String, token: String?, apiURL: URL, summaryAuthor: String? = nil) {
         self.init(
             owner: owner,
@@ -106,6 +108,8 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     }
 
     /// GitHub's limit on a comment, less the marker line the host adds.
+    /// GitHub takes longer review comments, up to 262,144 bytes of ASCII,
+    /// though its error says 65,536 characters there too.
     public var maximumSummarySize: Int {
         Self.maximumCommentSize - marker.marking("").utf8.count
     }
