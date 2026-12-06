@@ -54,8 +54,8 @@ public protocol PullRequestHost: Sendable {
     /// The host refuses the whole review, as `.rejected`, when there are no
     /// comments, when any comment's text is too long (never when it fits
     /// `maximumSummarySize`), or when any comment's line isn't in the pull
-    /// request's diff at `commit`. The review holds nothing but its
-    /// comments: once they're all deleted, its page is gone too.
+    /// request's diff at `commit`. On GitHub the review holds nothing but
+    /// its comments: once they're all deleted, its page is gone too.
     @discardableResult
     func createReview(onPullRequest number: Int, commit: String, comments: [ReviewComment.Draft]) async throws -> String
 

@@ -270,7 +270,7 @@ pull requests only, so that can't happen yet.
 
 | Suite | Checks |
 |---|---|
-| `FixtureDecodingTests` | Every recorded response for the five operations decodes through the client's real path: status dispatch, content-type check, JSON decoding. Fails when a file in `Fixtures/` isn't replayed by any test |
+| `FixtureDecodingTests` | Every recorded response for the summary comment's and the pull request's operations decodes through the client's real path: status dispatch, content-type check, JSON decoding. Fails when a file in `Fixtures/` isn't replayed by any test |
 | `EventPayloadTests` | The `GITHUB_EVENT_PATH` payloads of an `opened` and a `synchronize` event decode with the REST `PullRequest` and `Repository` schemas, which `pulls/get` uses too |
 | `SpecFixRegressionTests` | One test per correction, on its fixture |
 | `SpecAdaptationTests` (Tooling) | One test per adaptation, on the committed `openapi.yaml` |
@@ -347,8 +347,9 @@ be able to comment on and review the pull request. Its comments carry a
 marker unique to the run, and `SandboxOnlyMiddleware` refuses every
 request except reads in the sandbox repository, comments and reviews on
 its pull request, and edits and deletions of issue and review comments
-there, before the request leaves the process. So the test can't touch another repository, another pull
-request, or a comment it didn't find through its own marker.
+there, before the request leaves the process. So the test can't touch
+another repository, another pull request, or a comment it didn't find
+through its own marker.
 
 It reads the pull request, creates the comment, finds it (two comments a
 page, so it pages through any others), updates it, finds it again, and
@@ -366,9 +367,10 @@ nothing. Then it posts a review with one comment on that line, finds
 it (two a page), updates it, checks that text of `maximumSummarySize`
 fits and four times GitHub's comment limit doesn't, deletes it, and
 checks GitHub's two 404s, as above. After each step it checks the raw
-review comment list; if a step fails, it deletes every review comment
-carrying its marker before failing. Deleting the comment removes its
-review, so a run leaves nothing behind. At least 19 requests. With
+review comment list, and at the end it deletes every review comment
+carrying its marker, whether or not a step failed. Deleting the comment
+removes its review, so a run leaves nothing behind. At least 18
+requests. With
 `STEWARD_LIVE_GITHUB_RECORD_DIR` set, it records each step's responses
 as `<operation>.live-<step>.http`; the `pulls-*review*` fixtures came
 from such a run.

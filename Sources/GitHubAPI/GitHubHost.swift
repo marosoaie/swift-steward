@@ -19,9 +19,9 @@ import PullRequestHosting
 /// sets as `GITHUB_API_URL`. Requests use API version 2022-11-28.
 public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     /// How many pages of comments `summaryComments(onPullRequest:)` and
-    /// `reviewComments(onPullRequest:)` read before giving up: 10,000 comments at 100 a page, far beyond any real
-    /// pull request, so a server that always links a next page can't keep
-    /// it reading forever.
+    /// `reviewComments(onPullRequest:)` read before giving up: 10,000
+    /// comments at 100 a page, far beyond any real pull request, so a server
+    /// that always links a next page can't keep it reading forever.
     static let maximumCommentPages = 100
 
     /// The longest comment GitHub takes, counted in UTF-8 bytes. Its 422

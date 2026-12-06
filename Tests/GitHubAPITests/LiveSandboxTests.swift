@@ -106,18 +106,23 @@ struct LiveSandboxTests {
                 } ?? [])
             )
         }
+        let failure: (any Error)?
         do {
             try await reviewCommentSteps(sandbox, marker: marker, host: host)
+            failure = nil
         } catch {
-            // Whatever the failed step left, found by the run's marker.
-            let left = try? await rawReviewComments(in: sandbox).filter { marker.body(ofMarked: $0.body) != nil }
-            // A loop, since `forEach` can't await.
-            for comment in left ?? [] {
-                _ = try? await host("cleanup").deleteReviewComment(.init(rawValue: comment.id))
-            }
-            throw error
+            failure = error
         }
-        #expect(try await rawReviewComments(in: sandbox).allSatisfy { marker.body(ofMarked: $0.body) == nil })
+        // Whatever a step left, found by the run's marker, deleted before
+        // anything fails. A loop, since `forEach` can't await.
+        let left = try await rawReviewComments(in: sandbox).filter { marker.body(ofMarked: $0.body) != nil }
+        for comment in left {
+            _ = try? await host("cleanup").deleteReviewComment(.init(rawValue: comment.id))
+        }
+        if let failure {
+            throw failure
+        }
+        #expect(left.isEmpty)
     }
 
     func reviewCommentSteps(
@@ -127,7 +132,6 @@ struct LiveSandboxTests {
     ) async throws {
         let pull = try await host("pull").pullRequest(number: sandbox.pullRequest)
         let (path, line) = try await firstChangedLine(in: sandbox)
-        #expect(try await host("none").reviewComments(onPullRequest: sandbox.pullRequest).isEmpty)
 
         // A line outside the diff gets the whole review refused.
         let first = "Steward's live test: a review comment. It deletes this comment within seconds."

@@ -128,6 +128,37 @@ struct GitHubHostReviewCommentTests {
         #expect(await transport.sent.count == GitHubHost.maximumCommentPages)
     }
 
+    @Test("a review posts its comments in order, each marked")
+    func severalComments() async throws {
+        let transport = ScriptedTransport([try RecordedResponse(fixture: "pulls-create-review.macos-created")])
+        try await GitHubHost.stubbed(transport).createReview(onPullRequest: 24, commit: head, comments: [
+            .init(path: "a.swift", line: 1, body: "first"),
+            .init(path: "b.swift", line: 7, body: "second"),
+        ])
+        let request = try #require(await transport.sent.only)
+        let posted = try #require(try JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+        let comments = try #require(posted["comments"] as? [[String: Any]])
+        #expect(comments.map { $0["path"] as? String } == ["a.swift", "b.swift"])
+        #expect(comments.map { $0["line"] as? Int } == [1, 7])
+        #expect(comments.map { $0["body"] as? String } == [
+            "<!-- steward-summary -->\nfirst", "<!-- steward-summary -->\nsecond",
+        ])
+    }
+
+    @Test(
+        "a marked review comment by a deleted account counts only when no author is set",
+        arguments: [nil, "github-actions[bot]"] as [String?]
+    )
+    func deletedAccount(author: String?) async throws {
+        let transport = ScriptedTransport([
+            try RecordedResponse.commentPage([
+                try Self.reviewComment(id: 1, body: "<!-- steward-summary -->\nfirst", login: nil),
+            ]),
+        ])
+        let found = try await GitHubHost.stubbed(transport, summaryAuthor: author).reviewComments(onPullRequest: 24)
+        #expect(found.map(\.author) == (author == nil ? [nil] : []))
+    }
+
     @Test("a review with no comments is refused before any request")
     func emptyReview() async throws {
         let transport = ScriptedTransport([])
@@ -206,6 +237,9 @@ struct GitHubHostReviewCommentTests {
         #expect(comment.utf8.count == 65_536)
     }
 
+}
+
+extension GitHubHostReviewCommentTests {
     /// How GitHub refuses a review.
     enum Refusal: String, CaseIterable, Sendable {
         /// Recorded: a line outside the diff, with `errors` as strings.
@@ -215,13 +249,24 @@ struct GitHubHostReviewCommentTests {
         case validationFailed
         /// Made up: a read-only token.
         case forbidden
+        /// Made up: a pull request that doesn't exist, which the
+        /// description doesn't declare.
+        case missingPullRequest
 
         var status: Int {
-            self == .forbidden ? 403 : 422
+            switch self {
+            case .lineOutsideTheDiff, .validationFailed: 422
+            case .forbidden: 403
+            case .missingPullRequest: 404
+            }
         }
 
         var kind: PullRequestHostError.Kind {
-            self == .forbidden ? .forbidden : .rejected
+            switch self {
+            case .lineOutsideTheDiff, .validationFailed: .rejected
+            case .forbidden: .forbidden
+            case .missingPullRequest: .notFound
+            }
         }
 
         var message: String? {
@@ -229,6 +274,7 @@ struct GitHubHostReviewCommentTests {
             case .lineOutsideTheDiff: "Unprocessable Entity: Line could not be resolved"
             case .validationFailed: nil
             case .forbidden: "Resource not accessible by integration"
+            case .missingPullRequest: "Not Found"
             }
         }
 
@@ -244,16 +290,18 @@ struct GitHubHostReviewCommentTests {
                     "message": "Resource not accessible by integration",
                     "documentation_url": "https://docs.github.com/rest/pulls/reviews#create-a-review-for-a-pull-request",
                 ])
+            case .missingPullRequest:
+                return try RecordedResponse(status: 404, json: ["message": "Not Found"])
             }
         }
     }
 
     /// The review comment the live test recorded, with its id, text,
-    /// author, and line replaced.
+    /// author (nil for a deleted account), and line replaced.
     static func reviewComment(
         id: Int64,
         body: String,
-        login: String = "marosoaie",
+        login: String? = "marosoaie",
         line: Int? = 56
     ) throws -> [String: Any] {
         let listed = try RecordedResponse(fixture: "pulls-list-review-comments.macos-listed")
@@ -262,7 +310,7 @@ struct GitHubHostReviewCommentTests {
         user["login"] = login
         comment["id"] = id
         comment["body"] = body
-        comment["user"] = user
+        comment["user"] = login == nil ? NSNull() : user
         comment["line"] = line ?? NSNull()
         return comment
     }
