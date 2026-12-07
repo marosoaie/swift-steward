@@ -76,8 +76,9 @@ extension Runner {
 
     /// Posts the summary as the pull request's summary comment, and then
     /// the review comments its findings ask for, unless the pull request
-    /// comes from a fork, and says how the run should exit for them. A
-    /// comment cut short sends readers to `elsewhere`.
+    /// comes from a fork or GitHub says another account than
+    /// `--summary-author` posted the summary, and says how the run should
+    /// exit for them. A comment cut short sends readers to `elsewhere`.
     private func post(
         _ summary: Summary,
         in context: Context,
@@ -115,11 +116,7 @@ extension Runner {
         }
         let host = makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor)
         let comment = StickyComment(
-            host: host,
-            pullRequest: pullRequest.number,
-            headCommit: context.git.head,
-            log: log,
-            sleep: sleep
+            host: host, pullRequest: pullRequest.number, headCommit: context.git.head, log: log, sleep: sleep
         )
         do {
             let outcome = try await log.group("Summary comment") { () async throws(CancellationError) in
@@ -134,7 +131,8 @@ extension Runner {
             // every clean pull request. And after a stale summary, a newer
             // run posts the newer head's.
             case .nothingToPost, .stale: return .clean
-            case .created, .updated: break
+            case .created(let posted), .updated(let posted, _):
+                guard isBySummaryAuthor(posted, of: summary, options: options, log: log) else { return failed }
             }
             return try await postReviewComments(
                 summary.report.findings, through: host, in: context, options: options, log: log
@@ -143,6 +141,30 @@ extension Runner {
             log.error("The run was cancelled while posting the summary comment or the review comments.")
             return .broken
         }
+    }
+
+    /// Whether GitHub says `--summary-author` posted `comment`, the summary
+    /// comment this run wrote, or names no one. When it names another
+    /// account, a run with that token can't find its own comments, so each
+    /// run would post another summary and its review comments again: it
+    /// warns, naming the account to set.
+    private func isBySummaryAuthor(
+        _ comment: SummaryComment,
+        of summary: Summary,
+        options: Options,
+        log: Log
+    ) -> Bool {
+        guard let author = comment.author, author.lowercased() != options.summaryAuthor.lowercased() else {
+            return true
+        }
+        let asks = summary.report.findings.contains(where: \.postsReviewComment)
+        let reviewComments = asks ? ", and would post the review comments again, so this run posts none" : ""
+        log.warning("""
+            GitHub says \(author) posted the summary comment, but --summary-author is \(options.summaryAuthor), \
+            so Steward can't recognize it as its own: each run posts another\(reviewComments). Set \
+            --summary-author (with steward-action, the `summary-author` input) to \(author).
+            """)
+        return false
     }
 
     /// Posts the review comments `findings` ask for, in a group of the log

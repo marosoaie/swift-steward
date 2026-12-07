@@ -1573,9 +1573,11 @@ Limits:
 - As for the summary comment: one marker per repository, so several
   Dangerfiles on one pull request would delete each other's review
   comments; and a token whose account isn't `--summary-author` never
-  finds its own comments, so each run posts them again. A run warns
-  when GitHub says someone other than `--summary-author` posted its
-  review, naming the account to set.
+  finds its own comments, so each run would post them again. A run
+  warns when GitHub says someone other than `--summary-author` posted
+  its summary comment, naming the account to set, and then posts no
+  review comments; under `--fail-on-post-error` that's a failure to post
+  (2026-12-07). It warns too when GitHub says so of its review.
 - The text is compared exactly, so any change to it, an icon included,
   is an edit. GitHub returns a comment's text as it was sent, line
   breaks and trailing spaces included, so an unchanged one stays.
