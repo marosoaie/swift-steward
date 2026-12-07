@@ -294,6 +294,24 @@ extension ReviewCommentsTests {
             ::warning title=Steward::Couldn't finish posting the review comments: pulls/delete-review-comment failed
             """))
     }
+
+    @Test("a review refused after an edit went in warns that posting didn't finish")
+    func refusedAfterEdit() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(602, "a.swift", 2, ":warning: Before")])
+        await github.fail("pulls/create-review", with: .status(403, message: "Resource not accessible by integration"))
+        let findings = [
+            Finding.warning("After", at: Location(path: "a.swift", line: 2)),
+            .warning("New", at: Location(path: "b.swift", line: 7)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github)
+        guard case .failed(_, posted: 1) = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.edit(602), Self.review])
+        #expect(posting.log.contains("""
+            Review comments: edited 1.
+            ::warning title=Steward::Couldn't finish posting the review comments: pulls/create-review failed \
+            (forbidden): HTTP 403
+            """))
+    }
 }
 
 /// Which findings get a comment, and which comment each keeps.

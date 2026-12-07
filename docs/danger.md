@@ -1551,7 +1551,8 @@ had any, unless someone deleted the summary comment (below).
   (section 6). A review whose response was lost can be posted twice;
   the next run deletes the duplicates. A failure is a
   `::warning title=Steward::Couldn't post the review comments: …`
-  ("Couldn't finish posting the review comments" once some went in),
+  ("Couldn't finish posting the review comments" once some were
+  posted or edited),
   and, like the summary's, changes the exit code only with
   `--fail-on-post-error`. A run whose findings ask for none only clears
   up after earlier runs: its log has no group for review comments, it
@@ -1591,10 +1592,10 @@ Limits:
   when they fill them, findings elsewhere get none either. With
   `--fail-on-post-error`, each such run exits with 2 until the finding
   goes.
-- A run asks for review comments as soon as one finding opted in, even
-  one that can never get one, such as the failure without a location
-  of an opted-in rule that threw: a failed listing then warns, or,
-  with `--fail-on-post-error`, fails the run.
+- A run warns about review comments as soon as one finding opted in,
+  even one that can never get one, such as the failure without a
+  location of an opted-in rule that threw: a failed listing then warns,
+  or, with `--fail-on-post-error`, fails the run.
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.

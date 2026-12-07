@@ -50,7 +50,7 @@ struct ReviewComments: PullRequestPosting {
         /// stopped: before its first write, or before a write's retry.
         case stale(head: String)
         /// A request failed, even after its retry when it got one, once
-        /// `posted` new comments were in.
+        /// `posted` comments, new or edited, were in.
         case failed(any Error, posted: Int = 0)
     }
 
@@ -223,13 +223,14 @@ struct ReviewComments: PullRequestPosting {
             if let line = Self.line(for: changes) { log.write(line) }
             if let moved = error as? MovedHead { return .stale(head: moved.head) }
             if error is CancellationError { throw error }
-            return .failed(error, posted: changes.created)
+            return .failed(error, posted: changes.created + changes.updated)
         }
     }
 
-    /// Posts `drafts` in one review, and, when GitHub refuses it for a line
-    /// or a file its diff doesn't show and they're on more than one file,
-    /// each file's in a review of their own, logging each file refused.
+    /// Posts `drafts` in one review. When GitHub refuses it for a line or a
+    /// file its diff doesn't show, logs the file when they're all on one,
+    /// and otherwise posts each file's in a review of their own, logging
+    /// each file refused.
     /// Returns the refusal that stopped the files left, or else the first,
     /// unless every file's review went in.
     private func postReviews(
@@ -354,13 +355,13 @@ struct ReviewComments: PullRequestPosting {
         case .failed(let error, let posted):
             let rest = "Every finding is in the summary comment and this run's log."
             log.warning(Self.warning(
-                // Once some went in, whichever request failed.
+                // Once some were posted or edited, whichever request failed.
                 "Couldn't \(posted > 0 ? "finish posting" : "post") the review comments",
                 for: error,
                 then: Self.isUnresolved(error) ? """
                     GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a \
-                    file git takes for binary: such a file gets none of its new review comments, which still \
-                    count toward the \(Self.limit) a run posts. \(rest)
+                    file git takes for binary: that finding's file gets none of its new review comments, which \
+                    still count toward the \(Self.limit) a run posts. \(rest)
                     """ : rest
             ))
         }

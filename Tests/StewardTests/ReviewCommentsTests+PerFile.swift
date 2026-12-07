@@ -65,7 +65,8 @@ extension ReviewCommentsTests {
     /// What the warning adds when GitHub refused a review for a line.
     static let unresolvedHint = """
         GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a file git takes \
-        for binary: such a file gets none of its new review comments, which still count toward the 25 a run posts.
+        for binary: that finding's file gets none of its new review comments, which still count toward the 25 a \
+        run posts.
         """
 
     @Test("a head that moves on while the reviews a file at a time pause gets none of them")
