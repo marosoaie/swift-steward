@@ -83,6 +83,7 @@ struct RunnerReviewCommentTests {
         #expect(outcome.status == .broken)
         #expect(outcome.requests == [Self.list, Self.read, RunnerPostingTests.create])
         #expect(await github.reviewComments.isEmpty)
+        #expect(Self.annotations(of: Self.here, in: outcome.log) == 1)
         #expect(outcome.log.contains("""
             ::endgroup::
             ::warning title=Steward::GitHub says steward-app[bot] posted the summary comment, but --summary-author \

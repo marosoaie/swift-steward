@@ -363,9 +363,11 @@ findings:
 ```
 
 In CI mode, the fixture's default, the log holds GitHub Actions'
-workflow commands: the rules' `::group::`, and a line that could pass
-for a command between `::stop-commands::steward-fixture` and
-`::steward-fixture::`. A dry run escapes it instead.
+workflow commands: the rules' `::group::`, the findings' annotations,
+none for a finding whose review comment is on the host after the run,
+and a line that could pass for a command between
+`::stop-commands::steward-fixture` and `::steward-fixture::`. A dry run
+escapes it instead.
 
 The fixture run has no command-line options and no environment of its
 own: it writes no report file, its summary links to no workflow run, and

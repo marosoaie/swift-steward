@@ -5,7 +5,8 @@ extension Runner {
     /// Shows the summary: in CI, in the log, appended to the job summary,
     /// and posted; in a dry run, on standard output. Says how the run
     /// should exit for it: broken when it was cancelled, or when posting
-    /// failed with `--fail-on-post-error`.
+    /// failed with `--fail-on-post-error`; and which findings have their
+    /// review comments on the pull request.
     ///
     /// Where the job summary or the comment is cut short, its last line
     /// sends readers to where all of it is: for the comment, the job
@@ -16,12 +17,12 @@ extension Runner {
         options: Options,
         fallback: Summary.Elsewhere,
         log: Log
-    ) async -> ExitStatus {
+    ) async -> (status: ExitStatus, commented: Set<Finding>) {
         let text = summary.text
         switch context.run.mode {
         case .dryRun:
             console.writeOutput(Log.readable(text))
-            return .clean
+            return (.clean, [])
         case .actions:
             await log.group("Summary") { log.write(text) }
             let isJobSummaryWhole = appendToJobSummary(summary, whole: text, fallback: fallback, log: log)
@@ -78,14 +79,15 @@ extension Runner {
     /// the review comments its findings ask for, unless the pull request
     /// comes from a fork or GitHub says another account than
     /// `--summary-author` posted the summary, and says how the run should
-    /// exit for them. A comment cut short sends readers to `elsewhere`.
+    /// exit for them, and which findings have their review comments on the
+    /// pull request. A comment cut short sends readers to `elsewhere`.
     private func post(
         _ summary: Summary,
         in context: Context,
         options: Options,
         elsewhere: Summary.Elsewhere,
         log: Log
-    ) async -> ExitStatus {
+    ) async -> (status: ExitStatus, commented: Set<Finding>) {
         let pullRequest = context.pullRequest
         guard !pullRequest.isFromFork else {
             // A fork's runs get a read-only token. Not a failure: the
@@ -96,7 +98,7 @@ extension Runner {
                 read-only token, so Steward doesn't post the summary comment\(asks ? " or the review comments" : ""). \
                 \(elsewhere.findingsSentence)
                 """)
-            return .clean
+            return (.clean, [])
         }
         let failed: ExitStatus = options.failsOnPostError ? .broken : .clean
         guard let token = environment["GITHUB_TOKEN"], !token.isEmpty else {
@@ -105,14 +107,14 @@ extension Runner {
                 `env: GITHUB_TOKEN: ${{ github.token }}`, or, with steward-action, a `token` input that \
                 isn't empty. \(elsewhere.findingsSentence)
                 """)
-            return failed
+            return (failed, [])
         }
         guard let repository = RepositoryName(pullRequest.base.repository) else {
             log.warning("""
                 The event names the repository "\(pullRequest.base.repository)", which isn't owner/name, \
                 so Steward can't post the summary comment. \(elsewhere.findingsSentence)
                 """)
-            return failed
+            return (failed, [])
         }
         let host = makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor)
         let comment = StickyComment(
@@ -123,23 +125,23 @@ extension Runner {
                 try await comment.post(summary, elsewhere: elsewhere)
             }
             switch outcome {
-            case .failed: return failed
+            case .failed: return (failed, [])
             // No summary comment and no findings: either the pull request
             // never had findings, and so has no review comments, or someone
             // deleted the summary, and its review comments stay until a run
             // has findings again. Not listing them spares a request on
             // every clean pull request. And after a stale summary, a newer
             // run posts the newer head's.
-            case .nothingToPost, .stale: return .clean
+            case .nothingToPost, .stale: return (.clean, [])
             case .created(let posted), .updated(let posted, _):
-                guard isBySummaryAuthor(posted, of: summary, options: options, log: log) else { return failed }
+                guard isBySummaryAuthor(posted, of: summary, options: options, log: log) else { return (failed, []) }
             }
             return try await postReviewComments(
                 summary.report.findings, through: host, in: context, options: options, log: log
             )
         } catch {
             log.error("The run was cancelled while posting the summary comment or the review comments.")
-            return .broken
+            return (.broken, [])
         }
     }
 
@@ -170,14 +172,15 @@ extension Runner {
     /// Posts the review comments `findings` ask for, in a group of the log
     /// when one does, and says how the run should exit for them: broken
     /// with `--fail-on-post-error` when posting failed and a finding asks
-    /// for one.
+    /// for one; and which of `findings` have their comments on the pull
+    /// request.
     private func postReviewComments(
         _ findings: [Finding],
         through host: any PullRequestHost,
         in context: Context,
         options: Options,
         log: Log
-    ) async throws(CancellationError) -> ExitStatus {
+    ) async throws(CancellationError) -> (status: ExitStatus, commented: Set<Finding>) {
         let reviewComments = ReviewComments(
             host: host,
             pullRequest: context.pullRequest.number,
@@ -194,7 +197,8 @@ extension Runner {
         // comments than what it deletes, and can't fail for them.
         let asking = findings.contains(where: \.postsReviewComment)
         let outcome = asking ? try await log.group("Review comments", post) : try await post()
-        guard case .failed = outcome, asking, options.failsOnPostError else { return .clean }
-        return .broken
+        let commented = Set(findings.filter(outcome.hasComment(for:)))
+        guard case .failed = outcome, asking, options.failsOnPostError else { return (.clean, commented) }
+        return (.broken, commented)
     }
 }

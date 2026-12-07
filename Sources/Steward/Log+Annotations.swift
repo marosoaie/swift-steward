@@ -5,7 +5,9 @@ extension Log {
     /// the pull request's Files changed tab (docs/danger.md, section 6): a
     /// failure as an error, a warning as a warning, and a message as a
     /// notice. Findings without a location, and `markdown` ones, are left
-    /// to the summary. A dry run writes none.
+    /// to the summary. A dry run writes none. The runner leaves out each
+    /// finding whose review comment is on the pull request after the run,
+    /// which shows it on its line already (section 9).
     func annotate(_ findings: [Finding]) {
         guard mode == .actions else { return }
         findings.lazy.compactMap(Self.annotation(of:)).forEach(console.writeError)

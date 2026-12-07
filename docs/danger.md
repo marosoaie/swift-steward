@@ -47,7 +47,7 @@ replaced (question 83).
 | S3 | Line numbers | **Decided 2026-10-26; the built-in rule's paths and severities 2026-10-27.** Head coordinates everywhere: `context.git` is `base...head`, and build-log lines are mapped from the built tree (the merge commit by default, or the head when only the head is checked out) to the head before matching; Steward leaves `safe.directory` to the workflow. The built-in rule resolves a path the checkout has exactly before trying suffixes, and fails on diagnostics at or above a severity, errors by default | Merge coordinates throughout; build the head instead; two diffs |
 | S4 | Report | **Generator decided 2026-10-26:** `Steward <version>`, the version the CLI prints. A `Codable` `Report` of findings (not rendered text), versioned, with fixed snake-case keys; v1 runs evaluate → report → post in one process; a later fork flow posts from `workflow_run` and takes the target from its trusted payload | Pre-rendered Markdown in the artifact; `pull_request_target` |
 | S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27.** The 3.5 marker on the first line, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Keyed markers in v1; lists instead of tables; deleting or always posting when clean |
-| S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line (5.0); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
+| S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line (5.0), unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
 | S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access in v1, and review comments opt-in since 5.4 | Source compatibility (ruled out by the plan) |
 | S8 | Packaging and the Action | `Steward` and `StewardTesting` products; the user's `Dangerfile/` is an ordinary package beside theirs; **decided 2026-10-26:** the Action in a separate `steward-action` repository (decision 3), both products in 4.6, and `Steward` re-exports `GitDiffKit` and `PullRequestHosting`; **`StewardTesting` decided 2026-10-27:** an actor for the fake host, a typed error for a damaged fixture diff, fixed fixture values, and `package` hooks into the runner; **the template decided 2026-10-27:** `Templates/Dangerfile`, copied with one `curl \| tar` line, on `branch: "main"` until a release ships `Steward`, and built and tested in CI against the pull request's own code; **the dogfood decided 2026-10-28:** this repository's `Dangerfile/` depends on its own checkout and git-diff-parser's on `main`, pinned, each run by the Action in the job that builds and lints, failing on warnings on changed lines; **since 0.1.0 (2026-11-03):** the template and git-diff-parser's Dangerfile on 0.1.x | `action.yml` at swift-steward's root with a moving `v1` tag |
 | 5.4 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
@@ -1186,7 +1186,9 @@ posts. That's why the Action's documentation (4.8) sets the group.
    warning a `::warning`, and a message a `::notice`. A location
    without a line annotates the whole file, which the check run lists
    but Files changed doesn't show. Findings without a location, and
-   `markdown` ones, are in the summary only. Annotations need no token, so a fork's pull request,
+   `markdown` ones, are in the summary only. A finding whose review
+   comment is on the pull request after the run gets none (section 9,
+   2026-12-07). Annotations need no token, so a fork's pull request,
    which skips posting, gets them too. The text is plain: an annotation
    shows Markdown as written, so the escapes a finding's text carries
    (section 5's backslashes and zero-width spaces) are taken out, and
@@ -1289,7 +1291,7 @@ danger-swift's source at that tag; the
 |---|---|---|
 | `let danger = Danger()` | `@main struct Checks: Dangerfile`, and each rule's `context` | No global; the runner builds the context once |
 | `warn("…")`, `danger.warn("…")` | `[.warning("…")]` returned from a rule | Same for `fail` → `.failure`, `message` → `.message`, `markdown` → `.markdown` |
-| `warn(message:file:line:)` (and `fail`, `message`, `markdown`) | `.warning("…", at: Location(path: file, line: line))` | A link in the summary and, in CI, an annotation on its line in Files changed, but for `markdown` (section 6), and a review comment there when the finding or its rule opts in (section 9) |
+| `warn(message:file:line:)` (and `fail`, `message`, `markdown`) | `.warning("…", at: Location(path: file, line: line))` | A link in the summary and, in CI, an annotation on its line in Files changed, but for `markdown` (section 6), or a review comment there in its place when the finding or its rule opts in and the comment is posted (section 9) |
 | `suggestion(code:file:line:)` | – | A review comment carries a finding's text, not a suggested change (backlog) |
 | `danger.fails`, `.warnings`, `.messages`, `.markdowns` | – | A rule never sees other rules' findings; tests inspect what a rule returns (`StewardTesting`, 4.6) |
 | `danger.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `context.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `[String]` in both; plus `renamedFiles` (section 2) |
@@ -1437,12 +1439,15 @@ is `v0.1.0`, and its moving `v1` waits for 1.0.
 
 ## 9. Review comments (step 5.4)
 
-The summary comment and the annotations show every finding, but nobody
-can reply to an annotation, and GitHub shows only ten of each kind per
-step. A Dangerfile can also have a finding posted as a review comment on
-its line in Files changed, where people reply to it and resolve it. It's
-opt-in, and the summary and the annotations don't change (questions
-109–112).
+Without review comments, the summary comment and the annotations show
+the findings, but nobody can reply to an annotation, and GitHub shows
+only ten of each kind per step. A Dangerfile can also have a finding
+posted as a review comment on its line in Files changed, where people
+reply to it and resolve it. It's opt-in, and the summary doesn't change.
+A finding whose review comment is on the pull request after the run,
+posted, edited or left as it was, gets no annotation, since the comment
+shows it on that line already; every other finding keeps its annotation
+(questions 109–113).
 
 ### Opting in
 
@@ -1516,9 +1521,11 @@ had any, unless someone deleted the summary comment (below).
 - **How many.** At most 25: first the findings that keep or edit one
   of Steward's comments, paired as below, so a new finding never takes
   the comment of one that's still there, even on its line, then the
-  others in the report's order. The rest stay in the summary and the annotations. The log says
-  how many findings that asked got none, and why: no text, not at a
-  changed line, too long, or past 25.
+  others in the report's order. The rest stay in the summary and the
+  annotations, but for one identical in path, line, kind and text to a
+  finding within them: that finding's comment says what it says, so it
+  has no annotation. The log says how many findings that asked got
+  none, and why: no text, not at a changed line, too long, or past 25.
 - **Kept in step.** The run lists Steward's review comments, by the
   same marker and `--summary-author` as the summary comment
   ([docs/github-api.md](github-api.md) has the host's side), and pairs
@@ -1588,7 +1595,9 @@ Limits:
   breaks and trailing spaces included, so an unchanged one stays.
 - An edit keeps the comment's thread: its replies, and whether someone
   resolved it. A different finding that later takes the line of a
-  resolved comment is written into that resolved thread.
+  resolved comment is written into that resolved thread, which Files
+  changed shows collapsed, and it has no annotation, so it shows in the
+  summary only (question 113).
 - Steward's changed lines can hold lines that GitHub's diff may not
   show, such as those of a text file git takes for binary, which
   Steward diffs again as text (question 106). A finding on such a line
@@ -1655,7 +1664,8 @@ asked on 2026-11-13, questions are decided without waiting for an
 answer: each recommendation was checked independently by Fable 5.2
 (`claude-fable-5-2`), and the pull request that raised it lists both
 views, for the maintainer to overturn in review. Step 5.4's four
-(109–112) the maintainer answered on 2026-12-07.
+(109–112) the maintainer answered on 2026-12-07, and 113 follows a
+remark of theirs that day.
 
 1. **Rule shape (S1). Answered 2026-10-26: pure closures** ("pure
    closures"). Rules are pure `(Context) async throws -> [Finding]`
@@ -2338,6 +2348,27 @@ views, for the maintainer to overturn in review. Step 5.4's four
      a run still posts at most 25, and findings on such lines keep their
      places in it: documented, not refilled, which would take more code
      (section 9).
+113. **A finding's annotation beside its review comment (5.4). Decided
+     2026-12-07.** A finding with a review comment also had its
+     annotation on the same line in Files changed, so its message showed
+     twice. The maintainer, seeing it on git-diff-parser#35: "It's not
+     such a big problem, but maybe there's an easy, clear solution." A
+     finding whose review comment is on the pull request after the run,
+     posted, edited or left as it was, gets no annotation. Every other
+     finding keeps its annotation: those of a fork's pull request, those
+     past the 25, and every finding of a run whose posting doesn't
+     finish, for a newer head, a summary comment by another account than
+     `--summary-author`, a review GitHub refuses for a line or a file, or
+     a failed request. A run that finds every comment already in place
+     writes nothing, so it doesn't check the head: a run for an older
+     head then leaves those annotations off its commit's check run, which
+     is harmless, since the comments are on the pull request. The
+     summary doesn't change (section 9). A comment left unchanged or
+     edited in a thread someone resolved, or left unchanged after
+     someone hid it, is collapsed in Files changed, and its finding then
+     has no annotation there either; it's still in the summary. So a
+     different finding that later takes the line of a resolved comment,
+     and is written into that thread, shows in the summary only.
 
 ## Checks
 

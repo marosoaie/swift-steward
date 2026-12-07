@@ -36,8 +36,11 @@ extension ReviewCommentsTests {
             requests.map(\.description)
         }
 
+        /// What posting changed, without the comments it left in place,
+        /// which `outcome.hasComment(for:)` is checked for on its own.
         var changes: ReviewComments.Changes? {
-            guard case .posted(let changes) = outcome else { return nil }
+            guard case .posted(var changes) = outcome else { return nil }
+            changes.inPlace = []
             return changes
         }
     }
