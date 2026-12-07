@@ -1510,8 +1510,7 @@ had any, unless someone deleted the summary comment (below).
   alone. A text longer than the summary's budget
   (`maximumSummarySize`) is left out, not cut: it's in the summary. A
   finding with no text, or only whitespace, gets none: its comment
-  would say nothing, and GitHub may refuse a blank one, and with it the
-  whole review.
+  would say nothing.
 - **How many.** At most 25: first the findings that keep or edit one
   of Steward's comments, paired as below, so a new finding never takes
   the comment of one that's still there, even on its line, then the
@@ -1529,11 +1528,11 @@ had any, unless someone deleted the summary comment (below).
   file its diff doesn't show, as it does a whole review for one
   (below), each file's go in a review of their own, a second apart and
   one notification each, so only the files with such a line go without
-  (question 112); the log names each, with its count of comments. Any
-  other refusal isn't retried that way, and stops the files left when
-  it comes for one file's review; the warning then gives that refusal.
-  The comments left over are deleted:
-  those of findings that are fixed or have gone, those GitHub no longer
+  (question 112); the log names each file refused, a lone one too, with
+  its count of comments. Any other refusal isn't retried that way, and
+  stops the files left when it comes for one file's review; the warning
+  then gives that refusal. The comments left over are deleted: those
+  of findings that are fixed or have gone, those GitHub no longer
   shows on a line after a push (`line` is null), and duplicates. A
   finding that's still there gets its comment again, at its new line.
 - **Order and stale runs.** As for the summary: the pull request is
@@ -1551,7 +1550,9 @@ had any, unless someone deleted the summary comment (below).
 - **Failures.** Each request is retried once, as the summary's are
   (section 6). A review whose response was lost can be posted twice;
   the next run deletes the duplicates. A failure is a
-  `::warning title=Steward::Couldn't post the review comments: …`,
+  `::warning title=Steward::Couldn't post the review comments: …`
+  ("Couldn't finish posting the review comments" once some were
+  posted or edited),
   and, like the summary's, changes the exit code only with
   `--fail-on-post-error`. A run whose findings ask for none only clears
   up after earlier runs: its log has no group for review comments, it
@@ -1586,9 +1587,15 @@ Limits:
   Steward diffs again as text (question 106). A finding on such a line
   makes GitHub refuse the whole review, so until that finding goes,
   each run with new comments posts them one review per file, and warns
-  that the file with the line got none, and why. Such findings still
-  count toward the 25, and nothing takes their places: when they fill
-  them, findings elsewhere get none either.
+  that the file with the line got none of its new ones, and why. Such
+  findings still count toward the 25, and nothing takes their places:
+  when they fill them, findings elsewhere get none either. With
+  `--fail-on-post-error`, each such run exits with 2 until the finding
+  goes.
+- A run warns about review comments as soon as one finding opted in,
+  even one that can never get one, such as the failure without a
+  location of an opted-in rule that threw: a failed listing then warns,
+  or, with `--fail-on-post-error`, fails the run.
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.

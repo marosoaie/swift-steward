@@ -51,8 +51,11 @@ and the local checkout, the runner, and the built-in rule
 `Rule.diagnosticsOnChangedLines(in:failingOn:)`, which maps a build's
 diagnostics to the head and keeps the ones on changed lines, as
 `steward filter` does. In CI the runner writes the report and the job
-summary and posts the summary as one sticky comment, and anywhere else
-it's a dry run that prints the summary. It runs git with every
+summary, posts the summary as one sticky comment, and keeps the review
+comments of the findings that opt in (`postingReviewComment()`,
+`postingReviewComments()`) in step on their changed lines, at most 25
+in one review ([docs/danger.md](docs/danger.md), section 9); anywhere
+else it's a dry run that prints the summary. It runs git with every
 output-shaping option pinned, so a user's configuration can't change what
 it parses. It re-exports `GitDiffKit` and `PullRequestHosting`, so a
 Dangerfile imports only `Steward`; generated types stay out of its public

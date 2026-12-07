@@ -8,9 +8,9 @@ extension Finding {
     ///
     /// Only a finding at a line the pull request adds or rewrites gets
     /// one, and only 25 of a run's, those that already have one first;
-    /// every finding is in the summary and, with a location, an
-    /// annotation, whether or not it gets one. A finding also asks for one
-    /// when its rule does (`Rule.postsReviewComments`).
+    /// every finding is in the summary either way, and in an annotation
+    /// when it has a location and isn't `markdown`. A finding also asks
+    /// for one when its rule does (`Rule.postsReviewComments`).
     public var postsReviewComment: Bool {
         get { reviewComment ?? false }
         set { reviewComment = newValue ? true : nil }

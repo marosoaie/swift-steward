@@ -44,6 +44,12 @@ A group runs its rules only when the pull request changes a file its
 pattern matches, in git's `:(glob)` syntax, or when a condition of your
 own holds, and the run's log names the rules it skipped.
 
+The findings of a rule or of a group's rules, or one finding, can also
+be posted as review comments on their lines, which people can reply to:
+`.postingReviewComments()`, or `.postingReviewComment()` on a finding
+([the quickstart](docs/quickstart.md#2-write-the-rules) says more).
+Review comments are on `main`, not in 0.4.x yet.
+
 Steward is at 0.4. Until 1.0, a minor release may change its API, so a
 Dangerfile depends on 0.4.x.
 

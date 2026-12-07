@@ -82,6 +82,8 @@ actor FakeGitHub: ClientTransport {
     let number: Int
     /// The account comments posted through the fake are by: the token's.
     let login: String
+    /// Whether a created review's response names its author, as GitHub's does.
+    let namesReviewAuthor: Bool
     private(set) var head: String
     private(set) var comments: [Comment]
     private(set) var reviewComments: [ReviewComment]
@@ -94,13 +96,15 @@ actor FakeGitHub: ClientTransport {
         head: String,
         comments: [Comment] = [],
         reviewComments: [ReviewComment] = [],
-        login: String = "github-actions[bot]"
+        login: String = "github-actions[bot]",
+        namesReviewAuthor: Bool = true
     ) {
         self.number = number
         self.head = head
         self.comments = comments
         self.reviewComments = reviewComments
         self.login = login
+        self.namesReviewAuthor = namesReviewAuthor
     }
 
     /// Answers the next requests of `operationID`, one each, with
@@ -228,7 +232,7 @@ actor FakeGitHub: ClientTransport {
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var user = try #require(object["user"] as? [String: Any])
         user["login"] = login
-        object["user"] = user
+        object["user"] = namesReviewAuthor ? user : NSNull()
         object["id"] = nextID
         object["commit_id"] = review.commit
         let page = "https://github.com/\(Self.owner)/\(Self.repository)/pull/\(number)"

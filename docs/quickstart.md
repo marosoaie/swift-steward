@@ -140,6 +140,32 @@ elsewhere, on a line the pull request broke without changing it or with
 no line at all, such as a linker's, are one more failure that lists
 them; a lint report's are left out.
 
+**Review comments.** A finding on a line shows in Files changed as an
+annotation. To also post it there as a review comment, which people
+are notified of and can reply to, opt in: `.postingReviewComments()` on
+a rule or on a group's rules, or `.postingReviewComment()` on one
+finding. They aren't in a release yet: Steward 0.4.x doesn't have them.
+
+```swift
+static var rules: [Rule] {
+    conflictMarkers.postingReviewComments()
+    Rule.group(whenChangesMatch: "Sources/**") {
+        Rule.diagnosticsOnChangedLines(in: [.xcodebuild("build.log")])
+        Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])
+    }
+    .postingReviewComments()
+}
+```
+
+Only a finding at a line the pull request adds or rewrites gets one,
+and at most 25 a run, normally in one review, so people get one
+notification; every finding is still in the summary. Later runs edit a
+comment whose finding changed and delete those of fixed findings, so
+the pull request shows only what's still there. A pull request from a
+fork gets none, as it gets no summary comment.
+[Section 9 of the design](danger.md#9-review-comments-step-54) has the
+rest.
+
 ### Rules about Swift source
 
 For rules about the code itself, such as "a class is `final`" or "a
@@ -306,9 +332,10 @@ as it was when the event fired.
 
 - `contents: read` lets the job check out the repository, and
   `pull-requests: write` lets Steward create, update, and delete its
-  summary comment. Set both explicitly: a new repository gives
-  `GITHUB_TOKEN` read-only permissions by default. `issues: write` won't
-  do instead: on a pull request, GitHub refuses it with 403.
+  summary comment and review comments. Set both explicitly: a new
+  repository gives `GITHUB_TOKEN` read-only permissions by default.
+  `issues: write` won't do instead: on a pull request, GitHub refuses it
+  with 403.
 - When posting fails, a missing permission included, Steward warns and the
   exit status still follows the findings; the job summary has them either
   way. The Action's `fail-on-post-error: true`, or
@@ -320,9 +347,12 @@ as it was when the event fired.
   fails with a warning.
 - With a personal access token or a GitHub App's token instead of the
   workflow's own, name the account the token posts as, so Steward finds
-  the summary it posted before: the Action's `token` and `summary-author`
-  inputs, or, without the Action, that token in `GITHUB_TOKEN` and
-  `--summary-author <login>`. Read the security model below first.
+  the summary and review comments it posted before: the Action's `token`
+  and `summary-author` inputs, or, without the Action, that token in
+  `GITHUB_TOKEN` and `--summary-author <login>`. With the wrong account,
+  each run posts the summary and its review comments again; when it
+  posts a review, Steward warns, naming the account to set. Read the
+  security model below first.
 
 ## Security model
 
