@@ -350,9 +350,13 @@ as it was when the event fired.
   the summary and review comments it posted before: the Action's `token`
   and `summary-author` inputs, or, without the Action, that token in
   `GITHUB_TOKEN` and `--summary-author <login>`. With the wrong account,
-  each run posts the summary and its review comments again; when it
-  posts a review, Steward warns, naming the account to set. Read the
-  security model below first.
+  each run posts the summary again: once it has, Steward warns, naming
+  the account to set, and posts no review comments, which it would post
+  again too. With `fail-on-post-error: true`, or `--fail-on-post-error`,
+  that fails the job. A summary that `--summary-author` posted before,
+  as after a change of token, is updated instead, and Steward warns
+  only once it has posted a review, whose comments each run then posts
+  again. Read the security model below first.
 
 ## Security model
 
@@ -391,7 +395,9 @@ leaves the summary to the newer run.
 Every run on a pull request finds and replaces the same summary comment,
 so several Dangerfiles posting to one pull request are unsupported: two
 workflows, two jobs, or the entries of a matrix would overwrite each
-other's summary. Keep all the rules in one Dangerfile, run by one job.
+other's summary. With review comments, each would also delete the
+other's review comments and post its own again on every run. Keep all
+the rules in one Dangerfile, run by one job.
 
 ## History
 
