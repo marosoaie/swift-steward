@@ -228,12 +228,14 @@ iteration), never narration of the next line.
   requires, with the matching semver number. It tests, packages the arm64
   binary, tags `vX.Y.Z`, publishes a GitHub release with generated notes,
   and pins the Homebrew formula in marosoaie/homebrew-tap to the new tag
-  (via the `TAP_DEPLOY_KEY` secret).
+  (via the `TAP_DEPLOY_KEY` secret). The workflow takes only the version,
+  so the version-bump PR's "Release notes" section is added afterwards:
+  edit the release and put it above the generated list.
   The maintainer drives version numbers — never change the version outside
   this procedure.
   Users start from the latest minor release,
   `.upToNextMinor(from: "0.5.0")`, in `Templates/Dangerfile/Package.swift`,
-  `docs/quickstart.md`, `docs/rule-tests.md`, and the README, and in the
+  `docs/rule-tests.md`, and the README, and in the
   `Dangerfile/Package.swift` of git-diff-parser and of steward-action; a
   new minor release moves them all to it. The quickstart's tarball URL
   names the latest release's tag; every release's version-bump PR moves
