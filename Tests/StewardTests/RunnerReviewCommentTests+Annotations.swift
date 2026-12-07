@@ -51,15 +51,15 @@ extension RunnerReviewCommentTests {
         #expect(findings.map { Self.annotations(of: $0, in: outcome.log) } == Array(repeating: 0, count: 25) + [1])
     }
 
-    @Test("a finding on a line GitHub refuses keeps its annotation")
-    func refusedLineAnnotated() async throws {
+    @Test("a finding whose review GitHub refuses, for its line or its token, keeps its annotation",
+          arguments: [422, 403])
+    func refusedAnnotated(status: Int) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
         let github = FakeGitHub(head: fixture.head)
-        await github.fail(
-            "pulls/create-review",
-            with: .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"])
-        )
+        await github.fail("pulls/create-review", with: status == 403
+            ? .status(403, message: "Resource not accessible by integration")
+            : .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]))
         let outcome = try await RunnerTests.run(Self.inline, on: fixture, github: github)
         #expect(await github.reviewComments.isEmpty)
         #expect(Self.annotations(of: Self.here, in: outcome.log) == 1)

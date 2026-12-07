@@ -80,7 +80,9 @@ struct ReviewComments: PullRequestPosting {
     }
 
     /// The most review comments a run keeps on a pull request; the
-    /// findings past it are in the summary and the annotations only.
+    /// findings past it are in the summary and the annotations only, but
+    /// for an exact duplicate of one within it, which has that one's
+    /// comment and no annotation.
     static let limit = 25
 
     var host: any PullRequestHost

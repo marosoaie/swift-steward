@@ -141,12 +141,13 @@ no line at all, such as a linker's, are one more failure that lists
 them; a lint report's are left out.
 
 **Review comments.** A finding on a line shows in Files changed as an
-annotation. To post it there as a review comment instead, which people
+annotation. To also post it there as a review comment, which people
 are notified of and can reply to, opt in: `.postingReviewComments()` on
 a rule or on a group's rules, or `.postingReviewComment()` on one
-finding. They're in Steward 0.5.0 and later. A finding whose comment is
-posted gets no annotation, so it shows once; one that gets no comment,
-such as a finding past the 25 a run posts, keeps its annotation.
+finding. They're in Steward 0.5.0 and later. From the release after
+0.5.1, a finding whose comment is posted gets no annotation, so it
+shows once, and one that gets no comment, such as a finding past the
+25 a run posts, keeps its annotation; 0.5.0 and 0.5.1 show both.
 
 ```swift
 static var rules: [Rule] {
