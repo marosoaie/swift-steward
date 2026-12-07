@@ -1069,7 +1069,9 @@ when non-empty, then the `markdown` findings as they are, then a footer:
   it (Markdown punctuation, `@` so a compiler message can't ping
   anyone, and the `#` or `GH-` before an issue number, so it can't
   cross-reference an issue: decided 2026-10-27, question 34) before it
-  becomes a finding. Bare URLs stay links. Rules have the same escaping
+  becomes a finding, and puts it on one line, a space for each line
+  break, so that in a review comment a log's line breaks can't start a
+  heading or a list (2026-12-07). Bare URLs stay links. Rules have the same escaping
   for text they take from the pull request, such as a file name:
   `Markdown.escaped(_:)`, and `Markdown.codeSpan(_:)` to show it as code
   (decided 2026-11-12, question 85).

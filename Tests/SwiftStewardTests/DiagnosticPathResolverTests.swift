@@ -152,8 +152,8 @@ struct DiagnosticPathResolverTests {
         // The log parser reads every other control character as part of a path.
         ("Sources/App/a\tb.swift", false),
         ("Sources/App/a\rb.swift", false),
-        // A message can't hold a carriage return, so the parser looks past the first part.
-        ("a:1:note:x\rb.swift", false),
+        // A message can hold a carriage return too, so the parser ends the path before `:1:note:`.
+        ("a:1:note:x\rb.swift", true),
         ("Sources/App/a\u{9B}b.swift", false),
         ("Sources/App/a\u{2028}b.swift", false),
         ("Sources/App/Greeter.swift", false),

@@ -218,9 +218,9 @@ enum ChangedLineDiagnostics {
 
     /// A finding at the diagnostic's head location: a failure at or above
     /// `threshold`, and below it a warning for a warning and a message for
-    /// a note. Its text is the tool's message, escaped, so nothing in a log
-    /// renders as Markdown or HTML, mentions anyone, or links an issue; and
-    /// the rule, if any, as a code span.
+    /// a note. Its text is the tool's message, on one line and escaped, so
+    /// nothing in a log renders as Markdown or HTML, mentions anyone, or
+    /// links an issue; and the rule, if any, as a code span.
     static func finding(for diagnostic: MatchedDiagnostic, failingOn threshold: DiagnosticSeverity) -> Finding {
         let severity = DiagnosticSeverity(diagnostic.severity)
         let kind: Finding.Kind = if severity >= threshold {
@@ -228,13 +228,21 @@ enum ChangedLineDiagnostics {
         } else {
             severity == .warning ? .warning : .message
         }
-        let message = Markdown.escaped(diagnostic.message)
+        let message = escapedOnOneLine(diagnostic.message)
         let text = switch (message.isEmpty, diagnostic.rule.map(Markdown.codeSpan)) {
         case (_, nil): message
         case (true, let rule?): rule
         case (false, let rule?): "\(message) (\(rule))"
         }
         return Finding(kind: kind, text: text, location: Location(path: diagnostic.path, line: diagnostic.line))
+    }
+
+    /// `message`, a tool's, escaped, with a space for each of its line
+    /// breaks (`Character.isNewline`): in a review comment, a line break
+    /// could start a heading, a list or another block, and one a log holds
+    /// is part of the message, not the finding's layout.
+    static func escapedOnOneLine(_ message: String) -> String {
+        Markdown.escaped(String(message.map { $0.isNewline ? " " : $0 }))
     }
 
     /// A failure naming the files the pull request adds lines to whose paths
@@ -265,7 +273,7 @@ enum ChangedLineDiagnostics {
     static func text(forErrors errors: [Diagnostic], in source: DiagnosticSource, workspace: String) -> String {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         let listed = errors.prefix(5).map { error in
-            let message = Markdown.escaped(error.message)
+            let message = escapedOnOneLine(error.message)
             guard let path = error.path, let line = error.line else { return message }
             let place = path.hasPrefix(root) ? String(path.dropFirst(root.count)) : path
             return "\(Markdown.codeSpan("\(place):\(line)")): \(message)"

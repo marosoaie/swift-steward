@@ -16,7 +16,10 @@ public enum Markdown {
     /// them.) `#if` and the like, with no digit after the `#`, are left as
     /// they are. A bare URL still renders as a link, but one that contains
     /// escaped punctuation or such a number, as in `…/page#12`, links to
-    /// the escaped spelling.
+    /// the escaped spelling. Line breaks are left as they are: the summary's
+    /// table shows them as line breaks, but in a review comment one can
+    /// start a heading or a list, so text that may hold them is best put on
+    /// one line first, as the built-in rule for diagnostics does.
     public static func escaped(_ text: String) -> String {
         let scalars = Array(text.unicodeScalars)
         return String(scalars.indices.flatMap { index -> [Unicode.Scalar] in
