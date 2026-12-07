@@ -1508,13 +1508,16 @@ had any, unless someone deleted the summary comment (below).
 - **What.** The icon of the finding's table in the summary, then its
   text: `:warning: Add a CHANGELOG entry.`; a `markdown` finding's text
   alone. A text longer than the summary's budget
-  (`maximumSummarySize`) is left out, not cut: it's in the summary.
+  (`maximumSummarySize`) is left out, not cut: it's in the summary. A
+  finding with no text, or only whitespace, gets none: its comment
+  would say nothing, and GitHub may refuse a blank one, and with it the
+  whole review.
 - **How many.** At most 25: first the findings that keep or edit one
   of Steward's comments, paired as below, so a new finding never takes
   the comment of one that's still there, even on its line, then the
   others in the report's order. The rest stay in the summary and the annotations. The log says
-  how many findings that asked got none, and why: not at a changed
-  line, too long, or past 25.
+  how many findings that asked got none, and why: no text, not at a
+  changed line, too long, or past 25.
 - **Kept in step.** The run lists Steward's review comments, by the
   same marker and `--summary-author` as the summary comment
   ([docs/github-api.md](github-api.md) has the host's side), and pairs
@@ -1528,7 +1531,8 @@ had any, unless someone deleted the summary comment (below).
   one notification each, so only the files with such a line go without
   (question 112); the log names each, with its count of comments. Any
   other refusal isn't retried that way, and stops the files left when
-  it comes for one file's review. The comments left over are deleted:
+  it comes for one file's review; the warning then gives that refusal.
+  The comments left over are deleted:
   those of findings that are fixed or have gone, those GitHub no longer
   shows on a line after a push (`line` is null), and duplicates. A
   finding that's still there gets its comment again, at its new line.
@@ -1551,7 +1555,8 @@ had any, unless someone deleted the summary comment (below).
   and, like the summary's, changes the exit code only with
   `--fail-on-post-error`. A run whose findings ask for none only clears
   up after earlier runs: its log has no group for review comments, it
-  logs only what it deleted and a failure as a plain line, and a
+  logs only what it deleted, a failure as a plain line, and, as any
+  run does, a pause before a retry and a head that moved on, and a
   Dangerfile that never opts in neither warns nor fails on review
   comments. It still lists them, with the same retry, since that's how
   the comments of a removed opt-in go: a rate-limited listing can pause
@@ -1587,6 +1592,11 @@ Limits:
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.
+- As for the summary (section 5), runs that overlap on one pull request,
+  without the Action's `concurrency` group, can each find none of the
+  other's comments and both post them: a second review and
+  notification, whose duplicates the next run deletes. Runs one after
+  another don't, since Steward never reads GitHub through a cache.
 
 The report carries the opt-in as each finding's `review_comment`
 (section 4), so a later fork flow (section 4) posts from the report:

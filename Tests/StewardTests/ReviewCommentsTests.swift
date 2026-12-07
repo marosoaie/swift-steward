@@ -70,6 +70,22 @@ struct ReviewCommentsTests {
             """))
     }
 
+    @Test("a finding with no text, or only whitespace, gets none, as its comment would say nothing",
+          arguments: ["", " \n"])
+    func blank(text: String) async throws {
+        let findings: [Finding] = [
+            .markdown(text, at: Location(path: "a.swift", line: 1)).postingReviewComment(),
+            .warning(text, at: Location(path: "a.swift", line: 2)).postingReviewComment(),
+            .warning("Posted", at: Location(path: "a.swift", line: 3)).postingReviewComment(),
+        ]
+        let posting = try await Self.post(findings, to: FakeGitHub(head: Self.head))
+        #expect(posting.requests.last?.review?.comments.map(\.line) == [3])
+        #expect(posting.log.hasPrefix("""
+            No review comment for 2 findings that ask for one: 2 with no text.
+
+            """))
+    }
+
     @Test("a comment exactly as long as the host takes is posted, and one a byte longer isn't", arguments: [0, 1])
     func sizeLimit(extraBytes: Int) async throws {
         let github = FakeGitHub(head: Self.head)

@@ -85,7 +85,7 @@ extension ReviewCommentsTests {
         #expect(log.contains("so this run stops posting"))
     }
 
-    @Test("a file's review refused for another reason than a line stops the files left, and the warning says why")
+    @Test("a file's review refused for another reason than a line stops the files left, and the warning gives it")
     func perFileStops() async throws {
         let github = FakeGitHub(head: Self.head)
         await github.fail(
@@ -107,8 +107,10 @@ extension ReviewCommentsTests {
             Unprocessable Entity: was submitted too quickly.
             The files after it get none either: b.swift, c.swift.
             ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
-            HTTP 422: Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint)
+            HTTP 422: Unprocessable Entity: was submitted too quickly. Every finding is in the summary comment and \
+            this run's log.
             """))
+        #expect(!posting.log.contains(Self.unresolvedHint))
     }
 
     @Test("a review refused for a line on its only file goes once, still deletes, and the warning says why")

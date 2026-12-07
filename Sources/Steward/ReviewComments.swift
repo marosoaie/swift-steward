@@ -4,13 +4,13 @@ import PullRequestHosting
 /// A run's review comments, kept in step with its findings through a host
 /// (docs/danger.md, section 9).
 ///
-/// A finding that asks for one (`Finding.postsReviewComment`) and is at a
-/// line the pull request adds or rewrites gets a review comment on that
-/// line, `limit` of them at most: first those that keep or edit one of
-/// Steward's comments, paired as below, so a new finding never takes the
-/// comment of one that's still there, then the rest in the report's
-/// order. Posting lists Steward's review comments, re-reads the pull
-/// request, and writes:
+/// A finding that asks for one (`Finding.postsReviewComment`), has text,
+/// and is at a line the pull request adds or rewrites gets a review
+/// comment on that line, `limit` of them at most: first those that keep
+/// or edit one of Steward's comments, paired as below, so a new finding
+/// never takes the comment of one that's still there, then the rest in
+/// the report's order. Posting lists Steward's review comments, re-reads
+/// the pull request, and writes:
 ///
 /// - A comment that already says what a finding says, on its line, stays.
 /// - One on a finding's line that says something else is edited to say
@@ -21,7 +21,7 @@ import PullRequestHosting
 ///   for one, each file's go in a review of their own, a second apart,
 ///   so only the files with such a line go without; the log names them.
 ///   Their findings still count toward `limit`. Any other refusal of a
-///   file's review stops the files left.
+///   file's review stops the files left, and the warning gives it.
 /// - The comments left are deleted: those of findings that are gone, those
 ///   GitHub no longer shows on a line, and duplicates.
 /// - When the pull request's head is no longer the commit the findings
@@ -106,8 +106,8 @@ struct ReviewComments: PullRequestPosting {
     }
 
     /// The review comments `findings` ask for, and that the host can take:
-    /// at a line in `changedLineNumbers`, since GitHub refuses a whole
-    /// review for one line its diff doesn't show, no longer than
+    /// with text, at a line in `changedLineNumbers`, since GitHub refuses a
+    /// whole review for one line its diff doesn't show, no longer than
     /// `maximumSummarySize`, and at most `limit`, those that pair with one
     /// of `comments` first. Logs how many it leaves out, and why.
     func drafts(
@@ -116,7 +116,10 @@ struct ReviewComments: PullRequestPosting {
         keeping comments: [ReviewComment]
     ) -> [ReviewComment.Draft] {
         let asking = findings.filter(\.postsReviewComment)
-        let placed = asking.compactMap { finding -> ReviewComment.Draft? in
+        // Without text a comment says nothing, and a blank one, only
+        // Steward's marker, may make GitHub refuse the whole review.
+        let written = asking.filter { !$0.text.allSatisfy(\.isWhitespace) }
+        let placed = written.compactMap { finding -> ReviewComment.Draft? in
             guard let path = finding.location?.path, let line = finding.location?.line,
                   changedLineNumbers.contains(line: line, in: path)
             else { return nil }
@@ -129,7 +132,8 @@ struct ReviewComments: PullRequestPosting {
         let paired = pairing.kept.map(\.draft) + pairing.updates.map(\.draft)
         let drafts = Array((paired + pairing.creations).prefix(Self.limit))
         let reasons = [
-            (asking.count - placed.count, "not at a line the pull request adds or rewrites"),
+            (asking.count - written.count, "with no text"),
+            (written.count - placed.count, "not at a line the pull request adds or rewrites"),
             (placed.count - fitting.count, "too long for a review comment"),
             (fitting.count - drafts.count, "past the \(Self.limit) a run posts"),
         ].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
@@ -225,7 +229,8 @@ struct ReviewComments: PullRequestPosting {
     /// Posts `drafts` in one review, and, when GitHub refuses it for a line
     /// or a file its diff doesn't show and they're on more than one file,
     /// each file's in a review of their own, logging each file refused.
-    /// Returns the first refusal, unless every file's review went in.
+    /// Returns the refusal that stopped the files left, or else the first,
+    /// unless every file's review went in.
     private func postReviews(
         _ drafts: [ReviewComment.Draft],
         into changes: inout Changes
@@ -260,7 +265,8 @@ struct ReviewComments: PullRequestPosting {
             if !Self.isUnresolved(fileRefusal) {
                 let left = paths.dropFirst(index + 1)
                 if !left.isEmpty { log.write("The files after it get none either: \(left.joined(separator: ", ")).") }
-                break
+                // The warning then says why the rest went without.
+                return fileRefusal
             }
         }
         // The first, which is about a file, so the warning says why.
