@@ -95,19 +95,6 @@ struct ReviewCommentsTests {
         #expect(posting.paths == [Self.list, Self.read, Self.delete(601)])
     }
 
-    @Test("only the first 25 findings that ask get one; the others are in the summary only")
-    func limit() async throws {
-        let findings = (1...30).map { (line: Int) in
-            Finding.warning("W\(line)", at: Location(path: "a.swift", line: line)).postingReviewComment()
-        }
-        let posting = try await Self.post(findings, to: FakeGitHub(head: Self.head))
-        #expect(posting.requests.last?.review?.comments.map(\.line) == Array(1...25))
-        #expect(posting.log.hasPrefix("""
-            No review comment for 5 findings that ask for one: 5 past the 25 a run posts.
-
-            """))
-    }
-
     @Test("a later run keeps what's the same, edits a line's that changed, posts what's new, and deletes the rest")
     func later() async throws {
         let github = FakeGitHub(head: Self.head, reviewComments: [
@@ -199,13 +186,15 @@ struct ReviewCommentsTests {
         }
     }
 
-    @Test("a refused review is a failure, warned with the fix and where the findings are")
+    @Test("a review the token can't post is a failure that deletes nothing, warned with the fix")
     func refused() async throws {
-        let github = FakeGitHub(head: Self.head)
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(603, "a.swift", 3, ":warning: Fixed")])
         await github.fail("pulls/create-review", with: .status(403, message: "Resource not accessible by integration"))
         let finding = Finding.warning("W", at: Location(path: "a.swift", line: 1)).postingReviewComment()
         let posting = try await Self.post([finding], to: github)
         guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.review])
+        #expect(posting.comments.map(\.id) == [603])
         #expect(posting.log.contains("""
             ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (forbidden): \
             HTTP 403
@@ -256,6 +245,39 @@ struct ReviewCommentsTests {
         guard case .stale = posting.outcome else { Issue.record("\(posting.outcome)"); return }
         #expect(posting.paths == [Self.list, Self.read, Self.delete(603), Self.read])
         #expect(posting.comments.map(\.id) == [603, 604])
+    }
+}
+
+/// Which findings get a comment, and which comment each keeps.
+extension ReviewCommentsTests {
+    @Test("only the first 25 findings that ask get one; the others are in the summary only")
+    func limit() async throws {
+        let findings = (1...30).map { (line: Int) in
+            Finding.warning("W\(line)", at: Location(path: "a.swift", line: line)).postingReviewComment()
+        }
+        let posting = try await Self.post(findings, to: FakeGitHub(head: Self.head))
+        #expect(posting.requests.last?.review?.comments.map(\.line) == Array(1...25))
+        #expect(posting.log.hasPrefix("""
+            No review comment for 5 findings that ask for one: 5 past the 25 a run posts.
+
+            """))
+    }
+
+    @Test("a finding past the 25 doesn't take the comment of one that's still there")
+    func limitKeepsComments() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: (2...26).map { (line: Int) in
+            Self.posted(Int64(600 + line), "a.swift", line, ":warning: W\(line)")
+        })
+        let findings = (1...26).map { (line: Int) in
+            Finding.warning("W\(line)", at: Location(path: "a.swift", line: line)).postingReviewComment()
+        }
+        let posting = try await Self.post(findings, to: github)
+        #expect(posting.paths == [Self.list])
+        #expect(posting.log == """
+            No review comment for 1 finding that asks for one: 1 past the 25 a run posts.
+            Review comments: left 25 unchanged.
+
+            """)
     }
 
     @Test("pairing keeps exact matches before it edits, so two findings on one line keep both their comments")

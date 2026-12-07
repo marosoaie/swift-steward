@@ -1505,9 +1505,12 @@ had any, unless someone deleted the summary comment (below).
   text: `:warning: Add a CHANGELOG entry.`; a `markdown` finding's text
   alone. A text longer than the summary's budget
   (`maximumSummarySize`) is left out, not cut: it's in the summary.
-- **How many.** The first 25, in the report's order; the rest stay in
-  the summary and the annotations. The log says how many findings that
-  asked got none, and why: not at a changed line, too long, or past 25.
+- **How many.** At most 25: first the findings at a line that already
+  has one of Steward's comments, so a new finding never takes the
+  comment of one that's still there, then the others in the report's
+  order. The rest stay in the summary and the annotations. The log says
+  how many findings that asked got none, and why: not at a changed
+  line, too long, or past 25.
 - **Kept in step.** The run lists Steward's review comments, by the
   same marker and `--summary-author` as the summary comment
   ([docs/github-api.md](github-api.md) has the host's side), and pairs
@@ -1523,8 +1526,9 @@ had any, unless someone deleted the summary comment (below).
   re-read just before the first write, and nothing is written when its
   head moved on, nor more when a retry's check finds it so. Edits go
   first and deletions last, so a run stopped part way leaves no finding
-  without the comment it had. A review that fails doesn't stop the
-  deletions, which only take away comments no finding wants. A run with
+  without the comment it had. A review GitHub refuses (HTTP 422)
+  doesn't stop the deletions, which only take away comments no finding
+  wants; any other failure does. A run with
   nothing to change only lists the comments, and the changed lines are
   read only when a finding asks.
 - **Failures.** Each request is retried once, as the summary's are
@@ -1532,10 +1536,10 @@ had any, unless someone deleted the summary comment (below).
   the next run deletes the duplicates. A failure is a
   `::warning title=Steward::Couldn't post the review comments: …`,
   and, like the summary's, changes the exit code only with
-  `--fail-on-post-error`, and then only when a finding asks for a
-  review comment: a run whose findings ask for none only clears up
-  after earlier runs, so a Dangerfile that never opts in can't fail on
-  review comments.
+  `--fail-on-post-error`. A run whose findings ask for none only clears
+  up after earlier runs, so it logs a failure as a plain line, and a
+  Dangerfile that never opts in neither warns nor fails on review
+  comments.
 - **Replies.** Deleting a comment that people replied to keeps their
   replies: GitHub makes the first reply the start of the thread, on the
   same line, and Steward never touches comments that aren't its own

@@ -74,7 +74,7 @@ struct RunnerReviewCommentTests {
             """))
     }
 
-    @Test("a run whose findings ask for no review comment warns, but doesn't fail, when it can't list them")
+    @Test("a run whose findings ask for no review comment neither warns nor fails when it can't list them")
     func cleanUpFails() async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
@@ -89,9 +89,11 @@ struct RunnerReviewCommentTests {
         )
         #expect(outcome.status == .clean)
         #expect(outcome.comments.count == 1)
-        #expect(outcome.log.contains(
-            "::warning title=Steward::Couldn't post the review comments: pulls/list-review-comments failed"
-        ))
+        #expect(outcome.log.contains("""
+            Couldn't clear up the review comments of earlier runs: pulls/list-review-comments failed \
+            (serverError): HTTP 502
+            """))
+        #expect(!outcome.log.contains("::warning"))
     }
 
     @Test("a run cancelled while it pauses to retry a review comment's request exits 2, after the summary")
