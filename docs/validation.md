@@ -77,8 +77,8 @@ In every run ruff's one finding on an unchanged line
 (`counting.py:3`) stayed out. Jobs took 62–127 s when the Action built the
 Dangerfile from scratch, 50–70 s from its cache; GitHub scopes caches to
 a pull request, so every pull request's first run was a cold build, as
-the Action's README said then (since v0.2.1, 2026-12-06, it keeps no
-cache).
+the Action's README said then (since v0.2.1, 2026-12-06, the Action
+keeps no cache).
 
 Two failures along the way were the playground's own: the swift:6.2
 image has no `curl`, so ruff never installed in PR 5's first runs, and

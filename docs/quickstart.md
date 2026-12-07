@@ -186,13 +186,14 @@ The template leaves it out because swift-syntax is a large build: on an
 M4, it takes the template's cold build from about 16 s to about 26 s,
 which a repository with no rules about Swift source shouldn't pay.
 steward-action builds the Dangerfile from scratch on every run, so each
-run pays it: on an Ubuntu runner, the template's rules build in about
-half a minute and rules that build swift-syntax in about two minutes
+run pays it, and more on a hosted runner: on an Ubuntu runner, the
+template's rules build in about half a minute and rules that build
+swift-syntax in about two minutes
 ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
 The committed `Package.resolved` keeps every run on the same versions.
 Each steward-lang-swift release builds against one Steward minor
 release, so moving to Steward's next minor release waits for a
-steward-lang-swift release that takes it. Its
+steward-lang-swift release that takes it. steward-lang-swift's
 [README](https://github.com/marosoaie/steward-lang-swift#readme) lists
 what a rule can read, has more worked rules, and shows how to test them.
 
