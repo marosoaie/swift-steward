@@ -52,6 +52,16 @@ struct ReviewComments: PullRequestPosting {
         /// A request failed, even after its retry when it got one, once
         /// `posted` comments, new or edited, were in.
         case failed(any Error, posted: Int = 0)
+
+        /// Whether `finding` asks for a review comment and has it on the
+        /// pull request: posting brought every comment in step, and one of
+        /// them is the finding's.
+        func hasComment(for finding: Finding) -> Bool {
+            guard case .posted(let changes) = self, finding.postsReviewComment,
+                  let draft = ReviewComments.draft(of: finding)
+            else { return false }
+            return changes.inPlace.contains(draft)
+        }
     }
 
     /// How many review comments posting left as they were, edited, posted,
@@ -64,6 +74,9 @@ struct ReviewComments: PullRequestPosting {
         /// The pages of the reviews the new comments went in: one, or one
         /// per file after GitHub refused that.
         var reviews: [String] = []
+        /// The comments a run that posted them all leaves on the pull
+        /// request: those left as they were, edited, and posted.
+        var inPlace: Set<ReviewComment.Draft> = []
     }
 
     /// The most review comments a run keeps on a pull request; the
@@ -119,11 +132,8 @@ struct ReviewComments: PullRequestPosting {
         let asking = findings.filter(\.postsReviewComment)
         // Without text, its comment would say nothing.
         let written = asking.filter { !$0.text.allSatisfy(\.isWhitespace) }
-        let placed = written.compactMap { finding -> ReviewComment.Draft? in
-            guard let path = finding.location?.path, let line = finding.location?.line,
-                  changedLineNumbers.contains(line: line, in: path)
-            else { return nil }
-            return ReviewComment.Draft(path: path, line: line, body: Self.body(of: finding))
+        let placed = written.compactMap(Self.draft(of:)).filter {
+            changedLineNumbers.contains(line: $0.line, in: $0.path)
         }
         let fitting = placed.filter { $0.body.utf8.count <= host.maximumSummarySize }
         // Paired before the cap, as posting pairs them, so the cap leaves
@@ -145,6 +155,13 @@ struct ReviewComments: PullRequestPosting {
                 """)
         }
         return drafts
+    }
+
+    /// The review comment `finding` would get, at its line, or nil when its
+    /// location has none.
+    static func draft(of finding: Finding) -> ReviewComment.Draft? {
+        guard let path = finding.location?.path, let line = finding.location?.line else { return nil }
+        return ReviewComment.Draft(path: path, line: line, body: body(of: finding))
     }
 
     /// The comment's text: the finding's, after the icon of its table in
@@ -194,7 +211,9 @@ struct ReviewComments: PullRequestPosting {
     }
 
     private func write(_ plan: Plan) async throws -> Outcome {
-        var changes = Changes(kept: plan.kept.count)
+        // Only `posted` carries them, once every write went in.
+        let drafts = plan.kept.map(\.draft) + plan.updates.map(\.draft) + plan.creations
+        var changes = Changes(kept: plan.kept.count, inPlace: Set(drafts))
         guard !plan.isEmpty else { return .posted(changes) }
         do {
             // Checked just before writing: a run for an older commit that

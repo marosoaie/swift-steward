@@ -128,8 +128,10 @@ struct Runner: Sendable {
         )
         // Last: GitHub keeps only a step's first 10 annotations of each
         // kind, and the run's own warnings, about posting say, come first.
-        log.annotate(report.findings)
-        let status = max(report.hasFailures ? .failures : .clean, wroteReport ? .clean : .broken, published)
+        // A finding whose review comment is on the pull request is on its
+        // line already, so it gets none.
+        log.annotate(report.findings.filter { !published.commented.contains($0) })
+        let status = max(report.hasFailures ? .failures : .clean, wroteReport ? .clean : .broken, published.status)
         return Checked(status: status, report: report)
     }
 

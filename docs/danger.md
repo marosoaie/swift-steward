@@ -1186,7 +1186,9 @@ posts. That's why the Action's documentation (4.8) sets the group.
    warning a `::warning`, and a message a `::notice`. A location
    without a line annotates the whole file, which the check run lists
    but Files changed doesn't show. Findings without a location, and
-   `markdown` ones, are in the summary only. Annotations need no token, so a fork's pull request,
+   `markdown` ones, are in the summary only. A finding whose review
+   comment is on the pull request after the run gets none (section 9,
+   2026-12-07). Annotations need no token, so a fork's pull request,
    which skips posting, gets them too. The text is plain: an annotation
    shows Markdown as written, so the escapes a finding's text carries
    (section 5's backslashes and zero-width spaces) are taken out, and
@@ -1289,7 +1291,7 @@ danger-swift's source at that tag; the
 |---|---|---|
 | `let danger = Danger()` | `@main struct Checks: Dangerfile`, and each rule's `context` | No global; the runner builds the context once |
 | `warn("…")`, `danger.warn("…")` | `[.warning("…")]` returned from a rule | Same for `fail` → `.failure`, `message` → `.message`, `markdown` → `.markdown` |
-| `warn(message:file:line:)` (and `fail`, `message`, `markdown`) | `.warning("…", at: Location(path: file, line: line))` | A link in the summary and, in CI, an annotation on its line in Files changed, but for `markdown` (section 6), and a review comment there when the finding or its rule opts in (section 9) |
+| `warn(message:file:line:)` (and `fail`, `message`, `markdown`) | `.warning("…", at: Location(path: file, line: line))` | A link in the summary and, in CI, an annotation on its line in Files changed, but for `markdown` (section 6), or a review comment there in its place when the finding or its rule opts in and the comment is posted (section 9) |
 | `suggestion(code:file:line:)` | – | A review comment carries a finding's text, not a suggested change (backlog) |
 | `danger.fails`, `.warnings`, `.messages`, `.markdowns` | – | A rule never sees other rules' findings; tests inspect what a rule returns (`StewardTesting`, 4.6) |
 | `danger.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `context.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `[String]` in both; plus `renamedFiles` (section 2) |
@@ -1441,8 +1443,10 @@ The summary comment and the annotations show every finding, but nobody
 can reply to an annotation, and GitHub shows only ten of each kind per
 step. A Dangerfile can also have a finding posted as a review comment on
 its line in Files changed, where people reply to it and resolve it. It's
-opt-in, and the summary and the annotations don't change (questions
-109–112).
+opt-in, and the summary doesn't change. A finding whose review comment
+is on the pull request after the run, posted, edited or left as it was,
+gets no annotation, since the comment shows it on that line already;
+every other finding keeps its annotation (questions 109–113).
 
 ### Opting in
 
@@ -1655,7 +1659,8 @@ asked on 2026-11-13, questions are decided without waiting for an
 answer: each recommendation was checked independently by Fable 5.2
 (`claude-fable-5-2`), and the pull request that raised it lists both
 views, for the maintainer to overturn in review. Step 5.4's four
-(109–112) the maintainer answered on 2026-12-07.
+(109–112) the maintainer answered on 2026-12-07, and 113 follows a
+remark of theirs that day.
 
 1. **Rule shape (S1). Answered 2026-10-26: pure closures** ("pure
    closures"). Rules are pure `(Context) async throws -> [Finding]`
@@ -2338,6 +2343,18 @@ views, for the maintainer to overturn in review. Step 5.4's four
      a run still posts at most 25, and findings on such lines keep their
      places in it: documented, not refilled, which would take more code
      (section 9).
+113. **A finding's annotation beside its review comment (5.4). Decided
+     2026-12-07.** A finding with a review comment also had its
+     annotation on the same line in Files changed, so its message showed
+     twice. The maintainer, seeing it on git-diff-parser#35: "It's not
+     such a big problem, but maybe there's an easy, clear solution." A
+     finding whose review comment is on the pull request after the run,
+     posted, edited or left as it was, gets no annotation. Every other
+     finding keeps its annotation: those of a fork's pull request, those
+     past the 25, and every finding of a run whose posting doesn't
+     finish, for a newer head, a summary comment by another account than
+     `--summary-author`, a review GitHub refuses for a line or a file, or
+     a failed request. The summary doesn't change (section 9).
 
 ## Checks
 
