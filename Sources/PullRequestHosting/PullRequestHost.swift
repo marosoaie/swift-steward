@@ -48,7 +48,7 @@ public protocol PullRequestHost: Sendable {
 
     /// Posts one review of `commit` with the given comments, so the pull
     /// request's people get one notification for all of them, and returns
-    /// the review's page on the host's website.
+    /// the review: its page on the host's website, and who posted it.
     ///
     /// Each comment goes on its line in the head's version of the file.
     /// The host refuses the whole review, as `.rejected`, when there are no
@@ -57,7 +57,11 @@ public protocol PullRequestHost: Sendable {
     /// request's diff at `commit`. On GitHub the review holds nothing but
     /// its comments: once they're all deleted, its page is gone too.
     @discardableResult
-    func createReview(onPullRequest number: Int, commit: String, comments: [ReviewComment.Draft]) async throws -> String
+    func createReview(
+        onPullRequest number: Int,
+        commit: String,
+        comments: [ReviewComment.Draft]
+    ) async throws -> PullRequestReview
 
     /// Replaces a review comment's text.
     ///

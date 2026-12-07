@@ -56,6 +56,7 @@ extension ReviewCommentsTests {
             host: host(for: github),
             pullRequest: 21,
             headCommit: head,
+            summaryAuthor: bot,
             log: Log(mode: .actions, console: recording.console, makeToken: { "T0K3N" }),
             sleep: {
                 await pauses.take($0)

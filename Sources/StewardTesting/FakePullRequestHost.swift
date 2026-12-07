@@ -13,7 +13,8 @@ import GitHubAPI
 /// it posts are by `github-actions[bot]`, with ids counting up from 1, or
 /// from above the review comments it starts with. Given the lines the
 /// diff shows, it refuses a whole review for one comment on another line,
-/// as GitHub does; without them, it takes a review comment on any line.
+/// or on a file the diff doesn't show, as GitHub does; without them, it
+/// takes a review comment on any line.
 ///
 /// ```swift
 /// let host = FakePullRequestHost(pullRequest: context.pullRequest)
@@ -192,7 +193,7 @@ public actor FakePullRequestHost: PullRequestHost {
         onPullRequest number: Int,
         commit: String,
         comments: [ReviewComment.Draft]
-    ) async throws -> String {
+    ) async throws -> PullRequestReview {
         let operation = "pulls/create-review"
         requests.append(.createReview(pullRequest: number, commit: commit, comments: comments))
         try requirePullRequest(number, operation: operation)
@@ -201,11 +202,12 @@ public actor FakePullRequestHost: PullRequestHost {
         }
         try comments.forEach { try requireFitting($0.body, operation: operation) }
         if let reviewableLineNumbers,
-           comments.contains(where: { !reviewableLineNumbers.contains(line: $0.line, in: $0.path) }) {
+           let outside = comments.first(where: { !reviewableLineNumbers.contains(line: $0.line, in: $0.path) }) {
+            let unresolved = reviewableLineNumbers.ranges(in: outside.path).isEmpty ? "Path" : "Line"
             throw PullRequestHostError(
                 kind: .rejected,
                 operation: operation,
-                message: "Unprocessable Entity: Line could not be resolved"
+                message: "Unprocessable Entity: \(unresolved) could not be resolved"
             )
         }
         reviewComments += comments.enumerated().map { offset, draft in
@@ -221,7 +223,10 @@ public actor FakePullRequestHost: PullRequestHost {
         }
         nextReviewCommentID += Int64(comments.count)
         reviews += 1
-        return "\(pullRequest.webURL)#pullrequestreview-\(reviews)"
+        return PullRequestReview(
+            webURL: "\(pullRequest.webURL)#pullrequestreview-\(reviews)",
+            author: "github-actions[bot]"
+        )
     }
 
     /// Replaces a review comment's text, unless it's gone or `body` is too

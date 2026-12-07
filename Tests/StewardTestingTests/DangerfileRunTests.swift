@@ -101,17 +101,20 @@ struct DangerfileRunTests {
         #expect(outcome.exitStatus == 0)
         let app = ReviewComment.Draft(path: "Sources/App.swift", line: 2, body: ":warning: Sort the imports.")
         let new = ReviewComment.Draft(path: "Sources/New.swift", line: 1, body: ":book: A new struct.")
-        #expect(await host.requests.suffix(5) == [
+        #expect(await host.requests.suffix(7) == [
             .createReview(pullRequest: 1, commit: context.git.head, comments: [app, new]),
             .pullRequest(number: 1),
+            .pullRequest(number: 1),
             .createReview(pullRequest: 1, commit: context.git.head, comments: [app]),
+            .pullRequest(number: 1),
             .createReview(pullRequest: 1, commit: context.git.head, comments: [new]),
             .pullRequest(number: 1),
         ])
         #expect(await host.reviewComments.map(\.body) == [app.body])
         #expect(outcome.log.contains("""
             Review comments: posted 1 in https://github.com/octocat/hello-world/pull/1#pullrequestreview-1.
-            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected)
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+            Unprocessable Entity: Path could not be resolved. GitHub's diff doesn't show the line of a finding
             """))
     }
 

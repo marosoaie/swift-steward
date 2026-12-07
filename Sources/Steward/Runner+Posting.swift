@@ -137,7 +137,7 @@ extension Runner {
             case .created, .updated: break
             }
             return try await postReviewComments(
-                summary.report.findings, through: host, in: context, failing: failed, log: log
+                summary.report.findings, through: host, in: context, options: options, log: log
             )
         } catch {
             log.error("The run was cancelled while posting the summary comment or the review comments.")
@@ -146,19 +146,21 @@ extension Runner {
     }
 
     /// Posts the review comments `findings` ask for, in a group of the log
-    /// when one does, and says how the run should exit for them: `failed`
-    /// when posting failed and a finding asks for one.
+    /// when one does, and says how the run should exit for them: broken
+    /// with `--fail-on-post-error` when posting failed and a finding asks
+    /// for one.
     private func postReviewComments(
         _ findings: [Finding],
         through host: any PullRequestHost,
         in context: Context,
-        failing failed: ExitStatus,
+        options: Options,
         log: Log
     ) async throws(CancellationError) -> ExitStatus {
         let reviewComments = ReviewComments(
             host: host,
             pullRequest: context.pullRequest.number,
             headCommit: context.git.head,
+            summaryAuthor: options.summaryAuthor,
             log: log,
             sleep: sleep
         )
@@ -170,7 +172,7 @@ extension Runner {
         // comments than what it deletes, and can't fail for them.
         let asking = findings.contains(where: \.postsReviewComment)
         let outcome = asking ? try await log.group("Review comments", post) : try await post()
-        guard case .failed = outcome, asking else { return .clean }
-        return failed
+        guard case .failed = outcome, asking, options.failsOnPostError else { return .clean }
+        return .broken
     }
 }

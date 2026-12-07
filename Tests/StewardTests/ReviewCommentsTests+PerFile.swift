@@ -1,0 +1,154 @@
+import Foundation
+import GitDiffKit
+import PullRequestHosting
+@testable import Steward
+import StewardTesting
+import Testing
+
+/// Reviews GitHub refuses for a line or a file its diff doesn't show, and
+/// who GitHub says posted a review.
+extension ReviewCommentsTests {
+    @Test("a refused review goes again a file at a time, so only the file with the line goes without")
+    func perFile() async throws {
+        let fixed = ReviewComment(
+            id: .init(rawValue: 9), path: "a.swift", line: 3, body: ":warning: Fixed", author: Self.bot, webURL: ""
+        )
+        // b.swift's line 7 is among the changed lines, but not the diff's.
+        let host = FakePullRequestHost(
+            reviewComments: [fixed],
+            reviewableLineNumbers: ChangedLineNumbers(files: [
+                "a.swift": LineRangeSet([1...40]), "b.swift": LineRangeSet([1...1]),
+            ])
+        )
+        let pauses = StickyCommentTests.Pauses()
+        let (outcome, log) = try await Self.post([
+            Finding.warning("One", at: Location(path: "a.swift", line: 1)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+            .warning("Three", at: Location(path: "a.swift", line: 2)),
+        ], through: host) { await pauses.take($0) }
+        guard case .failed = outcome else { Issue.record("\(outcome)"); return }
+
+        let (one, two, three) = (
+            ReviewComment.Draft(path: "a.swift", line: 1, body: ":warning: One"),
+            ReviewComment.Draft(path: "b.swift", line: 7, body: ":warning: Two"),
+            ReviewComment.Draft(path: "a.swift", line: 2, body: ":warning: Three")
+        )
+        let pullRequest = await host.pullRequest
+        let number = pullRequest.number
+        let review = { (comments: [ReviewComment.Draft]) in
+            FakePullRequestHost.Request.createReview(
+                pullRequest: number, commit: pullRequest.head.commit, comments: comments
+            )
+        }
+        // The head is read again after each refusal and each pause.
+        let requests: [FakePullRequestHost.Request] = [
+            .reviewComments(pullRequest: number), .pullRequest(number: number),
+            review([one, two, three]), .pullRequest(number: number),
+            .pullRequest(number: number), review([one, three]),
+            .pullRequest(number: number), review([two]), .pullRequest(number: number),
+            .deleteReviewComment(fixed.id),
+        ]
+        #expect(await host.requests == requests)
+        #expect(await pauses.taken == [.seconds(1), .seconds(1)])
+        #expect(await host.reviewComments.map(\.body) == [one.body, three.body])
+        #expect(log.contains("""
+            Each file's review comments go in a review of their own.
+            Review comments: posted 2 in \(pullRequest.webURL)#pullrequestreview-1, deleted 1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+            Unprocessable Entity: Line could not be resolved. GitHub's diff doesn't show the line of a finding \
+            that asks for a review comment, as for a file git takes for binary: such a finding gets none, yet \
+            counts toward the 25 a run posts. Every finding is in the summary comment and this run's log.
+            """))
+    }
+
+    @Test("a head that moves on while the reviews a file at a time pause gets none of them")
+    func perFileStale() async throws {
+        // b.swift isn't in the diff, so the one review is refused.
+        let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["a.swift": [1]]))
+        let newer = String(repeating: "f", count: 40)
+        let (outcome, log) = try await Self.post([
+            Finding.warning("A", at: Location(path: "a.swift", line: 1)),
+            .warning("B", at: Location(path: "b.swift", line: 7)),
+        ], through: host) { _ in await host.push(newer) }
+        guard case .stale(let head) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(head == newer)
+        #expect(await host.requests.filter { if case .createReview = $0 { true } else { false } }.count == 1)
+        #expect(await host.requests.last == .pullRequest(number: 1))
+        #expect(await host.reviewComments.isEmpty)
+        #expect(log.contains("so this run stops posting"))
+    }
+
+    @Test("a failure part way through the reviews a file at a time still logs what was written before it",
+          arguments: ["Line could not be resolved", "Path could not be resolved"])
+    func perFileFails(reason: String) async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(602, "a.swift", 2, ":warning: Before")])
+        // As GitHub sends it: the reason in `errors`.
+        await github.fail("pulls/create-review", with: .status(422, message: "Unprocessable Entity", errors: [reason]))
+        let findings = [
+            Finding.warning("After", at: Location(path: "a.swift", line: 2)),
+            .warning("One", at: Location(path: "a.swift", line: 1)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github) {
+            // Once a.swift's review is in, b.swift's is forbidden.
+            if await github.requests.filter({ $0.description == Self.review }).count == 2 {
+                await github.fail("pulls/create-review", with: .status(403, message: "Forbidden"))
+            }
+        }
+        guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [
+            Self.list, Self.read, Self.edit(602), Self.review, Self.read,
+            Self.read, Self.review, Self.read, Self.review,
+        ])
+        #expect(posting.pauses == [.seconds(1), .seconds(1)])
+        #expect(posting.comments.map(\.body) == [Self.marker + ":warning: After", Self.marker + ":warning: One"])
+        #expect(posting.log.contains("Review comments: posted 1 in "))
+        #expect(posting.log.contains("""
+            , edited 1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (forbidden)
+            """))
+    }
+
+    @Test("a review GitHub says another account posted warns once to set --summary-author, whatever the case",
+          arguments: ["GitHub-Actions[bot]", "steward-app[bot]"])
+    func otherAuthor(login: String) async throws {
+        let github = FakeGitHub(head: Self.head, login: login)
+        await github.fail("pulls/create-review", with: .status(
+            422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]
+        ))
+        let findings = [
+            Finding.warning("One", at: Location(path: "a.swift", line: 1)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github)
+        #expect(posting.changes?.created == 2)
+        let warning = """
+            ::warning title=Steward::GitHub says \(login) posted the review comments, but --summary-author is \
+            github-actions[bot], so Steward can't recognize them as its own: later runs won't edit or delete \
+            them, and post them again. Set --summary-author (with steward-action, the `summary-author` input) \
+            to \(login).
+            """
+        #expect(posting.log.components(separatedBy: warning).count - 1 == (login == "steward-app[bot]" ? 1 : 0))
+    }
+
+    /// Posts the review comments `findings` ask for, each asking, through
+    /// `host` as github-actions[bot], running `pausing` in each pause.
+    private static func post(
+        _ findings: [Finding],
+        through host: FakePullRequestHost,
+        pausing: @escaping @Sendable (Duration) async -> Void = { _ in }
+    ) async throws -> (outcome: ReviewComments.Outcome, log: String) {
+        let pullRequest = await host.pullRequest
+        let recording = RecordingConsole()
+        let outcome = try await ReviewComments(
+            host: host,
+            pullRequest: pullRequest.number,
+            headCommit: pullRequest.head.commit,
+            summaryAuthor: bot,
+            log: Log(mode: .actions, console: recording.console, makeToken: { "T0K3N" }),
+            sleep: pausing
+        ).post(findings.map { $0.postingReviewComment() }, on: changed)
+        let (_, log) = await recording.finishStreams()
+        return (outcome, log)
+    }
+}

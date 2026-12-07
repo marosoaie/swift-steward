@@ -23,7 +23,7 @@ extension GitHubHost {
         onPullRequest number: Int,
         commit: String,
         comments: [ReviewComment.Draft]
-    ) async throws -> String {
+    ) async throws -> PullRequestReview {
         let operation = "pulls/create-review"
         // GitHub can't delete a submitted review, only its comments, so
         // an empty one would stay on the pull request for good.
@@ -48,7 +48,8 @@ extension GitHubHost {
             )
             switch output {
             case let .ok(response):
-                return try response.body.json.htmlUrl
+                let review = try response.body.json
+                return PullRequestReview(webURL: review.htmlUrl, author: review.user?.login)
             // The reason, such as "Line could not be resolved", is in
             // `errors`; `message` only says "Unprocessable Entity".
             case let .unprocessableContent(response):

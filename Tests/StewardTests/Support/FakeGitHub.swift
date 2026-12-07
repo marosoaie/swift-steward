@@ -64,8 +64,9 @@ actor FakeGitHub: ClientTransport {
 
     /// An answer that isn't what the API normally gives.
     enum Failure: Sendable {
-        /// An error status with GitHub's error JSON.
-        case status(Int, message: String, headers: [String: String] = [:])
+        /// An error status with GitHub's error JSON, its reasons in
+        /// `errors`.
+        case status(Int, message: String, errors: [String] = [], headers: [String: String] = [:])
         /// A success whose body isn't the operation's JSON.
         case malformed
         /// No response: the request never arrived.
@@ -149,8 +150,10 @@ actor FakeGitHub: ClientTransport {
         if let failure = failures[operationID]?.first {
             failures[operationID]?.removeFirst()
             switch failure {
-            case let .status(status, message, headers):
-                return try Self.json(status: status, Self.error(message, status: status), headers: headers)
+            case let .status(status, message, errors, headers):
+                var error = Self.error(message, status: status)
+                error["errors"] = errors.isEmpty ? nil : errors
+                return try Self.json(status: status, error, headers: headers)
             case .malformed:
                 return try Self.json(status: 200, ["unexpected": true])
             case .network:

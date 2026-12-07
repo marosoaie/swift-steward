@@ -1533,7 +1533,8 @@ had any, unless someone deleted the summary comment (below).
   finding that's still there gets its comment again, at its new line.
 - **Order and stale runs.** As for the summary: the pull request is
   re-read just before the first write, and nothing is written when its
-  head moved on, nor more when a retry's check finds it so. Edits go
+  head moved on, nor more when the check before a retry, or before a
+  file's own review, finds it so. Edits go
   first and deletions last, so a run stopped part way leaves no finding
   without the comment it had. A review GitHub refuses (HTTP 422), even
   one file's, doesn't stop the deletions, once the head is checked
@@ -1563,7 +1564,9 @@ Limits:
 - As for the summary comment: one marker per repository, so several
   Dangerfiles on one pull request would delete each other's review
   comments; and a token whose account isn't `--summary-author` never
-  finds its own comments, so each run posts them again.
+  finds its own comments, so each run posts them again. A run warns
+  when GitHub says someone other than `--summary-author` posted its
+  review, naming the account to set.
 - The text is compared exactly, so any change to it, an icon included,
   is an edit. GitHub returns a comment's text as it was sent, line
   breaks and trailing spaces included, so an unchanged one stays.
@@ -1575,7 +1578,9 @@ Limits:
   Steward diffs again as text (question 106). A finding on such a line
   makes GitHub refuse the whole review, so until that finding goes,
   each run with new comments posts them one review per file, and warns
-  that the file with the line got none.
+  that the file with the line got none, and why. Such findings still
+  count toward the 25, and nothing takes their places: when they fill
+  them, findings elsewhere get none either.
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.
@@ -2299,10 +2304,12 @@ views, for the maintainer to overturn in review. Step 5.4's four
      refusal ("Line could not be resolved", or "Path could not be
      resolved" for a file, checked on the sandbox pull request), a run
      posts each file's comments in a review of its own, a second apart,
-     so only the files with such a line go without; that costs one
-     notification per file, only then. Any other refusal ends posting
-     as before. With the cap applied before, a run still posts at most
-     25 (section 9).
+     the head checked before each, so only the files with such a line go
+     without; that costs one notification per file, only then. Any
+     other refusal ends posting as before. With the cap applied before,
+     a run still posts at most 25, and findings on such lines keep their
+     places in it: documented, not refilled, which would take more code
+     (section 9).
 
 ## Checks
 

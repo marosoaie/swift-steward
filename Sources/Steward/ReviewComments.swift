@@ -19,7 +19,8 @@ import PullRequestHosting
 ///   commit, so people get one notification. When GitHub refuses it for
 ///   a line or a file its diff doesn't show, as it does a whole review
 ///   for one, each file's go in a review of their own, a second apart,
-///   so only the files with such a line go without.
+///   so only the files with such a line go without. Their findings still
+///   count toward `limit`.
 /// - The comments left are deleted: those of findings that are gone, those
 ///   GitHub no longer shows on a line, and duplicates.
 /// - When the pull request's head is no longer the commit the findings
@@ -36,7 +37,9 @@ import PullRequestHosting
 /// getting the new one. A request that fails in a way waiting can fix is
 /// tried once more after a pause, once the head is checked again, as the
 /// summary comment's are. A review whose response was lost can be posted
-/// twice; the next run deletes the duplicates.
+/// twice; the next run deletes the duplicates. A review the host says
+/// someone other than `summaryAuthor` posted gets a warning, since later
+/// runs list only `summaryAuthor`'s comments, so they'd post them again.
 struct ReviewComments: PullRequestPosting {
     /// What posting did.
     enum Outcome: Sendable {
@@ -69,6 +72,8 @@ struct ReviewComments: PullRequestPosting {
     var pullRequest: Int
     /// The SHA of the head commit the findings are about.
     var headCommit: String
+    /// The login the host lists Steward's comments by: `--summary-author`.
+    var summaryAuthor: String
     var log: Log
     var sleep: @Sendable (Duration) async throws -> Void
 
@@ -227,20 +232,29 @@ struct ReviewComments: PullRequestPosting {
         let paths = drafts.map(\.path).reduce(into: [String]()) { paths, path in
             if !paths.contains(path) { paths.append(path) }
         }
-        // GitHub says "Line could not be resolved", or "Path could not be
-        // resolved" for a file. Any other refusal, such as a review sent
-        // too soon after another, isn't about one file.
-        guard paths.count > 1, refusal.message?.contains("could not be resolved") == true else { return refusal }
+        // Any other refusal, such as a review sent too soon after another,
+        // isn't about one file.
+        guard paths.count > 1, Self.isUnresolved(refusal) else { return refusal }
         log.write("""
             GitHub refused the review: \(String(errorDescription: refusal)). Each file's review comments go \
             in a review of their own.
             """)
         return try await paths.asyncReduce(nil) { last, path in
-            // GitHub asks for about a second between requests that create
-            // content.
+            // Spaced out, since each review notifies people. Edits and
+            // deletions don't pause: one that trips GitHub's secondary rate
+            // limit is retried.
             try await sleep(.seconds(1))
+            try await checkHead()
             return try await postReview(drafts.filter { $0.path == path }, into: &changes) ?? last
         }
+    }
+
+    /// Whether `error` is GitHub refusing a review for a line or a file its
+    /// diff doesn't show: "Line could not be resolved", or "Path could not
+    /// be resolved".
+    private static func isUnresolved(_ error: any Error) -> Bool {
+        guard let error = error as? PullRequestHostError, error.kind == .rejected else { return false }
+        return error.message?.contains("could not be resolved") == true
     }
 
     /// Posts `drafts`, if there are any, in one review, and returns
@@ -251,10 +265,20 @@ struct ReviewComments: PullRequestPosting {
     ) async throws -> PullRequestHostError? {
         guard !drafts.isEmpty else { return nil }
         do {
-            changes.reviews.append(try await retrying(checking: checkHead) {
+            let review = try await retrying(checking: checkHead) {
                 try await host.createReview(onPullRequest: pullRequest, commit: headCommit, comments: drafts)
-            })
+            }
+            changes.reviews.append(review.webURL)
             changes.created += drafts.count
+            // Once a run, at its first review.
+            if changes.reviews.count == 1, let author = review.author,
+               author.lowercased() != summaryAuthor.lowercased() {
+                log.warning("""
+                    GitHub says \(author) posted the review comments, but --summary-author is \(summaryAuthor), \
+                    so Steward can't recognize them as its own: later runs won't edit or delete them, and post \
+                    them again. Set --summary-author (with steward-action, the `summary-author` input) to \(author).
+                    """)
+            }
             return nil
         } catch let error as PullRequestHostError where error.kind == .rejected {
             // A review for a head that moved on can be refused too.
@@ -295,10 +319,15 @@ struct ReviewComments: PullRequestPosting {
         case .failed(let error) where !asking:
             log.write("Couldn't clear up the review comments of earlier runs: \(String(errorDescription: error)).")
         case .failed(let error):
+            let rest = "Every finding is in the summary comment and this run's log."
             log.warning(Self.warning(
                 "Couldn't post the review comments",
                 for: error,
-                then: "Every finding is in the summary comment and this run's log."
+                then: Self.isUnresolved(error) ? """
+                    GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a \
+                    file git takes for binary: such a finding gets none, yet counts toward the \(Self.limit) a \
+                    run posts. \(rest)
+                    """ : rest
             ))
         }
     }

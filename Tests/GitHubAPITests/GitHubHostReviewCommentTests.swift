@@ -32,7 +32,10 @@ struct GitHubHostReviewCommentTests {
             commit: head,
             comments: [.init(path: expected.path, line: try #require(expected.line), body: expected.body)]
         )
-        #expect(review == "https://github.com/marosoaie/swift-steward/pull/24#pullrequestreview-6213912909")
+        #expect(review == PullRequestReview(
+            webURL: "https://github.com/marosoaie/swift-steward/pull/24#pullrequestreview-6213912909",
+            author: "marosoaie"
+        ))
         #expect(try await host.reviewComments(onPullRequest: 24) == [expected])
         let text = "Steward's live test: an updated review comment. It deletes this comment within seconds."
         var updated = expected

@@ -120,8 +120,10 @@ struct FakePullRequestHostTests {
             Self.draft, .init(path: "b.swift", line: 3, body: "second"),
         ])
         let second = try await host.createReview(onPullRequest: 1, commit: "abc", comments: [Self.draft])
-        #expect(first == "https://github.com/octocat/hello-world/pull/1#pullrequestreview-1")
-        #expect(second == "https://github.com/octocat/hello-world/pull/1#pullrequestreview-2")
+        #expect(first == PullRequestReview(
+            webURL: "https://github.com/octocat/hello-world/pull/1#pullrequestreview-1", author: "github-actions[bot]"
+        ))
+        #expect(second.webURL == "https://github.com/octocat/hello-world/pull/1#pullrequestreview-2")
         let found = try await host.reviewComments(onPullRequest: 1)
         #expect(found == (await host.reviewComments))
         #expect(found.first == outdated)
@@ -207,16 +209,19 @@ struct FakePullRequestHostTests {
         #expect(try await host.pullRequest(number: 1) == expected)
     }
 
-    @Test("given the diff's lines, a review with one comment off them is refused whole, as on GitHub")
-    func refusesLinesOutsideTheDiff() async throws {
+    @Test("""
+        given the diff's lines, a review with one comment off them, or on a file the diff doesn't show, \
+        is refused whole, as on GitHub
+        """, arguments: ["a.swift", "b.swift"])
+    func refusesLinesOutsideTheDiff(path: String) async throws {
         let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["a.swift": [1, 2]]))
         let error = await #expect(throws: PullRequestHostError.self) {
             try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
-                Self.draft, .init(path: "a.swift", line: 3, body: "off the diff"),
+                Self.draft, .init(path: path, line: 3, body: "off the diff"),
             ])
         }
         #expect(error?.kind == .rejected)
-        #expect(error?.message == "Unprocessable Entity: Line could not be resolved")
+        #expect(error?.message == "Unprocessable Entity: \(path == "a.swift" ? "Line" : "Path") could not be resolved")
         #expect(await host.reviewComments.isEmpty)
         try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
             Self.draft, .init(path: "a.swift", line: 2, body: "second"),
