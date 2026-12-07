@@ -4,8 +4,8 @@ import OpenAPIRuntime
 
 /// Refuses every request the sandbox test has no business sending, before
 /// it leaves the process: anything outside api.github.com's sandbox
-/// repository, a comment on any other pull request, and an update or delete
-/// of anything but an issue comment.
+/// repository, a comment or review on any other pull request, and an update
+/// or delete of anything but an issue comment or a review comment.
 struct SandboxOnlyMiddleware: ClientMiddleware {
     struct Refusal: Error, CustomStringConvertible {
         let method: HTTPRequest.Method
@@ -31,10 +31,12 @@ struct SandboxOnlyMiddleware: ClientMiddleware {
         case .get:
             return true
         case .post:
-            return rest == "issues/\(pullRequest)/comments"
+            return rest == "issues/\(pullRequest)/comments" || rest == "pulls/\(pullRequest)/reviews"
         case .patch, .delete:
-            let id = rest.trimmingPrefix("issues/comments/")
-            return id.count < rest.count && !id.isEmpty && id.allSatisfy { $0.isASCII && $0.isNumber }
+            return ["issues/comments/", "pulls/comments/"].contains { prefix in
+                let id = rest.trimmingPrefix(prefix)
+                return id.count < rest.count && !id.isEmpty && id.allSatisfy { $0.isASCII && $0.isNumber }
+            }
         default:
             return false
         }

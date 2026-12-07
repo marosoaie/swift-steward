@@ -29,14 +29,8 @@ extension GitHubHost {
     }
 
     public func summaryComments(onPullRequest number: Int) async throws -> [SummaryComment] {
-        try await summaryComments(onPullRequest: number, fromPage: 1)
-    }
-
-    /// Reads one page, then the rest when its `link` header names a next
-    /// one. An empty page ends the list whatever the header says.
-    private func summaryComments(onPullRequest number: Int, fromPage page: Int) async throws -> [SummaryComment] {
         let operation = "issues/list-comments"
-        let (comments, link) = try await perform(operation) {
+        return try await pages(operation, keeping: summary) { page in
             let output = try await client.issuesListComments(
                 path: .init(owner: owner, repo: repository, issueNumber: number),
                 query: .init(perPage: commentsPerPage, page: page)
@@ -52,9 +46,21 @@ extension GitHubHost {
                 throw await PullRequestHostError(operation: operation, status: status, undocumented: payload)
             }
         }
-        let summaries = comments.compactMap(summary)
-        guard !comments.isEmpty, let link, LinkHeader.namesNextPage(link) else {
-            return summaries
+    }
+
+    /// What `keep` keeps of a list's items, reading `page` and then the
+    /// rest while each page's `link` header names a next one. An empty page
+    /// ends the list whatever the header says.
+    func pages<Item, Kept>(
+        _ operation: String,
+        from page: Int = 1,
+        keeping keep: (Item) -> Kept?,
+        reading read: (_ page: Int) async throws -> ([Item], link: String?)
+    ) async throws -> [Kept] {
+        let (items, link) = try await perform(operation) { try await read(page) }
+        let kept = items.compactMap(keep)
+        guard !items.isEmpty, let link, LinkHeader.namesNextPage(link) else {
+            return kept
         }
         guard page < Self.maximumCommentPages else {
             throw PullRequestHostError(
@@ -63,7 +69,7 @@ extension GitHubHost {
                 message: "page \(page) still links a next page; giving up after \(Self.maximumCommentPages)"
             )
         }
-        return try await summaries + summaryComments(onPullRequest: number, fromPage: page + 1)
+        return try await kept + pages(operation, from: page + 1, keeping: keep, reading: read)
     }
 
     public func createSummaryComment(onPullRequest number: Int, body: String) async throws -> SummaryComment {
@@ -137,19 +143,20 @@ extension GitHubHost {
     /// one without the marker line, or by someone other than
     /// `summaryAuthor`.
     func summary(_ comment: Components.Schemas.IssueComment) -> SummaryComment? {
-        guard isBySummaryAuthor(comment), let body = comment.body.flatMap(marker.body(ofMarked:)) else {
+        guard isBySummaryAuthor(comment.user?.login), let body = comment.body.flatMap(marker.body(ofMarked:)) else {
             return nil
         }
         return SummaryComment(comment, body: body)
     }
 
-    /// Compares logins ignoring case, as GitHub does: `Marosoaie` and
-    /// `marosoaie` are one account.
-    private func isBySummaryAuthor(_ comment: Components.Schemas.IssueComment) -> Bool {
+    /// Whether a comment by `login` (nil for an account that's gone) can be
+    /// one of Steward's. Compares logins ignoring case, as GitHub does:
+    /// `Marosoaie` and `marosoaie` are one account.
+    func isBySummaryAuthor(_ login: String?) -> Bool {
         guard let summaryAuthor else {
             return true
         }
-        return comment.user?.login.lowercased() == summaryAuthor.lowercased()
+        return login?.lowercased() == summaryAuthor.lowercased()
     }
 
     /// A comment this host just posted. Its marker comes back stripped; if
@@ -164,7 +171,7 @@ extension GitHubHost {
     ///
     /// A cancelled task counts as cancelled whatever the transport threw:
     /// URLSession answers cancellation with `URLError(.cancelled)`.
-    private func perform<Value>(_ operation: String, _ request: () async throws -> Value) async throws -> Value {
+    func perform<Value>(_ operation: String, _ request: () async throws -> Value) async throws -> Value {
         do {
             return try await request()
         } catch let error where Task.isCancelled

@@ -192,6 +192,8 @@ let package = Package(
             dependencies: [
                 "GitHubAPI",
                 "PullRequestHosting",
+                // The live write test's review comment goes on a line its diff shows.
+                .product(name: "GitDiffKit", package: "git-diff-parser"),
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 // The opt-in live tests' transport.
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),

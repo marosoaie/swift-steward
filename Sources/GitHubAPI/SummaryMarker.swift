@@ -1,9 +1,10 @@
-/// The hidden first line that tells Steward's summary comment from the other
-/// comments on a pull request.
+/// The hidden first line that tells Steward's summary comment, and its
+/// review comments, from the other comments on a pull request.
 ///
 /// An HTML comment, so GitHub renders nothing for it. Only the first line
 /// counts: a reply that quotes the summary (`> <!-- … -->`) or mentions the
-/// marker further down isn't a summary comment.
+/// marker further down isn't a summary comment. The summary is an issue
+/// comment and review comments are listed apart, so one marker serves both.
 struct SummaryMarker: Sendable, Hashable {
     /// The marker `GitHubHost` uses outside tests.
     static let steward = SummaryMarker(line: "<!-- steward-summary -->")

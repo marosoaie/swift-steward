@@ -359,6 +359,93 @@ paths:
         subcategory: comments
         enabledForGitHubApps: true
         category: issues
+  /repos/{owner}/{repo}/pulls/comments/{comment_id}:
+    delete:
+      tags:
+      - pulls
+      summary: Delete a review comment for a pull request
+      description: Deletes a review comment.
+      externalDocs:
+        description: API method documentation
+        url: https://docs.github.com/rest/pulls/comments#delete-a-review-comment-for-a-pull-request
+      operationId: pulls/delete-review-comment
+      parameters:
+      - $ref: '#/components/parameters/owner'
+      - $ref: '#/components/parameters/repo'
+      - $ref: '#/components/parameters/comment-id'
+      responses:
+        204:
+          description: Response
+        404:
+          $ref: '#/components/responses/not_found'
+      x-github:
+        githubCloudOnly: false
+        subcategory: comments
+        enabledForGitHubApps: true
+        category: pulls
+    patch:
+      tags:
+      - pulls
+      summary: Update a review comment for a pull request
+      description: 'Edits the content of a specified review comment.
+
+
+        This endpoint supports the following custom media types. For more information,
+        see "[Media types](https://docs.github.com/rest/using-the-rest-api/getting-started-with-the-rest-api#media-types)."
+
+
+        - **`application/vnd.github-commitcomment.raw+json`**: Returns the raw markdown
+        body. Response will include `body`. This is the default if you do not pass
+        any specific media type.
+
+        - **`application/vnd.github-commitcomment.text+json`**: Returns a text only
+        representation of the markdown body. Response will include `body_text`.
+
+        - **`application/vnd.github-commitcomment.html+json`**: Returns HTML rendered
+        from the body''s markdown. Response will include `body_html`.
+
+        - **`application/vnd.github-commitcomment.full+json`**: Returns raw, text,
+        and HTML representations. Response will include `body`, `body_text`, and `body_html`.'
+      externalDocs:
+        description: API method documentation
+        url: https://docs.github.com/rest/pulls/comments#update-a-review-comment-for-a-pull-request
+      operationId: pulls/update-review-comment
+      parameters:
+      - $ref: '#/components/parameters/owner'
+      - $ref: '#/components/parameters/repo'
+      - $ref: '#/components/parameters/comment-id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+                  description: The text of the reply to the review comment.
+              required:
+              - body
+              minProperties: 1
+            examples:
+              default:
+                value:
+                  body: I like this too!
+        required: true
+      responses:
+        200:
+          description: Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/pull-request-review-comment'
+              examples:
+                default:
+                  $ref: '#/components/examples/pull-request-review-comment-2'
+      x-github:
+        githubCloudOnly: false
+        subcategory: comments
+        enabledForGitHubApps: true
+        category: pulls
   /repos/{owner}/{repo}/pulls/{pull_number}:
     get:
       tags:
@@ -468,6 +555,242 @@ paths:
       x-github:
         githubCloudOnly: false
         subcategory: pulls
+        enabledForGitHubApps: true
+        category: pulls
+  /repos/{owner}/{repo}/pulls/{pull_number}/comments:
+    get:
+      tags:
+      - pulls
+      summary: List review comments on a pull request
+      description: 'Lists all review comments for a specified pull request. By default,
+        review comments
+
+        are in ascending order by ID.
+
+
+        This endpoint supports the following custom media types. For more information,
+        see "[Media types](https://docs.github.com/rest/using-the-rest-api/getting-started-with-the-rest-api#media-types)."
+
+
+        - **`application/vnd.github-commitcomment.raw+json`**: Returns the raw markdown
+        body. Response will include `body`. This is the default if you do not pass
+        any specific media type.
+
+        - **`application/vnd.github-commitcomment.text+json`**: Returns a text only
+        representation of the markdown body. Response will include `body_text`.
+
+        - **`application/vnd.github-commitcomment.html+json`**: Returns HTML rendered
+        from the body''s markdown. Response will include `body_html`.
+
+        - **`application/vnd.github-commitcomment.full+json`**: Returns raw, text,
+        and HTML representations. Response will include `body`, `body_text`, and `body_html`.'
+      externalDocs:
+        description: API method documentation
+        url: https://docs.github.com/rest/pulls/comments#list-review-comments-on-a-pull-request
+      operationId: pulls/list-review-comments
+      parameters:
+      - $ref: '#/components/parameters/owner'
+      - $ref: '#/components/parameters/repo'
+      - $ref: '#/components/parameters/pull-number'
+      - $ref: '#/components/parameters/sort'
+      - name: direction
+        in: query
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: The direction to sort results. Ignored without `sort` parameter.
+      - $ref: '#/components/parameters/since'
+      - $ref: '#/components/parameters/per-page'
+      - $ref: '#/components/parameters/page'
+      responses:
+        200:
+          description: Response
+          headers:
+            Link:
+              $ref: '#/components/headers/link'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/pull-request-review-comment'
+                minItems: 0
+                uniqueItems: false
+              examples:
+                default:
+                  $ref: '#/components/examples/pull-request-review-comment-items'
+      x-github:
+        githubCloudOnly: false
+        subcategory: comments
+        enabledForGitHubApps: true
+        category: pulls
+  /repos/{owner}/{repo}/pulls/{pull_number}/reviews:
+    post:
+      tags:
+      - pulls
+      summary: Create a review for a pull request
+      description: 'Creates a review on a specified pull request.
+
+
+        This endpoint triggers [notifications](https://docs.github.com/github/managing-subscriptions-and-notifications-on-github/about-notifications).
+        Creating content too quickly using this endpoint may result in secondary rate
+        limiting. For more information, see "[Rate limits for the API](https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits)"
+        and "[Best practices for using the REST API](https://docs.github.com/rest/guides/best-practices-for-using-the-rest-api)."
+
+
+        Pull request reviews created in the `PENDING` state are not submitted and
+        therefore do not include the `submitted_at` property in the response. To create
+        a pending review for a pull request, leave the `event` parameter blank. For
+        more information about submitting a `PENDING` review, see "[Submit a review
+        for a pull request](https://docs.github.com/rest/pulls/reviews#submit-a-review-for-a-pull-request)."
+
+
+        > [!NOTE]
+
+        > To comment on a specific line in a file, you need to first determine the
+        position of that line in the diff. To see a pull request diff, add the `application/vnd.github.v3.diff`
+        media type to the `Accept` header of a call to the [Get a pull request](https://docs.github.com/rest/pulls/pulls#get-a-pull-request)
+        endpoint.
+
+
+        The `position` value equals the number of lines down from the first "@@" hunk
+        header in the file you want to add a comment. The line just below the "@@"
+        line is position 1, the next line is position 2, and so on. The position in
+        the diff continues to increase through lines of whitespace and additional
+        hunks until the beginning of a new file.
+
+
+        This endpoint supports the following custom media types. For more information,
+        see "[Media types](https://docs.github.com/rest/using-the-rest-api/getting-started-with-the-rest-api#media-types)."
+
+
+        - **`application/vnd.github-commitcomment.raw+json`**: Returns the raw markdown
+        body. Response will include `body`. This is the default if you do not pass
+        any specific media type.
+
+        - **`application/vnd.github-commitcomment.text+json`**: Returns a text only
+        representation of the markdown body. Response will include `body_text`.
+
+        - **`application/vnd.github-commitcomment.html+json`**: Returns HTML rendered
+        from the body''s markdown. Response will include `body_html`.
+
+        - **`application/vnd.github-commitcomment.full+json`**: Returns raw, text,
+        and HTML representations. Response will include `body`, `body_text`, and `body_html`.'
+      externalDocs:
+        description: API method documentation
+        url: https://docs.github.com/rest/pulls/reviews#create-a-review-for-a-pull-request
+      operationId: pulls/create-review
+      parameters:
+      - $ref: '#/components/parameters/owner'
+      - $ref: '#/components/parameters/repo'
+      - $ref: '#/components/parameters/pull-number'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                commit_id:
+                  type: string
+                  description: The SHA of the commit that needs a review. Not using
+                    the latest commit SHA may render your review comment outdated
+                    if a subsequent commit modifies the line you specify as the `position`.
+                    Defaults to the most recent commit in the pull request when you
+                    do not specify a value.
+                body:
+                  type: string
+                  description: '**Required** when using `REQUEST_CHANGES` or `COMMENT`
+                    for the `event` parameter. The body text of the pull request review.'
+                event:
+                  type: string
+                  enum:
+                  - APPROVE
+                  - REQUEST_CHANGES
+                  - COMMENT
+                  description: 'The review action you want to perform. The review
+                    actions include: `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`. By
+                    leaving this blank, you set the review action state to `PENDING`,
+                    which means you will need to [submit the pull request review](https://docs.github.com/rest/pulls/reviews#submit-a-review-for-a-pull-request)
+                    when you are ready.'
+                comments:
+                  type: array
+                  description: Use the following table to specify the location, destination,
+                    and contents of the draft review comment.
+                  items:
+                    type: object
+                    properties:
+                      path:
+                        type: string
+                        description: The relative path to the file that necessitates
+                          a review comment.
+                      position:
+                        type: integer
+                        description: The position in the diff where you want to add
+                          a review comment. Note this value is not the same as the
+                          line number in the file. The `position` value equals the
+                          number of lines down from the first "@@" hunk header in
+                          the file you want to add a comment. The line just below
+                          the "@@" line is position 1, the next line is position 2,
+                          and so on. The position in the diff continues to increase
+                          through lines of whitespace and additional hunks until the
+                          beginning of a new file.
+                      body:
+                        type: string
+                        description: Text of the review comment.
+                      line:
+                        type: integer
+                        examples:
+                        - 28
+                      side:
+                        type: string
+                        examples:
+                        - RIGHT
+                      start_line:
+                        type: integer
+                        examples:
+                        - 26
+                      start_side:
+                        type: string
+                        examples:
+                        - LEFT
+                    required:
+                    - path
+                    - body
+                    minProperties: 2
+                  minItems: 0
+                  uniqueItems: false
+              minProperties: 0
+            examples:
+              default:
+                value:
+                  event: REQUEST_CHANGES
+                  comments:
+                  - body: Please add more information here, and fix this typo.
+                    path: file.md
+                    position: 6
+                  body: This is close to perfect! Please address the suggested inline
+                    change.
+                  commit_id: ecdd80bb57125d7ba9641ffaa4d7d2c19d3f3091
+      responses:
+        200:
+          description: Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/pull-request-review'
+              examples:
+                default:
+                  $ref: '#/components/examples/pull-request-review'
+        422:
+          $ref: '#/components/responses/validation_failed_simple'
+        403:
+          $ref: '#/components/responses/forbidden'
+      x-github:
+        triggersNotification: true
+        githubCloudOnly: false
+        subcategory: reviews
         enabledForGitHubApps: true
         category: pulls
 components:
@@ -608,6 +931,25 @@ components:
         status:
           type: string
       minProperties: 0
+    validation-error-simple:
+      type: object
+      title: Validation Error Simple
+      description: Validation Error Simple
+      properties:
+        message:
+          type: string
+        documentation_url:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+          minItems: 0
+          uniqueItems: false
+      required:
+      - message
+      - documentation_url
+      minProperties: 2
     enterprise:
       type: object
       title: Enterprise
@@ -2021,6 +2363,223 @@ components:
       required:
       - base
       minProperties: 1
+    pull-request-review-comment:
+      type: object
+      title: Pull Request Review Comment
+      description: Pull Request Review Comments are comments on a portion of the Pull
+        Request's diff.
+      properties:
+        url:
+          type: string
+          description: URL for the pull request review comment
+          examples:
+          - https://api.github.com/repos/octocat/Hello-World/pulls/comments/1
+        pull_request_review_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The ID of the pull request review to which the comment belongs.
+          examples:
+          - 42
+        id:
+          type: integer
+          format: int64
+          description: The ID of the pull request review comment.
+          examples:
+          - 1
+        node_id:
+          type: string
+          description: The node ID of the pull request review comment.
+          examples:
+          - MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDEw
+        diff_hunk:
+          type: string
+          description: The diff of the line that the comment refers to.
+          examples:
+          - '@@ -16,33 +16,40 @@ public class Connection : IConnection...'
+        path:
+          type: string
+          description: The relative path of the file to which the comment applies.
+          examples:
+          - config/database.yaml
+        position:
+          type: integer
+          description: The line index in the diff to which the comment applies. This
+            field is closing down; use `line` instead.
+          examples:
+          - 1
+        original_position:
+          type: integer
+          description: The index of the original line in the diff to which the comment
+            applies. This field is closing down; use `original_line` instead.
+          examples:
+          - 4
+        commit_id:
+          type: string
+          description: The SHA of the commit to which the comment applies.
+          examples:
+          - 6dcb09b5b57875f334f61aebed695e2e4193db5e
+        original_commit_id:
+          type: string
+          description: The SHA of the original commit to which the comment applies.
+          examples:
+          - 9c48853fa3dc5c1c3d6f1f1cd1f2743e72652840
+        in_reply_to_id:
+          type: integer
+          description: The comment ID to reply to.
+          examples:
+          - 8
+        user:
+          $ref: '#/components/schemas/nullable-simple-user'
+        body:
+          type: string
+          description: The text of the comment.
+          examples:
+          - We should probably include a check for null values here.
+        created_at:
+          type: string
+          format: date-time
+          examples:
+          - '2011-04-14T16:00:49Z'
+        updated_at:
+          type: string
+          format: date-time
+          examples:
+          - '2011-04-14T16:00:49Z'
+        html_url:
+          type: string
+          format: uri
+          description: HTML URL for the pull request review comment.
+          examples:
+          - https://github.com/octocat/Hello-World/pull/1#discussion-diff-1
+        pull_request_url:
+          type: string
+          format: uri
+          description: URL for the pull request that the review comment belongs to.
+          examples:
+          - https://api.github.com/repos/octocat/Hello-World/pulls/1
+        author_association:
+          $ref: '#/components/schemas/author-association'
+        _links:
+          type: object
+          properties:
+            self:
+              type: object
+              properties:
+                href:
+                  type: string
+                  format: uri
+                  examples:
+                  - https://api.github.com/repos/octocat/Hello-World/pulls/comments/1
+              required:
+              - href
+              minProperties: 1
+            html:
+              type: object
+              properties:
+                href:
+                  type: string
+                  format: uri
+                  examples:
+                  - https://github.com/octocat/Hello-World/pull/1#discussion-diff-1
+              required:
+              - href
+              minProperties: 1
+            pull_request:
+              type: object
+              properties:
+                href:
+                  type: string
+                  format: uri
+                  examples:
+                  - https://api.github.com/repos/octocat/Hello-World/pulls/1
+              required:
+              - href
+              minProperties: 1
+          required:
+          - self
+          - html
+          - pull_request
+          minProperties: 3
+        start_line:
+          type:
+          - integer
+          - 'null'
+          description: The first line of the range for a multi-line comment.
+          examples:
+          - 2
+        original_start_line:
+          type:
+          - integer
+          - 'null'
+          description: The first line of the range for a multi-line comment.
+          examples:
+          - 2
+        start_side:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LEFT
+          - RIGHT
+          default: RIGHT
+          description: The side of the first line of the range for a multi-line comment.
+        line:
+          type: integer
+          description: The line of the blob to which the comment applies. The last
+            line of the range for a multi-line comment
+          examples:
+          - 2
+        original_line:
+          type: integer
+          description: The line of the blob to which the comment applies. The last
+            line of the range for a multi-line comment
+          examples:
+          - 2
+        side:
+          type: string
+          enum:
+          - LEFT
+          - RIGHT
+          default: RIGHT
+          description: The side of the diff to which the comment applies. The side
+            of the last line of the range for a multi-line comment
+        subject_type:
+          type: string
+          enum:
+          - line
+          - file
+          description: The level at which the comment is targeted, can be a diff line
+            or a file.
+        reactions:
+          $ref: '#/components/schemas/reaction-rollup'
+        body_html:
+          type: string
+          examples:
+          - '"<p>comment body</p>"'
+        body_text:
+          type: string
+          examples:
+          - '"comment body"'
+      required:
+      - url
+      - pull_request_review_id
+      - id
+      - node_id
+      - diff_hunk
+      - path
+      - commit_id
+      - original_commit_id
+      - user
+      - body
+      - created_at
+      - updated_at
+      - html_url
+      - pull_request_url
+      - author_association
+      - _links
+      minProperties: 16
     pull-request:
       type: object
       title: Pull Request
@@ -2390,7 +2949,102 @@ components:
       - deletions
       - changed_files
       minProperties: 42
+    pull-request-review:
+      type: object
+      title: Pull Request Review
+      description: Pull Request Reviews are reviews on pull requests.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the review
+          examples:
+          - 42
+        node_id:
+          type: string
+          examples:
+          - MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODA=
+        user:
+          $ref: '#/components/schemas/nullable-simple-user'
+        body:
+          type: string
+          description: The text of the review.
+          examples:
+          - This looks great.
+        state:
+          type: string
+          examples:
+          - CHANGES_REQUESTED
+        html_url:
+          type: string
+          format: uri
+          examples:
+          - https://github.com/octocat/Hello-World/pull/12#pullrequestreview-80
+        pull_request_url:
+          type: string
+          format: uri
+          examples:
+          - https://api.github.com/repos/octocat/Hello-World/pulls/12
+        _links:
+          type: object
+          properties:
+            html:
+              type: object
+              properties:
+                href:
+                  type: string
+              required:
+              - href
+              minProperties: 1
+            pull_request:
+              type: object
+              properties:
+                href:
+                  type: string
+              required:
+              - href
+              minProperties: 1
+          required:
+          - html
+          - pull_request
+          minProperties: 2
+        submitted_at:
+          type: string
+          format: date-time
+        commit_id:
+          type:
+          - string
+          - 'null'
+          description: A commit SHA for the review. If the commit object was garbage
+            collected or forcibly deleted, then it no longer exists in Git and this
+            value will be `null`.
+          examples:
+          - 54bb654c9e6025347f57900a4a5c2313a96b8035
+        body_html:
+          type: string
+        body_text:
+          type: string
+        author_association:
+          $ref: '#/components/schemas/author-association'
+      required:
+      - id
+      - node_id
+      - user
+      - body
+      - state
+      - html_url
+      - pull_request_url
+      - _links
+      - commit_id
+      - author_association
+      minProperties: 10
   responses:
+    validation_failed_simple:
+      description: Validation failed, or the endpoint has been spammed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/validation-error-simple'
     not_found:
       description: Resource not found
       content:
@@ -2477,6 +3131,16 @@ components:
         type: integer
         format: int64
       description: The unique identifier of the comment.
+    sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+        enum:
+        - created
+        - updated
+        default: created
+      description: The property to sort the results by.
     owner:
       name: owner
       in: path
@@ -3064,6 +3728,143 @@ components:
           followers_url: https://api.github.com/users/octocat/followers
           repos_url: https://api.github.com/users/octocat/repos
         body: Please pull these awesome changes in!
+    pull-request-review-comment-items:
+      value:
+      - line: 2
+        created_at: '2011-04-14T16:00:49Z'
+        start_side: RIGHT
+        original_position: 4
+        commit_id: 6dcb09b5b57875f334f61aebed695e2e4193db5e
+        url: https://api.github.com/repos/octocat/Hello-World/pulls/comments/1
+        position: 1
+        node_id: MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDEw
+        original_line: 2
+        _links:
+          self:
+            href: https://api.github.com/repos/octocat/Hello-World/pulls/comments/1
+          pull_request:
+            href: https://api.github.com/repos/octocat/Hello-World/pulls/1
+          html:
+            href: https://github.com/octocat/Hello-World/pull/1#discussion-diff-1
+        original_commit_id: 9c48853fa3dc5c1c3d6f1f1cd1f2743e72652840
+        start_line: 1
+        user:
+          following_url: https://api.github.com/users/octocat/following{/other_user}
+          login: octocat
+          received_events_url: https://api.github.com/users/octocat/received_events
+          organizations_url: https://api.github.com/users/octocat/orgs
+          events_url: https://api.github.com/users/octocat/events{/privacy}
+          id: 1
+          site_admin: false
+          url: https://api.github.com/users/octocat
+          starred_url: https://api.github.com/users/octocat/starred{/owner}{/repo}
+          avatar_url: https://github.com/images/error/octocat_happy.gif
+          gists_url: https://api.github.com/users/octocat/gists{/gist_id}
+          html_url: https://github.com/octocat
+          subscriptions_url: https://api.github.com/users/octocat/subscriptions
+          type: User
+          gravatar_id: ''
+          node_id: MDQ6VXNlcjE=
+          followers_url: https://api.github.com/users/octocat/followers
+          repos_url: https://api.github.com/users/octocat/repos
+        id: 10
+        pull_request_url: https://api.github.com/repos/octocat/Hello-World/pulls/1
+        diff_hunk: '@@ -16,33 +16,40 @@ public class Connection : IConnection...'
+        author_association: NONE
+        pull_request_review_id: 42
+        path: file1.txt
+        original_start_line: 1
+        in_reply_to_id: 8
+        side: RIGHT
+        updated_at: '2011-04-14T16:00:49Z'
+        html_url: https://github.com/octocat/Hello-World/pull/1#discussion-diff-1
+        body: Great stuff!
+    pull-request-review-comment-2:
+      value:
+        line: 2
+        created_at: '2011-04-14T16:00:49Z'
+        start_side: RIGHT
+        original_position: 4
+        commit_id: 6dcb09b5b57875f334f61aebed695e2e4193db5e
+        url: https://api.github.com/repos/octocat/Hello-World/pulls/comments/1
+        position: 1
+        node_id: MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDEw
+        original_line: 2
+        _links:
+          self:
+            href: https://api.github.com/repos/octocat/Hello-World/pulls/comments/1
+          pull_request:
+            href: https://api.github.com/repos/octocat/Hello-World/pulls/1
+          html:
+            href: https://github.com/octocat/Hello-World/pull/1#discussion-diff-1
+        original_commit_id: 9c48853fa3dc5c1c3d6f1f1cd1f2743e72652840
+        start_line: 1
+        user:
+          following_url: https://api.github.com/users/octocat/following{/other_user}
+          login: octocat
+          received_events_url: https://api.github.com/users/octocat/received_events
+          organizations_url: https://api.github.com/users/octocat/orgs
+          events_url: https://api.github.com/users/octocat/events{/privacy}
+          id: 1
+          site_admin: false
+          url: https://api.github.com/users/octocat
+          starred_url: https://api.github.com/users/octocat/starred{/owner}{/repo}
+          avatar_url: https://github.com/images/error/octocat_happy.gif
+          gists_url: https://api.github.com/users/octocat/gists{/gist_id}
+          html_url: https://github.com/octocat
+          subscriptions_url: https://api.github.com/users/octocat/subscriptions
+          type: User
+          gravatar_id: ''
+          node_id: MDQ6VXNlcjE=
+          followers_url: https://api.github.com/users/octocat/followers
+          repos_url: https://api.github.com/users/octocat/repos
+        id: 10
+        pull_request_url: https://api.github.com/repos/octocat/Hello-World/pulls/1
+        diff_hunk: '@@ -16,33 +16,40 @@ public class Connection : IConnection...'
+        author_association: NONE
+        pull_request_review_id: 42
+        path: file1.txt
+        original_start_line: 1
+        in_reply_to_id: 8
+        side: RIGHT
+        updated_at: '2011-04-14T16:00:49Z'
+        html_url: https://github.com/octocat/Hello-World/pull/1#discussion-diff-1
+        body: Great stuff!
+    pull-request-review:
+      value:
+        node_id: MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODA=
+        html_url: https://github.com/octocat/Hello-World/pull/12#pullrequestreview-80
+        id: 80
+        pull_request_url: https://api.github.com/repos/octocat/Hello-World/pulls/12
+        _links:
+          pull_request:
+            href: https://api.github.com/repos/octocat/Hello-World/pulls/12
+          html:
+            href: https://github.com/octocat/Hello-World/pull/12#pullrequestreview-80
+        author_association: COLLABORATOR
+        submitted_at: '2019-11-17T17:43:43Z'
+        user:
+          following_url: https://api.github.com/users/octocat/following{/other_user}
+          login: octocat
+          received_events_url: https://api.github.com/users/octocat/received_events
+          organizations_url: https://api.github.com/users/octocat/orgs
+          events_url: https://api.github.com/users/octocat/events{/privacy}
+          id: 1
+          site_admin: false
+          url: https://api.github.com/users/octocat
+          starred_url: https://api.github.com/users/octocat/starred{/owner}{/repo}
+          avatar_url: https://github.com/images/error/octocat_happy.gif
+          gists_url: https://api.github.com/users/octocat/gists{/gist_id}
+          html_url: https://github.com/octocat
+          subscriptions_url: https://api.github.com/users/octocat/subscriptions
+          type: User
+          gravatar_id: ''
+          node_id: MDQ6VXNlcjE=
+          followers_url: https://api.github.com/users/octocat/followers
+          repos_url: https://api.github.com/users/octocat/repos
+        state: CHANGES_REQUESTED
+        commit_id: ecdd80bb57125d7ba9641ffaa4d7d2c19d3f3091
+        body: This is close to perfect! Please address the suggested inline change.
   headers:
     link:
       schema:

@@ -1,14 +1,18 @@
 import GitHubAPI
 
 /// A host in memory for one pull request, for tests: it keeps the pull
-/// request's summary comments and records every request a run sends.
+/// request's summary comments and review comments, and records every
+/// request a run sends.
 ///
-/// It answers as `GitHubHost` does: summary comments oldest first, a
-/// comment longer than `maximumSummarySize` refused as `.rejected`, an
-/// update of a comment that's gone as `.notFound`, and a deletion of one
-/// as `false`. Another pull request's number gets `.notFound`, as on
-/// GitHub. Comments it posts are by `github-actions[bot]`, with ids
-/// counting up from 1.
+/// It answers as `GitHubHost` does: comments oldest first, a comment
+/// longer than `maximumSummarySize` refused as `.rejected` (GitHub takes
+/// longer review comments; this host holds them to the limit a host
+/// promises), an update of a comment that's gone as `.notFound`, and a
+/// deletion of one as `false`.
+/// Another pull request's number gets `.notFound`, as on GitHub. Comments
+/// it posts are by `github-actions[bot]`, with ids counting up from 1, or
+/// from above the review comments it starts with. It doesn't know the
+/// diff, so unlike GitHub it takes a review comment on any line.
 ///
 /// ```swift
 /// let host = FakePullRequestHost(pullRequest: context.pullRequest)
@@ -35,20 +39,32 @@ public actor FakePullRequestHost: PullRequestHost {
         case updateSummaryComment(SummaryComment.ID, body: String)
         /// `deleteSummaryComment(_:)`.
         case deleteSummaryComment(SummaryComment.ID)
+        /// `reviewComments(onPullRequest:)`.
+        case reviewComments(pullRequest: Int)
+        /// `createReview(onPullRequest:commit:comments:)`.
+        case createReview(pullRequest: Int, commit: String, comments: [ReviewComment.Draft])
+        /// `updateReviewComment(_:body:)`.
+        case updateReviewComment(ReviewComment.ID, body: String)
+        /// `deleteReviewComment(_:)`.
+        case deleteReviewComment(ReviewComment.ID)
     }
 
     /// What `GitHubHost` takes: 65,536 bytes less its marker line.
     @usableFromInline static let gitHubMaximumSummarySize = GitHubHost.stewardMaximumSummarySize
 
-    /// The most UTF-8 bytes a summary comment may have.
+    /// The most UTF-8 bytes a summary comment or a review comment may have.
     nonisolated public let maximumSummarySize: Int
     /// The pull request, with its head where the last `push(_:)` left it.
     public private(set) var pullRequest: PullRequest
     /// The summary comments on the pull request, oldest first.
     public private(set) var comments: [SummaryComment]
+    /// The review comments on the pull request, oldest first.
+    public private(set) var reviewComments: [ReviewComment]
     /// Every request so far, in the order they came.
     public private(set) var requests: [Request] = []
     private var nextID: Int64
+    private var nextReviewCommentID: Int64
+    private var reviews = 0
 
     /// Creates a host for `pullRequest`, with summary comments already
     /// posted when `comments` has any, as after earlier runs.
@@ -60,12 +76,16 @@ public actor FakePullRequestHost: PullRequestHost {
     ///   - comments: The text of the summary comments already on the pull
     ///     request, oldest first: one for a pull request a run has
     ///     commented on, more after two runs raced.
-    ///   - maximumSummarySize: The most UTF-8 bytes a summary comment may
-    ///     have; by default what `GitHubHost` takes, so a run cuts the
-    ///     summary where it would on GitHub.
+    ///   - reviewComments: Steward's review comments already on the pull
+    ///     request, oldest first, as earlier runs left them; one whose
+    ///     `line` is nil is outdated.
+    ///   - maximumSummarySize: The most UTF-8 bytes a summary comment or a
+    ///     review comment may have; by default what `GitHubHost` takes, so
+    ///     a run cuts the summary where it would on GitHub.
     public init(
         pullRequest: PullRequest = .fixture(),
         comments: [String] = [],
+        reviewComments: [ReviewComment] = [],
         maximumSummarySize: Int = FakePullRequestHost.gitHubMaximumSummarySize
     ) {
         self.pullRequest = pullRequest
@@ -73,7 +93,9 @@ public actor FakePullRequestHost: PullRequestHost {
         self.comments = comments.enumerated().map { offset, body in
             Self.comment(id: Int64(offset) + 1, body: body, on: pullRequest)
         }
+        self.reviewComments = reviewComments
         nextID = Int64(comments.count) + 1
+        nextReviewCommentID = (reviewComments.map(\.id.rawValue).max() ?? 0) + 1
     }
 
     /// Moves the pull request's head to `commit`, as a push does: a run
@@ -129,6 +151,68 @@ public actor FakePullRequestHost: PullRequestHost {
         let count = comments.count
         comments.removeAll { $0.id == id }
         return comments.count < count
+    }
+
+    /// Steward's review comments, when `number` is the pull request's
+    /// number.
+    public func reviewComments(onPullRequest number: Int) async throws -> [ReviewComment] {
+        requests.append(.reviewComments(pullRequest: number))
+        try requirePullRequest(number, operation: "pulls/list-review-comments")
+        return reviewComments
+    }
+
+    /// Posts the comments as one review, unless there are none, one is too
+    /// long, or `number` isn't the pull request's, and returns the review's
+    /// page.
+    @discardableResult
+    public func createReview(
+        onPullRequest number: Int,
+        commit: String,
+        comments: [ReviewComment.Draft]
+    ) async throws -> String {
+        let operation = "pulls/create-review"
+        requests.append(.createReview(pullRequest: number, commit: commit, comments: comments))
+        try requirePullRequest(number, operation: operation)
+        guard !comments.isEmpty else {
+            throw PullRequestHostError(kind: .rejected, operation: operation, message: "A review needs a comment.")
+        }
+        try comments.forEach { try requireFitting($0.body, operation: operation) }
+        reviewComments += comments.enumerated().map { offset, draft in
+            let id = nextReviewCommentID + Int64(offset)
+            return ReviewComment(
+                id: ReviewComment.ID(rawValue: id),
+                path: draft.path,
+                line: draft.line,
+                body: draft.body,
+                author: "github-actions[bot]",
+                webURL: "\(pullRequest.webURL)#discussion_r\(id)"
+            )
+        }
+        nextReviewCommentID += Int64(comments.count)
+        reviews += 1
+        return "\(pullRequest.webURL)#pullrequestreview-\(reviews)"
+    }
+
+    /// Replaces a review comment's text, unless it's gone or `body` is too
+    /// long.
+    public func updateReviewComment(_ id: ReviewComment.ID, body: String) async throws -> ReviewComment {
+        let operation = "pulls/update-review-comment"
+        requests.append(.updateReviewComment(id, body: body))
+        guard let index = reviewComments.firstIndex(where: { $0.id == id }) else {
+            throw PullRequestHostError(kind: .notFound, operation: operation, message: "No review comment \(id).")
+        }
+        try requireFitting(body, operation: operation)
+        reviewComments[index].body = body
+        return reviewComments[index]
+    }
+
+    /// Deletes a review comment, and returns whether it was there.
+    @discardableResult
+    public func deleteReviewComment(_ id: ReviewComment.ID) async throws -> Bool {
+        requests.append(.deleteReviewComment(id))
+        let count = reviewComments.count
+        reviewComments.removeAll { $0.id == id }
+        return reviewComments.count < count
     }
 
     private func requirePullRequest(_ number: Int, operation: String) throws {

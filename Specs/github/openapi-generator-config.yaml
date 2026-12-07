@@ -23,3 +23,7 @@ filter:
     - issues/update-comment
     - issues/delete-comment
     - pulls/get
+    - pulls/list-review-comments
+    - pulls/create-review
+    - pulls/update-review-comment
+    - pulls/delete-review-comment

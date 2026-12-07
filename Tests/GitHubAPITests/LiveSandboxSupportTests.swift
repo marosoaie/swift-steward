@@ -11,12 +11,16 @@ struct LiveSandboxSupportTests {
     let fence = SandboxOnlyMiddleware(owner: "marosoaie", repository: "steward-sandbox", pullRequest: 1)
     let apiURL = URL(string: "https://api.github.com")!
 
-    @Test("reads in the sandbox repository, comments on its pull request, and comment edits go through", arguments: [
+    @Test("reads in the sandbox, comments and reviews on its pull request, and comment edits go through", arguments: [
         (HTTPRequest.Method.get, "/repos/marosoaie/steward-sandbox/pulls/1"),
         (.get, "/repos/marosoaie/steward-sandbox/issues/1/comments"),
         (.post, "/repos/marosoaie/steward-sandbox/issues/1/comments"),
         (.patch, "/repos/marosoaie/steward-sandbox/issues/comments/6383467478"),
         (.delete, "/repos/marosoaie/steward-sandbox/issues/comments/6383467478"),
+        (.get, "/repos/marosoaie/steward-sandbox/pulls/1/comments"),
+        (.post, "/repos/marosoaie/steward-sandbox/pulls/1/reviews"),
+        (.patch, "/repos/marosoaie/steward-sandbox/pulls/comments/4819422250"),
+        (.delete, "/repos/marosoaie/steward-sandbox/pulls/comments/4819422250"),
     ])
     func allowed(method: HTTPRequest.Method, path: String) {
         #expect(fence.allows(method: method, path: path, baseURL: apiURL))
@@ -34,6 +38,14 @@ struct LiveSandboxSupportTests {
         (.delete, "/repos/marosoaie/steward-sandbox/issues/comments/1/reactions"),
         (.delete, "/repos/marosoaie/swift-steward/issues/comments/6383467478"),
         (.put, "/repos/marosoaie/steward-sandbox/issues/1/comments"),
+        (.post, "/repos/marosoaie/steward-sandbox/pulls/2/reviews"),
+        (.post, "/repos/marosoaie/steward-sandbox/pulls/1/comments"),
+        (.post, "/repos/marosoaie/steward-sandbox/pulls/1/reviews/1/events"),
+        (.put, "/repos/marosoaie/steward-sandbox/pulls/1/reviews/1"),
+        (.delete, "/repos/marosoaie/steward-sandbox/pulls/1/reviews/1"),
+        (.patch, "/repos/marosoaie/steward-sandbox/pulls/comments/"),
+        (.patch, "/repos/marosoaie/steward-sandbox/pulls/comments/1/replies"),
+        (.delete, "/repos/marosoaie/swift-steward/pulls/comments/4819422250"),
     ])
     func refused(method: HTTPRequest.Method, path: String) {
         #expect(!fence.allows(method: method, path: path, baseURL: apiURL))
