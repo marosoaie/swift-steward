@@ -63,3 +63,21 @@ extension Rule {
         postsReviewComments ? finding.postingReviewComment() : finding
     }
 }
+
+extension [Rule] {
+    /// The rules, each with its findings also posted as review comments on
+    /// their lines: a group's in one call.
+    ///
+    /// ```swift
+    /// static var rules: [Rule] {
+    ///     Rule.group(whenChangesMatch: "Sources/**") {
+    ///         Rule.diagnosticsOnChangedLines(in: [.xcodebuild("build.log")])
+    ///         Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])
+    ///     }
+    ///     .postingReviewComments()
+    /// }
+    /// ```
+    public func postingReviewComments() -> [Rule] {
+        map { $0.postingReviewComments() }
+    }
+}

@@ -161,7 +161,8 @@ as one that asks:
 
 A rule's `postingReviewComments()` reaches its findings through
 `evaluate(_:)` the same way, and the rule's `postsReviewComments` says
-it asks. Which of them a run posts, those at lines the pull request adds
+it asks; a list of rules, a group's say, opts each in with the same
+call. Which of them a run posts, those at lines the pull request adds
 or rewrites and at most 25, is a test of the whole Dangerfile (below).
 
 ## A rule that reads files

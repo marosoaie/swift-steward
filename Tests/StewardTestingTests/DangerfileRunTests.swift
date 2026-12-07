@@ -88,6 +88,33 @@ struct DangerfileRunTests {
             """))
     }
 
+    @Test("a review refused for one file's line goes again a file at a time, and the run warns")
+    func refusedReviewPerFile() async throws {
+        let context = try Context.fixture(diff: SampleDiff.mixed)
+        let host = FakePullRequestHost(
+            pullRequest: context.pullRequest,
+            reviewableLineNumbers: ChangedLineNumbers(
+                files: context.git.changedLineNumbers.files.filter { $0.key != "Sources/New.swift" }
+            )
+        )
+        let outcome = await Inline.run(on: context, postingTo: host)
+        #expect(outcome.exitStatus == 0)
+        let app = ReviewComment.Draft(path: "Sources/App.swift", line: 2, body: ":warning: Sort the imports.")
+        let new = ReviewComment.Draft(path: "Sources/New.swift", line: 1, body: ":book: A new struct.")
+        #expect(await host.requests.suffix(5) == [
+            .createReview(pullRequest: 1, commit: context.git.head, comments: [app, new]),
+            .pullRequest(number: 1),
+            .createReview(pullRequest: 1, commit: context.git.head, comments: [app]),
+            .createReview(pullRequest: 1, commit: context.git.head, comments: [new]),
+            .pullRequest(number: 1),
+        ])
+        #expect(await host.reviewComments.map(\.body) == [app.body])
+        #expect(outcome.log.contains("""
+            Review comments: posted 1 in https://github.com/octocat/hello-world/pull/1#pullrequestreview-1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected)
+            """))
+    }
+
     @Test("after a push that outdates a review comment, the next run deletes it and keeps the others")
     func outdatedReviewComment() async throws {
         let context = try Context.fixture(diff: SampleDiff.mixed)

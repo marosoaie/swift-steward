@@ -62,6 +62,23 @@ struct ReviewCommentOptInTests {
         _ = await recording.finish()
     }
 
+    @Test("a group's rules all opt in with one call, as any list of rules does")
+    func rules() async throws {
+        let always: @Sendable (Context) throws -> Bool = { _ in true }
+        let group = Rule.group(when: always, skipReason: "unused") {
+            Rule("One") { _ in [.warning("one", at: Self.location)] }
+            Rule("Two") { _ in [.message("two")] }
+        }
+        #expect(group.map(\.postsReviewComments) == [false, false])
+        let opted = group.postingReviewComments()
+        #expect(opted.map(\.name) == ["One", "Two"])
+        #expect(opted.map(\.postsReviewComments) == [true, true])
+        let recording = RecordingConsole()
+        let findings = try await opted.findings(in: .stub(), log: Log(mode: .dryRun, console: recording.console))
+        _ = await recording.finish()
+        #expect(findings.map(\.postsReviewComment) == [true, true])
+    }
+
     @Test("setting a rule's evaluate, or grouping it, keeps its opt-in, and a failure it throws asks too")
     func keptOptIn() async throws {
         var rule = Rule("Opted") { _ in [] }.postingReviewComments()

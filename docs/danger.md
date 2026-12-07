@@ -50,7 +50,7 @@ replaced (question 83).
 | S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line (5.0); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
 | S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access in v1, and review comments opt-in since 5.4 | Source compatibility (ruled out by the plan) |
 | S8 | Packaging and the Action | `Steward` and `StewardTesting` products; the user's `Dangerfile/` is an ordinary package beside theirs; **decided 2026-10-26:** the Action in a separate `steward-action` repository (decision 3), both products in 4.6, and `Steward` re-exports `GitDiffKit` and `PullRequestHosting`; **`StewardTesting` decided 2026-10-27:** an actor for the fake host, a typed error for a damaged fixture diff, fixed fixture values, and `package` hooks into the runner; **the template decided 2026-10-27:** `Templates/Dangerfile`, copied with one `curl \| tar` line, on `branch: "main"` until a release ships `Steward`, and built and tested in CI against the pull request's own code; **the dogfood decided 2026-10-28:** this repository's `Dangerfile/` depends on its own checkout and git-diff-parser's on `main`, pinned, each run by the Action in the job that builds and lints, failing on warnings on changed lines; **since 0.1.0 (2026-11-03):** the template and git-diff-parser's Dangerfile on 0.1.x | `action.yml` at swift-steward's root with a moving `v1` tag |
-| 5.4 | Review comments | **Decided 2026-12-07.** Opt-in on a rule (`postingReviewComments()`) or a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
+| 5.4 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
 
 ## Context and constraints
 
@@ -1440,17 +1440,23 @@ can reply to an annotation, and GitHub shows only ten of each kind per
 step. A Dangerfile can also have a finding posted as a review comment on
 its line in Files changed, where people reply to it and resolve it. It's
 opt-in, and the summary and the annotations don't change (questions
-109–111).
+109–112).
 
 ### Opting in
 
-A rule opts in all of its findings; a finding opts in itself:
+A rule opts in all of its findings, a group all of its rules' findings,
+and a finding itself:
 
 ```swift
 static var rules: [Rule] {
     // Each of the rule's findings, whatever it returns:
     Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])
         .postingReviewComments()
+    // Each finding of each rule in the group:
+    Rule.group(whenChangesMatch: "Sources/**") {
+        Rule.diagnosticsOnChangedLines(in: [.xcodebuild("build.log")])
+    }
+    .postingReviewComments()
     Rule("Licence header") { context in
         context.git.createdFiles.filter { $0.hasSuffix(".swift") }.map { path in
             // This finding only:
@@ -1462,18 +1468,16 @@ static var rules: [Rule] {
 ```
 
 `Finding.postingReviewComment()` and `Rule.postingReviewComments()`
-return a copy that asks; `postsReviewComment` and `postsReviewComments`
+return a copy that asks, and `[Rule]`'s `postingReviewComments()` the
+rules, each asking; `postsReviewComment` and `postsReviewComments`
 read and set the same thing, and `Finding`'s initializer takes
 `postsReviewComment:`, defaulting to false. All but that label are
 declared in `Finding+ReviewComment.swift`.
 
-- **Any single finding** can ask, whatever its kind: the maintainer's
-  "individual warnings" is read as any finding a rule returns, not only
-  `.warning` ones. A `markdown` finding can ask too, since a review
-  comment renders Markdown. Under the narrower reading the API stays as
-  it is, and the runner posts warnings only.
+- **Any single finding** can ask, whatever its kind, a `markdown` one
+  included, since a review comment renders Markdown (question 111).
 - **A finding gets one when it or its rule asks.** A finding can't
-  decline inside a rule that asks: a rule that wants only some of its
+  decline inside a rule that asks (question 111): a rule that wants only some of its
   findings on their lines opts in those findings instead of itself.
 - **The rule's opt-in is resolved when it's evaluated**: `evaluate`
   returns findings that ask, so a rule's test compares findings with
@@ -1518,7 +1522,11 @@ had any, unless someone deleted the summary comment (below).
   text stays as it is. One at the same place with other text is edited;
   if it was deleted since it was listed, it's posted again. The rest
   are posted in one review of the head commit (`event: COMMENT`), so
-  people get one notification. The comments left over are deleted:
+  people get one notification. When GitHub refuses it, as it does a
+  whole review for one line its diff doesn't show (below), each file's
+  go in a review of their own, one notification each, so only the files
+  with such a line go without (question 112). The comments left over
+  are deleted:
   those of findings that are fixed or have gone, those GitHub no longer
   shows on a line after a push (`line` is null), and duplicates. A
   finding that's still there gets its comment again, at its new line.
@@ -1526,11 +1534,11 @@ had any, unless someone deleted the summary comment (below).
   re-read just before the first write, and nothing is written when its
   head moved on, nor more when a retry's check finds it so. Edits go
   first and deletions last, so a run stopped part way leaves no finding
-  without the comment it had. A review GitHub refuses (HTTP 422)
-  doesn't stop the deletions, once the head is checked again; any other
-  failure does. The deletions take away the comments at places no
-  finding wants, so a finding that moved to another line then loses its
-  old comment without getting the new one. A run with
+  without the comment it had. A review GitHub refuses (HTTP 422), even
+  one file's, doesn't stop the deletions, once the head is checked
+  again; any other failure does. The deletions take away the comments
+  at places no finding wants, so a finding that moved to another line
+  then loses its old comment without getting the new one. A run with
   nothing to change only lists the comments, and the changed lines are
   read only when a finding asks.
 - **Failures.** Each request is retried once, as the summary's are
@@ -1564,9 +1572,9 @@ Limits:
 - Steward's changed lines can hold lines that GitHub's diff may not
   show, such as those of a text file git takes for binary, which
   Steward diffs again as text (question 106). A finding on such a line
-  makes GitHub refuse the whole review, so each run warns and posts no
-  new comment until that finding goes, though it still deletes the
-  comments of fixed findings.
+  makes GitHub refuse the whole review, so until that finding goes,
+  each run with new comments posts them one review per file, and warns
+  that the file with the line got none.
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.
@@ -2279,7 +2287,18 @@ views, for the maintainer to overturn in review. Step 5.4's three
      comments on individual warnings too; that's read as any single
      finding, whatever its kind, and the design says so for the
      maintainer to correct. A finding gets a comment when it or its rule
-     asks (section 9).
+     asks (section 9). The maintainer then took the recommended answers
+     (2026-12-07): no opt-out for a single finding inside a rule that
+     asks, `markdown` findings post too, the names as they are, and a
+     `[Rule]` overload, so a group opts in with one call.
+112. **A review GitHub refuses for one line (5.4). Answered 2026-12-07:
+     post again one review per file.** GitHub refuses a whole review
+     for one comment on a line its diff doesn't show, and Steward's
+     changed lines can hold such lines (question 106). After a refusal,
+     a run posts each file's comments in a review of its own, so only
+     the files with such a line go without; that costs one notification
+     per file, only then. With the cap applied before, a run still posts
+     at most 25 (section 9).
 
 ## Checks
 

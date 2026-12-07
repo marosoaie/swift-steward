@@ -3,6 +3,7 @@ import GitDiffKit
 @testable import GitHubAPI
 import PullRequestHosting
 @testable import Steward
+import StewardTesting
 import Testing
 
 /// Posting a run's review comments through `GitHubHost`, against
@@ -38,7 +39,7 @@ struct ReviewCommentsTests {
         ]))
         #expect(posting.comments.map(\.id) == [1_001, 1_002, 1_003, 1_004])
         #expect(posting.changes == ReviewComments.Changes(
-            created: 4, review: "\(Self.pullRequestURL)#pullrequestreview-1005"
+            created: 4, reviews: ["\(Self.pullRequestURL)#pullrequestreview-1005"]
         ))
         #expect(posting.log == """
             Review comments: posted 4 in \(Self.pullRequestURL)#pullrequestreview-1005.
@@ -295,5 +296,61 @@ extension ReviewCommentsTests {
         let plan = ReviewComments.Plan(drafts: drafts, comments: comments)
         #expect(plan.kept.map(\.id.rawValue) == [2, 1])
         #expect(plan.updates.isEmpty && plan.creations.isEmpty && plan.deletions.isEmpty)
+    }
+}
+
+/// Reviews GitHub refuses for a line its diff doesn't show, against
+/// `FakePullRequestHost`, which knows the diff's lines.
+extension ReviewCommentsTests {
+    @Test("a refused review goes again a file at a time, so only the file with the line goes without")
+    func perFile() async throws {
+        let fixed = ReviewComment(
+            id: .init(rawValue: 9), path: "a.swift", line: 3, body: ":warning: Fixed", author: Self.bot, webURL: ""
+        )
+        // b.swift's line 7 is among the changed lines, but not the diff's.
+        let host = FakePullRequestHost(
+            reviewComments: [fixed],
+            reviewableLineNumbers: ChangedLineNumbers(files: ["a.swift": LineRangeSet([1...40])])
+        )
+        let pullRequest = await host.pullRequest
+        let recording = RecordingConsole()
+        let outcome = try await ReviewComments(
+            host: host,
+            pullRequest: pullRequest.number,
+            headCommit: pullRequest.head.commit,
+            log: Log(mode: .actions, console: recording.console, makeToken: { "T0K3N" }),
+            sleep: { _ in }
+        ).post([
+            Finding.warning("One", at: Location(path: "a.swift", line: 1)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+            .warning("Three", at: Location(path: "a.swift", line: 2)),
+        ].map { $0.postingReviewComment() }, on: Self.changed)
+        let (_, log) = await recording.finishStreams()
+        guard case .failed = outcome else { Issue.record("\(outcome)"); return }
+
+        let (one, two, three) = (
+            ReviewComment.Draft(path: "a.swift", line: 1, body: ":warning: One"),
+            ReviewComment.Draft(path: "b.swift", line: 7, body: ":warning: Two"),
+            ReviewComment.Draft(path: "a.swift", line: 2, body: ":warning: Three")
+        )
+        let number = pullRequest.number
+        let review = { (comments: [ReviewComment.Draft]) in
+            FakePullRequestHost.Request.createReview(
+                pullRequest: number, commit: pullRequest.head.commit, comments: comments
+            )
+        }
+        let requests: [FakePullRequestHost.Request] = [
+            .reviewComments(pullRequest: number), .pullRequest(number: number),
+            review([one, two, three]), .pullRequest(number: number),
+            review([one, three]), review([two]), .pullRequest(number: number),
+            .deleteReviewComment(fixed.id),
+        ]
+        #expect(await host.requests == requests)
+        #expect(await host.reviewComments.map(\.body) == [one.body, three.body])
+        #expect(log.contains("""
+            Each file's review comments go in a review of their own.
+            Review comments: posted 2 in \(pullRequest.webURL)#pullrequestreview-1, deleted 1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected)
+            """))
     }
 }

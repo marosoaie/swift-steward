@@ -15,7 +15,10 @@ import PullRequestHosting
 /// - One on a finding's line that says something else is edited to say
 ///   it; when it was deleted since it was listed, it's posted again.
 /// - The findings left get new comments, all in one review of the head
-///   commit, so people get one notification.
+///   commit, so people get one notification. When GitHub refuses it, as
+///   it does a whole review for one line its diff doesn't show, each
+///   file's go in a review of their own, so only the files with such a
+///   line go without.
 /// - The comments left are deleted: those of findings that are gone, those
 ///   GitHub no longer shows on a line, and duplicates.
 /// - When the pull request's head is no longer the commit the findings
@@ -24,15 +27,15 @@ import PullRequestHosting
 ///
 /// Edits go first and deletions last, so a failure part way leaves no
 /// finding without the comment it had. A review GitHub refuses doesn't
-/// stop the deletions, once the head is checked again: it refuses a whole
-/// review for one line its diff doesn't show, and otherwise a run would
-/// keep the comments of fixed findings for as long as that line's finding
-/// stays. The deletions take away the comments at places no finding
-/// wants, so a finding that moved to another line then loses its old
-/// comment without getting the new one. A request that fails in a way waiting
-/// can fix is tried once more after a pause, once the head is checked
-/// again, as the summary comment's are. A review whose response was lost
-/// can be posted twice; the next run deletes the duplicates.
+/// stop the deletions, once the head is checked again: otherwise a run
+/// would keep the comments of fixed findings for as long as a line GitHub
+/// won't take has a finding. The deletions take away the comments at
+/// places no finding wants, so a finding that moved to another line then
+/// loses its old comment without getting the new one. A request that
+/// fails in a way waiting can fix is tried once more after a pause, once
+/// the head is checked again, as the summary comment's are. A review
+/// whose response was lost can be posted twice; the next run deletes the
+/// duplicates.
 struct ReviewComments: PullRequestPosting {
     /// What posting did.
     enum Outcome: Sendable {
@@ -52,8 +55,9 @@ struct ReviewComments: PullRequestPosting {
         var updated = 0
         var created = 0
         var deleted = 0
-        /// The page of the review the new comments went in.
-        var review: String?
+        /// The pages of the reviews the new comments went in: one, or one
+        /// per file after GitHub refused that.
+        var reviews: [String] = []
     }
 
     /// The most review comments a run keeps on a pull request; the
@@ -195,30 +199,74 @@ struct ReviewComments: PullRequestPosting {
                 }
             }
             changes.updated = plan.updates.count - gone.count
-            let creations = plan.creations + gone
-            var reviewFailure: PullRequestHostError?
-            if !creations.isEmpty {
-                do {
-                    changes.review = try await retrying(checking: checkHead) {
-                        try await host.createReview(onPullRequest: pullRequest, commit: headCommit, comments: creations)
-                    }
-                    changes.created = creations.count
-                } catch let error as PullRequestHostError where error.kind == .rejected {
-                    // A review for a head that moved on can be refused too.
-                    try await checkHead()
-                    reviewFailure = error
-                }
-            }
+            let refusal = try await postReviews(plan.creations + gone, into: &changes)
             changes.deleted = try await plan.deletions.asyncReduce(0) { count, comment in
                 try await retrying(checking: checkHead) { try await host.deleteReviewComment(comment.id) }
                     ? count + 1
                     : count
             }
-            if let reviewFailure { throw reviewFailure }
+            if let refusal {
+                // Before the warning, which says only what failed.
+                if let line = Self.line(for: changes) { log.write(line) }
+                throw refusal
+            }
             return .posted(changes)
         } catch let moved as MovedHead {
             return .stale(head: moved.head)
         }
+    }
+
+    /// Posts `drafts` in one review, and, when GitHub refuses it and they're
+    /// on more than one file, each file's in a review of their own. Returns
+    /// the last refusal.
+    private func postReviews(
+        _ drafts: [ReviewComment.Draft],
+        into changes: inout Changes
+    ) async throws -> PullRequestHostError? {
+        guard let refusal = try await postReview(drafts, into: &changes) else { return nil }
+        let paths = drafts.map(\.path).reduce(into: [String]()) { paths, path in
+            if !paths.contains(path) { paths.append(path) }
+        }
+        guard paths.count > 1 else { return refusal }
+        log.write("""
+            GitHub refused the review: \(String(errorDescription: refusal)). Each file's review comments go \
+            in a review of their own.
+            """)
+        return try await paths.asyncReduce(nil) { last, path in
+            try await postReview(drafts.filter { $0.path == path }, into: &changes) ?? last
+        }
+    }
+
+    /// Posts `drafts`, if there are any, in one review, and returns
+    /// GitHub's refusal, once the head is checked again.
+    private func postReview(
+        _ drafts: [ReviewComment.Draft],
+        into changes: inout Changes
+    ) async throws -> PullRequestHostError? {
+        guard !drafts.isEmpty else { return nil }
+        do {
+            changes.reviews.append(try await retrying(checking: checkHead) {
+                try await host.createReview(onPullRequest: pullRequest, commit: headCommit, comments: drafts)
+            })
+            changes.created += drafts.count
+            return nil
+        } catch let error as PullRequestHostError where error.kind == .rejected {
+            // A review for a head that moved on can be refused too.
+            try await checkHead()
+            return error
+        }
+    }
+
+    /// The log's line for what `changes` changed, or nil when nothing did.
+    private static func line(for changes: Changes) -> String? {
+        let reviews = changes.reviews.isEmpty ? "" : " in \(changes.reviews.joined(separator: " and "))"
+        let parts = [
+            changes.created > 0 ? "posted \(changes.created)\(reviews)" : nil,
+            changes.updated > 0 ? "edited \(changes.updated)" : nil,
+            changes.deleted > 0 ? "deleted \(changes.deleted)" : nil,
+            changes.kept > 0 ? "left \(changes.kept) unchanged" : nil,
+        ].compactMap(\.self)
+        return parts.isEmpty ? nil : "Review comments: \(parts.joined(separator: ", "))."
     }
 
     /// Logs what posting did: a failure as a warning, and that nothing
@@ -226,14 +274,8 @@ struct ReviewComments: PullRequestPosting {
     private func logOutcome(_ outcome: Outcome, asking: Bool) {
         switch outcome {
         case .posted(let changes):
-            let parts = [
-                changes.created > 0 ? "posted \(changes.created)\(changes.review.map { " in \($0)" } ?? "")" : nil,
-                changes.updated > 0 ? "edited \(changes.updated)" : nil,
-                changes.deleted > 0 ? "deleted \(changes.deleted)" : nil,
-                changes.kept > 0 ? "left \(changes.kept) unchanged" : nil,
-            ].compactMap(\.self)
-            if !parts.isEmpty {
-                log.write("Review comments: \(parts.joined(separator: ", ")).")
+            if let line = Self.line(for: changes) {
+                log.write(line)
             } else if asking {
                 log.write("No review comments to post, and none to delete.")
             }
