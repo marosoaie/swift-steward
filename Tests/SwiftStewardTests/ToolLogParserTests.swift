@@ -146,6 +146,17 @@ struct ToolLogParserTests {
         #expect(swiftFormat.map(\.rule) == ["indent"])
     }
 
+    @Test("a line break at a message's end leaves its trailing rule found", arguments: lineBreaksInALine)
+    func lineBreakAfterRule(lineBreak: String) {
+        let end = "\(lineBreak)\r\n"
+        let xcode = XcodeLogParser.diagnostics(in: "/repo/a.c:1:2: warning: Fix this. [-Wdeprecated]" + end)
+        #expect(xcode.map(\.message) == ["Fix this."])
+        #expect(xcode.map(\.rule) == ["-Wdeprecated"])
+        let swiftLint = SwiftLintLogParser.diagnostics(in: "/repo/A.swift:1:2: warning: Todos: x (todo)" + end)
+        #expect(swiftLint.map(\.message) == ["Todos: x"])
+        #expect(swiftLint.map(\.rule) == ["todo"])
+    }
+
     /// Long enough that matching from every character of the run, as a
     /// regex with a leading `\s*` did, takes far longer than the limit.
     @Test(
