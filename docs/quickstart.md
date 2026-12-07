@@ -353,7 +353,10 @@ as it was when the event fired.
   each run posts the summary again: once it has, Steward warns, naming
   the account to set, and posts no review comments, which it would post
   again too. With `fail-on-post-error: true`, or `--fail-on-post-error`,
-  that fails the job. Read the security model below first.
+  that fails the job. A summary that `--summary-author` posted before,
+  as after a change of token, is updated instead, and Steward warns
+  only once it has posted a review, whose comments each run then posts
+  again. Read the security model below first.
 
 ## Security model
 

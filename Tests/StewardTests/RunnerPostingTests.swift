@@ -228,6 +228,17 @@ struct RunnerPostingTests {
         #expect(second.log.hasSuffix("::endgroup::\n" + warning))
     }
 
+    @Test("a summary comment GitHub names no author for passes, and the run goes on to the review comments")
+    func unnamedSummaryAuthor() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head, login: "steward-app[bot]", namesCommentAuthor: false)
+        let outcome = try await RunnerTests.run(Self.passing, ["--fail-on-post-error"], on: fixture, github: github)
+        #expect(outcome.status == .clean)
+        #expect(outcome.requests == [Self.list, Self.read, Self.create, Self.listReviewComments])
+        #expect(!outcome.log.contains("--summary-author"))
+    }
+
     @Test("a run cancelled while it pauses to retry a request exits 2, with no comment")
     func cancelled() async throws {
         let fixture = try PullRequestFixture()

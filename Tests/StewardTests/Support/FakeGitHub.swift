@@ -84,6 +84,8 @@ actor FakeGitHub: ClientTransport {
     let login: String
     /// Whether a created review's response names its author, as GitHub's does.
     let namesReviewAuthor: Bool
+    /// Whether a created comment's response names its author, as GitHub's does.
+    let namesCommentAuthor: Bool
     private(set) var head: String
     private(set) var comments: [Comment]
     private(set) var reviewComments: [ReviewComment]
@@ -97,7 +99,8 @@ actor FakeGitHub: ClientTransport {
         comments: [Comment] = [],
         reviewComments: [ReviewComment] = [],
         login: String = "github-actions[bot]",
-        namesReviewAuthor: Bool = true
+        namesReviewAuthor: Bool = true,
+        namesCommentAuthor: Bool = true
     ) {
         self.number = number
         self.head = head
@@ -105,6 +108,7 @@ actor FakeGitHub: ClientTransport {
         self.reviewComments = reviewComments
         self.login = login
         self.namesReviewAuthor = namesReviewAuthor
+        self.namesCommentAuthor = namesCommentAuthor
     }
 
     /// Answers the next requests of `operationID`, one each, with
@@ -205,7 +209,9 @@ actor FakeGitHub: ClientTransport {
             let comment = Comment(id: nextID + 1, body: text ?? "", login: login)
             nextID += 1
             comments.append(comment)
-            return try Self.json(status: 201, try Self.object(comment))
+            var object = try Self.object(comment)
+            object["user"] = namesCommentAuthor ? object["user"] : NSNull()
+            return try Self.json(status: 201, object)
         case (.patch, _) where route.hasPrefix(commentPrefix), (.delete, _) where route.hasPrefix(commentPrefix):
             let id = Int64(route.dropFirst(commentPrefix.count))
             let index = comments.firstIndex { $0.id == id }

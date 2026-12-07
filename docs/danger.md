@@ -1575,9 +1575,12 @@ Limits:
   comments; and a token whose account isn't `--summary-author` never
   finds its own comments, so each run would post them again. A run
   warns when GitHub says someone other than `--summary-author` posted
-  its summary comment, naming the account to set, and then posts no
-  review comments; under `--fail-on-post-error` that's a failure to post
-  (2026-12-07). It warns too when GitHub says so of its review.
+  the summary comment it created, naming the account to set, and then
+  posts, edits and deletes no review comments; under
+  `--fail-on-post-error` that's a failure to post (2026-12-07). A
+  summary comment it updates was found as `--summary-author`'s, whatever
+  the token's account, as after a change of token, so then it warns only
+  when GitHub says someone else posted its review.
 - The text is compared exactly, so any change to it, an icon included,
   is an edit. GitHub returns a comment's text as it was sent, line
   breaks and trailing spaces included, so an unchanged one stays.
