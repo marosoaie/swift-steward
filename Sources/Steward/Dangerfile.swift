@@ -5,8 +5,9 @@ import Foundation
 /// Conform one type in a package's executable target and mark it `@main`;
 /// `main()` is the whole runner. `swift run` in a GitHub Actions
 /// `pull_request` workflow checks the pull request and posts the summary
-/// as a comment, with `GITHUB_TOKEN`; anywhere else it's a dry run that
-/// prints the summary and never posts.
+/// as a comment, with `GITHUB_TOKEN`, and review comments for the
+/// findings that ask for them; anywhere else it's a dry run that prints
+/// the summary and never posts.
 ///
 /// ```swift
 /// import Steward
@@ -24,9 +25,9 @@ import Foundation
 ///
 /// The run exits with status 0 when no finding is a failure, 1 when one
 /// is (a rule that throws counts), and 2 when Steward couldn't do its job,
-/// for example when the event isn't a pull request's. A summary that
-/// can't be posted is only a warning, unless `--fail-on-post-error` says
-/// otherwise. Options:
+/// for example when the event isn't a pull request's. A summary or review
+/// comments that can't be posted are only a warning, unless
+/// `--fail-on-post-error` says otherwise. Options:
 ///
 /// - `--base <ref>`: in a dry run, the commit the pull request would merge
 ///   into; by default the `origin` remote's default branch.
@@ -35,10 +36,11 @@ import Foundation
 ///   placeholder from the head commit.
 /// - `--report <path>`: also write the `Report` there, as JSON.
 /// - `--fail-on-post-error`: exit with status 2 when posting the summary
-///   fails, instead of only warning.
+///   or the review comments fails, instead of only warning.
 /// - `--summary-author <login>`: the account the token posts as, whose
-///   summary comments are this run's to update; by default
-///   `github-actions[bot]`, the account of a workflow's `GITHUB_TOKEN`.
+///   summary comments and review comments are this run's to update; by
+///   default `github-actions[bot]`, the account of a workflow's
+///   `GITHUB_TOKEN`.
 public protocol Dangerfile {
     /// The rules, in the order they run and their findings are shown.
     @RuleBuilder static var rules: [Rule] { get }

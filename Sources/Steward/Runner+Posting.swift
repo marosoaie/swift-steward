@@ -74,9 +74,10 @@ extension Runner {
         }
     }
 
-    /// Posts the summary as the pull request's summary comment, unless the
-    /// pull request comes from a fork, and says how the run should exit
-    /// for it. A comment cut short sends readers to `elsewhere`.
+    /// Posts the summary as the pull request's summary comment, and then
+    /// the review comments its findings ask for, unless the pull request
+    /// comes from a fork, and says how the run should exit for them. A
+    /// comment cut short sends readers to `elsewhere`.
     private func post(
         _ summary: Summary,
         in context: Context,
@@ -88,9 +89,11 @@ extension Runner {
         guard !pullRequest.isFromFork else {
             // A fork's runs get a read-only token. Not a failure: the
             // findings still set the check's status and fill the job summary.
+            let asks = summary.report.findings.contains(where: \.postsReviewComment)
             log.notice("""
                 The pull request comes from \(pullRequest.head.repository), a fork, whose workflow runs get a \
-                read-only token, so Steward doesn't post the summary comment. \(elsewhere.findingsSentence)
+                read-only token, so Steward doesn't post the summary comment\(asks ? " or the review comments" : ""). \
+                \(elsewhere.findingsSentence)
                 """)
             return .clean
         }
@@ -110,8 +113,9 @@ extension Runner {
                 """)
             return failed
         }
+        let host = makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor)
         let comment = StickyComment(
-            host: makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor),
+            host: host,
             pullRequest: pullRequest.number,
             headCommit: context.git.head,
             log: log,
@@ -121,11 +125,54 @@ extension Runner {
             let outcome = try await log.group("Summary comment") { () async throws(CancellationError) in
                 try await comment.post(summary, elsewhere: elsewhere)
             }
-            guard case .failed = outcome else { return .clean }
-            return failed
+            switch outcome {
+            case .failed: return failed
+            // No summary comment and no findings: either the pull request
+            // never had findings, and so has no review comments, or someone
+            // deleted the summary, and its review comments stay until a run
+            // has findings again. Not listing them spares a request on
+            // every clean pull request. And after a stale summary, a newer
+            // run posts the newer head's.
+            case .nothingToPost, .stale: return .clean
+            case .created, .updated: break
+            }
+            return try await postReviewComments(
+                summary.report.findings, through: host, in: context, options: options, log: log
+            )
         } catch {
-            log.error("The run was cancelled while posting the summary comment.")
+            log.error("The run was cancelled while posting the summary comment or the review comments.")
             return .broken
         }
+    }
+
+    /// Posts the review comments `findings` ask for, in a group of the log
+    /// when one does, and says how the run should exit for them: broken
+    /// with `--fail-on-post-error` when posting failed and a finding asks
+    /// for one.
+    private func postReviewComments(
+        _ findings: [Finding],
+        through host: any PullRequestHost,
+        in context: Context,
+        options: Options,
+        log: Log
+    ) async throws(CancellationError) -> ExitStatus {
+        let reviewComments = ReviewComments(
+            host: host,
+            pullRequest: context.pullRequest.number,
+            headCommit: context.git.head,
+            summaryAuthor: options.summaryAuthor,
+            log: log,
+            sleep: sleep
+        )
+        let post = { () async throws(CancellationError) in
+            try await reviewComments.post(findings, on: context.git.changedLineNumbers)
+        }
+        // A run whose findings ask for none only clears up after earlier
+        // runs, so a Dangerfile that never opts in shows no more of review
+        // comments than what it deletes, and can't fail for them.
+        let asking = findings.contains(where: \.postsReviewComment)
+        let outcome = asking ? try await log.group("Review comments", post) : try await post()
+        guard case .failed = outcome, asking, options.failsOnPostError else { return .clean }
+        return .broken
     }
 }

@@ -195,7 +195,10 @@ The choices, made in step 3.5:
   no text of its own, each comment on the head's side of its line), so
   the pull request's people get one notification. GitHub refuses the
   whole review when any line isn't in the diff, with a 422 whose
-  `errors` says "Line could not be resolved", and posts nothing. A review
+  `errors` says "Line could not be resolved" ("Path could not be
+  resolved" for a file the diff doesn't show), and posts nothing. It
+  returns a `PullRequestReview`: the review's page, and the login that
+  posted it, which Steward compares with `summaryAuthor`. A review
   with no comments is refused before sending: GitHub can't delete a
   submitted review, only its comments, so an empty one would stay on the
   pull request for good. Deleting a review's last comment removes the

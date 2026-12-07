@@ -44,13 +44,24 @@ public struct Finding: Sendable, Hashable, Codable {
     /// The name of the rule that returned the finding. The runner sets it,
     /// replacing whatever a rule put there.
     public var rule: String?
+    /// Whether the finding asks for a review comment, nil for no, so a
+    /// report leaves the key out unless it does: what
+    /// `Finding+ReviewComment.swift` reads and sets.
+    var reviewComment: Bool?
 
     /// Creates a finding from its parts.
-    public init(kind: Kind, text: String, location: Location? = nil, rule: String? = nil) {
+    public init(
+        kind: Kind,
+        text: String,
+        location: Location? = nil,
+        rule: String? = nil,
+        postsReviewComment: Bool = false
+    ) {
         self.kind = kind
         self.text = text
         self.location = location
         self.rule = rule
+        self.postsReviewComment = postsReviewComment
     }
 
     /// A finding that fails the check, as danger-swift's `fail`.
@@ -76,11 +87,27 @@ public struct Finding: Sendable, Hashable, Codable {
         Finding(kind: .markdown, text: text, location: location)
     }
 
+    /// Reads a finding from a report's JSON, where a `review_comment` of
+    /// false means what a missing one does.
+    public init(from decoder: any Decoder) throws {
+        // By hand only for that: decoded as is, the false would make the
+        // finding unequal to the same one without the key.
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            kind: try container.decode(Kind.self, forKey: .kind),
+            text: try container.decode(String.self, forKey: .text),
+            location: try container.decodeIfPresent(Location.self, forKey: .location),
+            rule: try container.decodeIfPresent(String.self, forKey: .rule),
+            postsReviewComment: try container.decodeIfPresent(Bool.self, forKey: .reviewComment) ?? false
+        )
+    }
+
     /// The report's JSON keys, a wire contract (docs/danger.md, section 4).
     enum CodingKeys: String, CodingKey {
         case kind
         case text
         case location
         case rule
+        case reviewComment = "review_comment"
     }
 }

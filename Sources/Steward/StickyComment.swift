@@ -28,7 +28,7 @@ import PullRequestHosting
 /// keeping one of them current. A comment whose
 /// creation went through but whose response was lost can be created
 /// twice; the next run deletes the duplicate.
-struct StickyComment: Sendable {
+struct StickyComment: PullRequestPosting {
     /// What posting did.
     enum Outcome: Sendable {
         /// Posted the first summary comment.
@@ -44,12 +44,6 @@ struct StickyComment: Sendable {
         /// A request failed, even after its retry when it got one.
         case failed(any Error)
     }
-
-    /// The longest pause Steward makes before a retry. A host asking for a
-    /// longer wait gets no retry.
-    static let longestPause = Duration.seconds(60)
-    /// The pause before retrying a server error or a lost connection.
-    static let shortPause = Duration.seconds(2)
 
     var host: any PullRequestHost
     var pullRequest: Int
@@ -73,11 +67,6 @@ struct StickyComment: Sendable {
         }
         logOutcome(outcome, elsewhere: elsewhere)
         return outcome
-    }
-
-    /// The head the pull request moved on to, which stops a posting.
-    private struct MovedHead: Error {
-        let head: String
     }
 
     /// The summary comment this run kept was deleted while it deleted the
@@ -151,55 +140,9 @@ struct StickyComment: Sendable {
         }
     }
 
-    /// Throws `MovedHead` when the pull request's head is no longer
-    /// `headCommit`.
-    private func checkHead() async throws {
-        let head = try await retrying { try await host.pullRequest(number: pullRequest) }.head.commit
-        guard head.lowercased() == headCommit.lowercased() else { throw MovedHead(head: head) }
-    }
-
     private func isListed(_ comment: SummaryComment) async throws -> Bool {
         try await retrying { try await host.summaryComments(onPullRequest: pullRequest) }
             .contains { $0.id == comment.id }
-    }
-
-    /// Runs `request`, and once more after a pause when it fails in a way
-    /// waiting can fix, once `check` has passed after the pause.
-    private func retrying<Value>(
-        checking check: () async throws -> Void = {},
-        _ request: () async throws -> Value
-    ) async throws -> Value {
-        do {
-            return try await request()
-        } catch let error as PullRequestHostError {
-            guard let pause = Self.pause(before: error) else { throw error }
-            log.write("\(error). Trying again in \(Self.seconds(pause)).")
-            try await sleep(pause)
-            try await check()
-            return try await request()
-        }
-    }
-
-    /// How long to wait before retrying after `error`, or nil when retrying
-    /// can't help, or the host asks for a longer wait than `longestPause`,
-    /// before which a retry would go against its wishes.
-    ///
-    /// Rate limits wait as long as the host asks, or a minute when it
-    /// doesn't say, as GitHub asks for its secondary limits; server errors
-    /// and lost connections wait `shortPause`.
-    static func pause(before error: PullRequestHostError) -> Duration? {
-        let pause: Duration
-        switch error.kind {
-        case .rateLimited: pause = error.retryAfter ?? longestPause
-        case .serverError, .network: pause = error.retryAfter ?? shortPause
-        case .notFound, .unauthorized, .forbidden, .rejected, .unexpectedStatus, .malformedResponse: return nil
-        }
-        return pause <= longestPause ? pause : nil
-    }
-
-    private static func seconds(_ duration: Duration) -> String {
-        let seconds = duration.components.seconds + (duration.components.attoseconds > 0 ? 1 : 0)
-        return seconds == 1 ? "1 second" : "\(seconds) seconds"
     }
 
     /// Logs what posting did: a failure as a warning.
@@ -230,43 +173,6 @@ struct StickyComment: Sendable {
     /// when there's one, and where the findings are instead: the log, and
     /// `elsewhere`.
     static func warning(for error: any Error, elsewhere: Summary.Elsewhere) -> String {
-        let hostError = error as? PullRequestHostError
-        let asksTooLong = hostError?.retryAfter.map { $0 > longestPause } == true
-        let advice: String? = switch hostError?.kind {
-        case .forbidden?:
-            """
-            The token needs permission to comment: give the job `pull-requests: write` under `permissions:`. \
-            Dependabot's pull requests always get a read-only token, so skip Steward on them.
-            """
-        case .unauthorized?:
-            "Check the token in GITHUB_TOKEN."
-        case .rateLimited? where asksTooLong, .serverError? where asksTooLong:
-            hostError?.retryAfter.map {
-                "GitHub asks to wait \(seconds($0)) before trying again, longer than Steward waits."
-            }
-        default:
-            nil
-        }
-        let failure = "Couldn't post the summary comment: \(String(errorDescription: error))."
-        return [failure, advice, elsewhere.findingsSentence]
-            .compactMap(\.self)
-            .joined(separator: " ")
-    }
-}
-
-private extension Sequence {
-    /// Combines `initial` with each element in turn through `next`,
-    /// waiting for each to finish.
-    func asyncReduce<Result>(
-        _ initial: Result,
-        _ next: (Result, Element) async throws -> Result
-    ) async rethrows -> Result {
-        // Imperative: `reduce` takes no async closure, and the requests
-        // must go one at a time.
-        var result = initial
-        for element in self {
-            result = try await next(result, element)
-        }
-        return result
+        warning("Couldn't post the summary comment", for: error, then: elsewhere.findingsSentence)
     }
 }

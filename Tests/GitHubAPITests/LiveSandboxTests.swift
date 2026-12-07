@@ -151,7 +151,7 @@ struct LiveSandboxTests {
             commit: pull.head.commit,
             comments: [.init(path: path, line: line, body: first)]
         )
-        #expect(review.hasPrefix("\(pull.webURL)#pullrequestreview-"), "\(review)")
+        #expect(review.webURL.hasPrefix("\(pull.webURL)#pullrequestreview-"), "\(review)")
         let created = try #require(try await host("listed").reviewComments(onPullRequest: sandbox.pullRequest).only)
         #expect(created.path == path)
         #expect(created.line == line)

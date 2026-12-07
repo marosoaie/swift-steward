@@ -31,7 +31,7 @@ public struct Rule: Sendable {
         get {
             { [self] context in
                 guard try applies(to: context) else { return [] }
-                return try await check(context, .discarding)
+                return try await check(context, .discarding).map(withReviewCommentOptIn)
             }
         }
         set { check = { context, _ in try await newValue(context) } }
@@ -44,6 +44,11 @@ public struct Rule: Sendable {
     /// The conditions of the groups around the rule, outermost first, kept
     /// apart from `check` so that replacing it keeps them.
     var conditions: [Condition] = []
+
+    /// Whether each of the rule's findings asks for a review comment, kept
+    /// apart from `check` so that replacing it keeps it: what
+    /// `Finding+ReviewComment.swift` reads and sets.
+    var reviewComments = false
 
     /// Creates a rule from its name and its check.
     public init(_ name: String, evaluate: @escaping @Sendable (Context) async throws -> [Finding]) {

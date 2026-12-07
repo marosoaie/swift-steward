@@ -12,11 +12,11 @@ struct Options: Sendable, Equatable {
     var pullRequest: Int?
     /// `--report`: where to also write the report, as JSON.
     var reportPath: String?
-    /// `--fail-on-post-error`: whether a failure to post the summary makes
-    /// the run exit with status 2.
+    /// `--fail-on-post-error`: whether a failure to post the summary or
+    /// the review comments makes the run exit with status 2.
     var failsOnPostError = false
     /// `--summary-author`: the login the token posts as, whose summary
-    /// comments are the run's to update.
+    /// comments and review comments are the run's to update.
     var summaryAuthor = "github-actions[bot]"
     /// `--help` or `-h`.
     var showsHelp = false
@@ -82,7 +82,8 @@ struct Options: Sendable, Equatable {
 
         Checks a pull request with this Dangerfile's rules. In a GitHub Actions pull_request \
         workflow (GITHUB_ACTIONS=true), the pull request comes from the event, and the summary \
-        is posted as a comment with GITHUB_TOKEN, unless the pull request comes from a fork. \
+        is posted as a comment with GITHUB_TOKEN, with review comments for the findings that ask \
+        for them, unless the pull request comes from a fork. \
         Anywhere else it's a dry run over the git checkout around the current directory: it \
         prints the summary and never posts.
 
@@ -93,17 +94,18 @@ struct Options: Sendable, Equatable {
         GITHUB_TOKEN when it's set, instead of a placeholder built from the head commit. The \
         repository is GITHUB_REPOSITORY, or else the origin remote's.
           --report <path>          Also write the report there, as JSON.
-          --fail-on-post-error     Exit with status 2 when posting the summary fails.
-          --summary-author <login> The account GITHUB_TOKEN posts as, whose summary comments \
-        this run updates. Default: github-actions[bot], a workflow token's account; for a \
-        personal access token or a GitHub App's token, that account's login.
+          --fail-on-post-error     Exit with status 2 when posting the summary or the review \
+        comments fails.
+          --summary-author <login> The account GITHUB_TOKEN posts as, whose summary comments and \
+        review comments this run updates. Default: github-actions[bot], a workflow token's \
+        account; for a personal access token or a GitHub App's token, that account's login.
           -h, --help               Show this help.
 
         EXIT STATUS:
           0  No failures.
           1  At least one failure, a rule that threw included.
           2  Steward couldn't do its job, such as building the pull request's context, or, \
-        with --fail-on-post-error, posting the summary.
+        with --fail-on-post-error, posting the summary or the review comments.
 
         """
     }

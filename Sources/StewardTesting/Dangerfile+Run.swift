@@ -4,10 +4,11 @@ extension Dangerfile {
     ///
     /// Everything after the context is a real run's: the rules in order, a
     /// rule that throws turned into a failure, the report, the summary,
-    /// the log, and in `.actions` mode the job summary and the summary
-    /// comment, cut to the host's size. The run has no options and no
-    /// environment: it writes no report file, its summary links to no
-    /// workflow run, and its token goes nowhere but `host`.
+    /// the log, and in `.actions` mode the job summary, the summary
+    /// comment, cut to the host's size, and the review comments the
+    /// findings ask for. The run has no options and no environment: it
+    /// writes no report file, its summary links to no workflow run, and
+    /// its token goes nowhere but `host`.
     ///
     /// In a dry run (`context.run.mode = .dryRun`) it prints the summary
     /// and sends `host` nothing.

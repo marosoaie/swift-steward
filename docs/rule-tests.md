@@ -97,8 +97,9 @@ struct ChangelogTests {
 }
 ```
 
-`evaluate(_:)` returns the rule's findings as the rule wrote them, and
-throws what the rule throws. In a run, the runner adds the rule's name to
+`evaluate(_:)` returns the rule's findings as the rule wrote them, each
+asking for a review comment when the rule does, and throws what the rule
+throws. In a run, the runner adds the rule's name to
 each finding and turns a thrown error into a failure.
 
 ## A rule in a group
@@ -144,6 +145,25 @@ group around it holds. Where one doesn't, `evaluate(_:)` returns no
 findings, as the run would; `applies(to:)` tells that from a pass. Both
 throw what a group's condition throws, such as the error for a malformed
 pattern. Setting `evaluate` replaces the check and keeps the groups.
+
+## Review comments
+
+A finding that asks for a review comment on its line
+([danger.md, section 9](danger.md#9-review-comments-step-54)) compares
+as one that asks:
+
+```swift
+#expect(findings == [
+    .warning("Start with the licence header.", at: Location(path: "Sources/App.swift", line: 1))
+        .postingReviewComment(),
+])
+```
+
+A rule's `postingReviewComments()` reaches its findings through
+`evaluate(_:)` the same way, and the rule's `postsReviewComments` says
+it asks; a list of rules, a group's say, opts each in with the same
+call. Which of them a run posts, those at lines the pull request adds
+or rewrites and at most 25, is a test of the whole Dangerfile (below).
 
 ## A rule that reads files
 
@@ -287,7 +307,8 @@ context.localRepository = FailingFiles()
 built its context, and returns a `RunOutcome`: the exit status, the
 report, the summary, and the log. Everything after the context is a real
 run's: the rules in order, a thrown error as a failure, the report, the
-summary cut to the host's size, the job summary, and the sticky comment.
+summary cut to the host's size, the job summary, the sticky comment,
+and the review comments.
 
 With the rule test's diff as `static let sourcesOnly` in
 `ChangelogTests`:
@@ -313,6 +334,14 @@ func wholeRun() async throws {
   run made, in order.
 - `push(_:)` moves the pull request's head, so a run for the old head
   stops before writing.
+- `reviewComments:` seeds Steward's review comments from earlier runs,
+  and `reviewComments` is what the pull request shows afterwards. With
+  `reviewableLineNumbers:`, such as the context's
+  `git.changedLineNumbers`, the host refuses a review with a comment on
+  any other line, as GitHub does; without, it takes any line.
+  `push(_:reviewableLineNumbers:)` moves the head to a diff with those
+  lines, and a review comment on a line it doesn't hold becomes
+  outdated, with no line, as on GitHub, for the next run to delete.
 - By default it takes as much as a GitHub comment holds, so the run cuts
   the summary where it would on GitHub; `maximumSummarySize:` sets
   another limit. A longer comment is refused, as GitHub refuses it.

@@ -1,0 +1,139 @@
+import Foundation
+@testable import Steward
+import Testing
+
+/// Whole CI runs whose findings ask for review comments, in-process, over
+/// `PullRequestFixture` and `FakeGitHub`.
+@Suite("A CI run's review comments")
+struct RunnerReviewCommentTests {
+    static let marker = RunnerPostingTests.marker
+    static let list = RunnerPostingTests.list
+    static let read = RunnerPostingTests.read
+    static let listReviewComments = RunnerPostingTests.listReviewComments
+    static let review = "POST /repos/marosoaie/swift-steward/pulls/21/reviews"
+
+    /// A warning on a line the fixture's pull request rewrites, and one on
+    /// a line it doesn't, both asking for a review comment through their
+    /// rule.
+    static let inline = [Rule("Inline") { _ in [
+        .warning("Here", at: Location(path: "a.swift", line: 10)),
+        .warning("Not here", at: Location(path: "a.swift", line: 11)),
+    ] }.postingReviewComments()]
+
+    @Test("a run posts review comments after the summary, and a run without the findings deletes them")
+    func postAndDelete() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head)
+        let first = try await RunnerTests.run(Self.inline, ["--report", "report.json"], on: fixture, github: github)
+        #expect(first.status == .clean)
+        #expect(first.requests == [
+            Self.list, Self.read, RunnerPostingTests.create, Self.listReviewComments, Self.read, Self.review,
+        ])
+        #expect(await github.reviewComments == [FakeGitHub.ReviewComment(
+            id: 1_002, path: "a.swift", line: 10, body: Self.marker + ":warning: Here", login: "github-actions[bot]"
+        )])
+        #expect(first.log.contains("""
+            ::group::Review comments
+            No review comment for 1 finding that asks for one: 1 not at a line the pull request adds or rewrites.
+            Review comments: posted 1 in https://github.com/marosoaie/swift-steward/pull/21#pullrequestreview-1003.
+            ::endgroup::
+
+            """))
+        #expect(first.report?.findings.allSatisfy(\.postsReviewComment) == true)
+
+        let second = try await RunnerTests.run([], on: fixture, github: github)
+        #expect(second.status == .clean)
+        #expect(second.requests.dropFirst(first.requests.count) == [
+            Self.list, Self.read, RunnerPostingTests.edit, Self.listReviewComments, Self.read,
+            "DELETE /repos/marosoaie/swift-steward/pulls/comments/1002",
+        ])
+        #expect(await github.reviewComments.isEmpty)
+        #expect(second.log.contains("::endgroup::\nReview comments: deleted 1.\n"))
+        #expect(!second.log.contains("::group::Review comments"))
+    }
+
+    @Test("review comments that can't be posted warn, and fail the run only with --fail-on-post-error",
+          arguments: [false, true])
+    func unposted(failsOnPostError: Bool) async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head)
+        await github.fail("pulls/create-review", with: .status(403, message: "Resource not accessible by integration"))
+        let outcome = try await RunnerTests.run(
+            Self.inline,
+            failsOnPostError ? ["--fail-on-post-error"] : [],
+            on: fixture,
+            github: github
+        )
+        #expect(outcome.status == (failsOnPostError ? .broken : .clean))
+        #expect(outcome.comments.count == 1)
+        #expect(await github.reviewComments.isEmpty)
+        #expect(outcome.log.contains("""
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (forbidden): \
+            HTTP 403
+            """))
+    }
+
+    @Test("a run whose findings ask for no review comment neither warns nor fails when it can't list them")
+    func cleanUpFails() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head)
+        let badGateway = FakeGitHub.Failure.status(502, message: "Bad Gateway")
+        await github.fail("pulls/list-review-comments", with: badGateway, badGateway)
+        let outcome = try await RunnerTests.run(
+            RunnerPostingTests.passing,
+            ["--fail-on-post-error"],
+            on: fixture,
+            github: github
+        )
+        #expect(outcome.status == .clean)
+        #expect(outcome.comments.count == 1)
+        #expect(outcome.log.contains("""
+            Couldn't clear up the review comments of earlier runs: pulls/list-review-comments failed \
+            (serverError): HTTP 502
+            """))
+        #expect(!outcome.log.contains("::warning"))
+    }
+
+    @Test("a run cancelled while it pauses to retry a review comment's request exits 2, after the summary")
+    func cancelled() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head)
+        await github.fail("pulls/list-review-comments", with: .status(502, message: "Bad Gateway"))
+        let outcome = try await RunnerTests.run(
+            Self.inline,
+            on: fixture,
+            github: github,
+            sleep: { _ in throw CancellationError() }
+        )
+        #expect(outcome.status == .broken)
+        #expect(outcome.comments.count == 1)
+        #expect(await github.reviewComments.isEmpty)
+        #expect(outcome.log.contains(
+            "::error title=Steward::The run was cancelled while posting the summary comment or the review comments."
+        ))
+    }
+
+    @Test("a pull request from a fork gets no review comment, and its run sends no request")
+    func fork() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let environment = try RunnerTests.environment(for: fixture)
+        try EventPayload.recorded("pull-request-event.opened")
+            .setting(base: fixture.base, head: fixture.head)
+            .repository("contributor/swift-steward", of: "head")
+            .write(to: fixture.repository.eventURL)
+        let github = FakeGitHub(head: fixture.head)
+        let outcome = try await RunnerTests.run(Self.inline, on: fixture, environment: environment, github: github)
+        #expect(outcome.status == .clean)
+        #expect(outcome.requests.isEmpty)
+        #expect(outcome.log.contains("""
+            a fork, whose workflow runs get a read-only token, so Steward doesn't post the summary comment or the \
+            review comments.
+            """))
+        #expect(!outcome.log.contains("Review comments"))
+    }
+}
