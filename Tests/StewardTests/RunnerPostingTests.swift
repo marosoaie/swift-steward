@@ -15,6 +15,7 @@ struct RunnerPostingTests {
     static let read = "GET /repos/marosoaie/swift-steward/pulls/21"
     static let create = "POST /repos/marosoaie/swift-steward/issues/21/comments"
     static let edit = "PATCH /repos/marosoaie/swift-steward/issues/comments/1001"
+    static let listReviewComments = "GET /repos/marosoaie/swift-steward/pulls/21/comments?per_page=100&page=1"
     static let commentURL = "https://github.com/marosoaie/swift-steward/pull/21#issuecomment-1001"
 
     /// A rule with `count` warnings, each with its own location, of about
@@ -39,6 +40,9 @@ struct RunnerPostingTests {
             ::group::Summary comment
             Posted the summary comment: \(Self.commentURL)
             ::endgroup::
+            ::group::Review comments
+            No review comments to post, and none to delete.
+            ::endgroup::
 
             """))
 
@@ -53,8 +57,8 @@ struct RunnerPostingTests {
         let allClear = "\(Self.marker)**No findings** on \(fixture.head.prefix(7))"
         #expect(third.comments.first?.body.hasPrefix(allClear) == true)
         #expect(third.log.contains("::group::Summary comment\nUpdated the summary comment: \(Self.commentURL)\n"))
-        let update = [Self.list, Self.read, Self.edit]
-        #expect(third.requests == [Self.list, Self.read, Self.create] + update + update)
+        let update = [Self.list, Self.read, Self.edit, Self.listReviewComments]
+        #expect(third.requests == [Self.list, Self.read, Self.create, Self.listReviewComments] + update + update)
     }
 
     @Test("the fixture Dangerfile's rules, run through the runner, post exactly their job summary")
@@ -66,7 +70,7 @@ struct RunnerPostingTests {
         let report = try #require(outcome.report)
         #expect(report.findings.count > 3)
         #expect(outcome.status == (report.hasFailures ? .failures : .clean))
-        #expect(outcome.requests == [Self.list, Self.read, Self.create])
+        #expect(outcome.requests == [Self.list, Self.read, Self.create, Self.listReviewComments])
         let comment = FakeGitHub.Comment(id: 1_001, body: Self.marker + summary, login: "github-actions[bot]")
         #expect(outcome.comments == [comment])
         // Posting warned of nothing: the log's only commands of either
@@ -192,7 +196,9 @@ struct RunnerPostingTests {
             on: fixture,
             github: github
         )
-        #expect(outcome.requests.last == "PATCH /repos/marosoaie/swift-steward/issues/comments/\(own)")
+        #expect(outcome.requests.suffix(2) == [
+            "PATCH /repos/marosoaie/swift-steward/issues/comments/\(own)", Self.listReviewComments,
+        ])
         #expect(outcome.comments.map(\.body) == [
             Self.marker + "The workflow token's", Self.marker + (outcome.jobSummary ?? ""),
         ])

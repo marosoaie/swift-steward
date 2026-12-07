@@ -7,10 +7,11 @@ import OpenAPIRuntime
 import Testing
 
 /// One pull request on a GitHub that lives in memory, served as the REST
-/// API serves it to `GitHubHost`: `pulls/get`, and its comments, listed a
-/// page at a time with a `link` header, created, updated, and deleted. It
-/// records every request, and answers with a failure instead when one is
-/// queued for the operation.
+/// API serves it to `GitHubHost`: `pulls/get`, and its comments and review
+/// comments, listed a page at a time with a `link` header, created,
+/// updated, and deleted. It records every request, and answers with a
+/// failure instead when one is queued for the operation. It doesn't know
+/// the diff, so it takes a review comment on any line.
 ///
 /// Any other request, or one without the token, fails the test.
 actor FakeGitHub: ClientTransport {
@@ -21,6 +22,31 @@ actor FakeGitHub: ClientTransport {
         var login: String
     }
 
+    /// A review comment on the pull request; `line` is nil once GitHub no
+    /// longer shows it on a line.
+    struct ReviewComment: Sendable, Equatable {
+        var id: Int64
+        var path: String
+        var line: Int?
+        var body: String
+        var login: String
+    }
+
+    /// What a request to create a review asks for.
+    struct Review: Sendable, Equatable {
+        var commit: String
+        var event: String
+        var comments: [ReviewDraft]
+    }
+
+    /// A comment a review asks to post.
+    struct ReviewDraft: Sendable, Equatable {
+        var path: String
+        var line: Int
+        var side: String
+        var body: String
+    }
+
     /// A request as it arrived.
     struct Request: Sendable, Equatable, CustomStringConvertible {
         var method: String
@@ -28,6 +54,8 @@ actor FakeGitHub: ClientTransport {
         var path: String
         /// The comment text it sends, for create and update.
         var text: String?
+        /// What it asks for, for a review.
+        var review: Review?
 
         var description: String {
             "\(method) \(path)"
@@ -55,14 +83,22 @@ actor FakeGitHub: ClientTransport {
     let login: String
     private(set) var head: String
     private(set) var comments: [Comment]
+    private(set) var reviewComments: [ReviewComment]
     private(set) var requests: [Request] = []
     private var failures: [String: [Failure]] = [:]
     private var nextID: Int64 = 1_000
 
-    init(number: Int = 21, head: String, comments: [Comment] = [], login: String = "github-actions[bot]") {
+    init(
+        number: Int = 21,
+        head: String,
+        comments: [Comment] = [],
+        reviewComments: [ReviewComment] = [],
+        login: String = "github-actions[bot]"
+    ) {
         self.number = number
         self.head = head
         self.comments = comments
+        self.reviewComments = reviewComments
         self.login = login
     }
 
@@ -102,9 +138,11 @@ actor FakeGitHub: ClientTransport {
         operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let data = if let body { try await Data(collecting: body, upTo: 1 << 22) } else { Data() }
-        let text = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["body"] as? String
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let text = object?["body"] as? String
+        let review = object.flatMap(Self.review)
         let path = request.path ?? ""
-        requests.append(Request(method: request.method.rawValue, path: path, text: text))
+        requests.append(Request(method: request.method.rawValue, path: path, text: text, review: review))
         #expect(baseURL.absoluteString == "https://api.github.com")
         #expect(request.headerFields[.authorization] == "Bearer \(Self.token)")
 
@@ -118,23 +156,25 @@ actor FakeGitHub: ClientTransport {
             case .network:
                 throw URLError(.networkConnectionLost)
             case .lostResponse:
-                _ = try answer(request.method, URLComponents(string: path), text: text)
+                _ = try answer(request.method, URLComponents(string: path), text: text, review: review)
                 throw URLError(.networkConnectionLost)
             }
         }
-        return try answer(request.method, URLComponents(string: path), text: text)
+        return try answer(request.method, URLComponents(string: path), text: text, review: review)
     }
 
     private func answer(
         _ method: HTTPRequest.Method,
         _ components: URLComponents?,
-        text: String?
+        text: String?,
+        review: Review?
     ) throws -> (HTTPResponse, HTTPBody?) {
         let repositoryPath = "/repos/\(Self.owner)/\(Self.repository)/"
         let path = components?.path ?? ""
         guard path.hasPrefix(repositoryPath) else { return unexpected(method, path) }
         let route = String(path.dropFirst(repositoryPath.count))
         let commentPrefix = "issues/comments/"
+        let reviewCommentPrefix = "pulls/comments/"
         let query = Dictionary(
             (components?.queryItems ?? []).map { ($0.name, $0.value ?? "") },
             uniquingKeysWith: { _, last in last }
@@ -143,32 +183,54 @@ actor FakeGitHub: ClientTransport {
         case (.get, "pulls/\(number)"):
             return try Self.json(status: 200, try pullRequest())
         case (.get, "issues/\(number)/comments"):
-            let perPage = Int(query["per_page"] ?? "") ?? 30
-            let page = Int(query["page"] ?? "") ?? 1
-            let start = min(comments.count, (page - 1) * perPage)
-            let slice = comments[start..<min(comments.count, start + perPage)]
-            let next = "https://api.github.com/repositories/1/issues/\(number)/comments?per_page=\(perPage)&page=\(page + 1)"
-            let link = start + perPage < comments.count ? #"<\#(next)>; rel="next""# : nil
-            return try Self.json(status: 200, try slice.map(Self.object), headers: link.map { ["link": $0] } ?? [:])
+            return try Self.page(of: try comments.map(Self.object), at: route, query: query)
+        case (.get, "pulls/\(number)/comments"):
+            return try Self.page(of: try reviewComments.map(Self.object), at: route, query: query)
+        case (.post, "pulls/\(number)/reviews"):
+            return try createReview(review)
+        case (.patch, _) where route.hasPrefix(reviewCommentPrefix),
+             (.delete, _) where route.hasPrefix(reviewCommentPrefix):
+            let id = Int64(route.dropFirst(reviewCommentPrefix.count))
+            let index = reviewComments.firstIndex { $0.id == id }
+            return try Self.change(method, &reviewComments, at: index, editing: { $0.body = text ?? "" },
+                                   object: Self.object)
         case (.post, "issues/\(number)/comments"):
             let comment = Comment(id: nextID + 1, body: text ?? "", login: login)
             nextID += 1
             comments.append(comment)
             return try Self.json(status: 201, try Self.object(comment))
         case (.patch, _) where route.hasPrefix(commentPrefix), (.delete, _) where route.hasPrefix(commentPrefix):
-            guard let id = Int64(route.dropFirst(commentPrefix.count)) else { return unexpected(method, path) }
-            guard let index = comments.firstIndex(where: { $0.id == id }) else {
-                return try Self.json(status: 404, Self.error("Not Found", status: 404))
-            }
-            if method == .delete {
-                comments.remove(at: index)
-                return (HTTPResponse(status: .noContent), nil)
-            }
-            comments[index].body = text ?? ""
-            return try Self.json(status: 200, try Self.object(comments[index]))
+            let id = Int64(route.dropFirst(commentPrefix.count))
+            let index = comments.firstIndex { $0.id == id }
+            return try Self.change(method, &comments, at: index, editing: { $0.body = text ?? "" },
+                                   object: Self.object)
         default:
             return unexpected(method, path)
         }
+    }
+
+    /// Posts a review's comments, or refuses it, as GitHub does, when it
+    /// has none.
+    private func createReview(_ review: Review?) throws -> (HTTPResponse, HTTPBody?) {
+        guard let review, !review.comments.isEmpty else {
+            return try Self.json(status: 422, Self.error("Unprocessable Entity", status: 422))
+        }
+        reviewComments += review.comments.enumerated().map { offset, comment in
+            ReviewComment(id: nextID + 1 + Int64(offset), path: comment.path, line: comment.line,
+                          body: comment.body, login: login)
+        }
+        nextID += Int64(review.comments.count) + 1
+        let url = try #require(Bundle.module.url(forResource: "review", withExtension: "json",
+                                                 subdirectory: "Fixtures/comments"))
+        var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var user = try #require(object["user"] as? [String: Any])
+        user["login"] = login
+        object["user"] = user
+        object["id"] = nextID
+        object["commit_id"] = review.commit
+        let page = "https://github.com/\(Self.owner)/\(Self.repository)/pull/\(number)"
+        object["html_url"] = "\(page)#pullrequestreview-\(nextID)"
+        return try Self.json(status: 200, object)
     }
 
     private func unexpected(_ method: HTTPRequest.Method, _ path: String) -> (HTTPResponse, HTTPBody?) {
@@ -191,6 +253,62 @@ actor FakeGitHub: ClientTransport {
         object["number"] = number
         return object
     }
+}
+
+extension FakeGitHub {
+    /// Updates or deletes the comment at `index` of `comments`, as a PATCH
+    /// or DELETE of `issues/comments/{id}` or `pulls/comments/{id}` does,
+    /// or answers 404 when there's none.
+    private static func change<Item>(
+        _ method: HTTPRequest.Method,
+        _ comments: inout [Item],
+        at index: Int?,
+        editing edit: (inout Item) -> Void,
+        object: (Item) throws -> [String: Any]
+    ) throws -> (HTTPResponse, HTTPBody?) {
+        guard let index else { return try json(status: 404, error("Not Found", status: 404)) }
+        if method == .delete {
+            comments.remove(at: index)
+            return (HTTPResponse(status: .noContent), nil)
+        }
+        edit(&comments[index])
+        return try json(status: 200, try object(comments[index]))
+    }
+
+    /// The review a request body asks for, if it's one.
+    private static func review(_ object: [String: Any]) -> Review? {
+        guard let commit = object["commit_id"] as? String,
+              let comments = object["comments"] as? [[String: Any]]
+        else { return nil }
+        return Review(
+            commit: commit,
+            event: object["event"] as? String ?? "",
+            comments: comments.map { comment in
+                ReviewDraft(
+                    path: comment["path"] as? String ?? "",
+                    line: comment["line"] as? Int ?? 0,
+                    side: comment["side"] as? String ?? "",
+                    body: comment["body"] as? String ?? ""
+                )
+            }
+        )
+    }
+
+    /// One page of `objects`, which `route` lists, as the query asks for
+    /// it, with a `link` header naming the next one when there is one.
+    private static func page(
+        of objects: [[String: Any]],
+        at route: String,
+        query: [String: String]
+    ) throws -> (HTTPResponse, HTTPBody?) {
+        let perPage = Int(query["per_page"] ?? "") ?? 30
+        let page = Int(query["page"] ?? "") ?? 1
+        let start = min(objects.count, (page - 1) * perPage)
+        let slice = objects[start..<min(objects.count, start + perPage)]
+        let next = "https://api.github.com/repositories/1/\(route)?per_page=\(perPage)&page=\(page + 1)"
+        let link = start + perPage < objects.count ? #"<\#(next)>; rel="next""# : nil
+        return try json(status: 200, Array(slice), headers: link.map { ["link": $0] } ?? [:])
+    }
 
     /// A comment as GitHub sends it: the recorded comment by
     /// github-actions[bot], with this one's id, text, and author.
@@ -207,6 +325,26 @@ actor FakeGitHub: ClientTransport {
         object["id"] = comment.id
         object["body"] = comment.body
         object["html_url"] = "https://github.com/\(owner)/\(repository)/pull/21#issuecomment-\(comment.id)"
+        return object
+    }
+
+    /// A review comment as GitHub sends it: the recorded one, with this
+    /// one's id, place, text, and author.
+    static func object(_ comment: ReviewComment) throws -> [String: Any] {
+        let url = try #require(Bundle.module.url(
+            forResource: "review-comment",
+            withExtension: "json",
+            subdirectory: "Fixtures/comments"
+        ))
+        var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var user = try #require(object["user"] as? [String: Any])
+        user["login"] = comment.login
+        object["user"] = user
+        object["id"] = comment.id
+        object["path"] = comment.path
+        object["line"] = comment.line ?? NSNull()
+        object["body"] = comment.body
+        object["html_url"] = "https://github.com/\(owner)/\(repository)/pull/21#discussion_r\(comment.id)"
         return object
     }
 

@@ -44,13 +44,24 @@ public struct Finding: Sendable, Hashable, Codable {
     /// The name of the rule that returned the finding. The runner sets it,
     /// replacing whatever a rule put there.
     public var rule: String?
+    /// Whether the finding asks for a review comment, nil for no, so a
+    /// report leaves the key out unless it does: what
+    /// `Finding+ReviewComment.swift` reads and sets.
+    var reviewComment: Bool?
 
     /// Creates a finding from its parts.
-    public init(kind: Kind, text: String, location: Location? = nil, rule: String? = nil) {
+    public init(
+        kind: Kind,
+        text: String,
+        location: Location? = nil,
+        rule: String? = nil,
+        postsReviewComment: Bool = false
+    ) {
         self.kind = kind
         self.text = text
         self.location = location
         self.rule = rule
+        self.postsReviewComment = postsReviewComment
     }
 
     /// A finding that fails the check, as danger-swift's `fail`.
@@ -82,5 +93,6 @@ public struct Finding: Sendable, Hashable, Codable {
         case text
         case location
         case rule
+        case reviewComment = "review_comment"
     }
 }

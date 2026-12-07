@@ -11,8 +11,9 @@ import GitHubAPI
 /// deletion of one as `false`.
 /// Another pull request's number gets `.notFound`, as on GitHub. Comments
 /// it posts are by `github-actions[bot]`, with ids counting up from 1, or
-/// from above the review comments it starts with. It doesn't know the
-/// diff, so unlike GitHub it takes a review comment on any line.
+/// from above the review comments it starts with. Given the lines the
+/// diff shows, it refuses a whole review for one comment on another line,
+/// as GitHub does; without them, it takes a review comment on any line.
 ///
 /// ```swift
 /// let host = FakePullRequestHost(pullRequest: context.pullRequest)
@@ -60,6 +61,9 @@ public actor FakePullRequestHost: PullRequestHost {
     public private(set) var comments: [SummaryComment]
     /// The review comments on the pull request, oldest first.
     public private(set) var reviewComments: [ReviewComment]
+    /// The lines a review comment may be on, by path, as the pull
+    /// request's diff shows them at its head; nil for any line.
+    public private(set) var reviewableLineNumbers: ChangedLineNumbers?
     /// Every request so far, in the order they came.
     public private(set) var requests: [Request] = []
     private var nextID: Int64
@@ -79,6 +83,9 @@ public actor FakePullRequestHost: PullRequestHost {
     ///   - reviewComments: Steward's review comments already on the pull
     ///     request, oldest first, as earlier runs left them; one whose
     ///     `line` is nil is outdated.
+    ///   - reviewableLineNumbers: The lines a review comment may be on, by
+    ///     path; nil, the default, for any line. A context's
+    ///     `git.changedLineNumbers` are lines a diff shows.
     ///   - maximumSummarySize: The most UTF-8 bytes a summary comment or a
     ///     review comment may have; by default what `GitHubHost` takes, so
     ///     a run cuts the summary where it would on GitHub.
@@ -86,9 +93,11 @@ public actor FakePullRequestHost: PullRequestHost {
         pullRequest: PullRequest = .fixture(),
         comments: [String] = [],
         reviewComments: [ReviewComment] = [],
+        reviewableLineNumbers: ChangedLineNumbers? = nil,
         maximumSummarySize: Int = FakePullRequestHost.gitHubMaximumSummarySize
     ) {
         self.pullRequest = pullRequest
+        self.reviewableLineNumbers = reviewableLineNumbers
         self.maximumSummarySize = maximumSummarySize
         self.comments = comments.enumerated().map { offset, body in
             Self.comment(id: Int64(offset) + 1, body: body, on: pullRequest)
@@ -100,8 +109,22 @@ public actor FakePullRequestHost: PullRequestHost {
 
     /// Moves the pull request's head to `commit`, as a push does: a run
     /// for the old head then stops before writing.
-    public func push(_ commit: String) {
+    ///
+    /// Given the lines the new head's diff shows, they replace the host's,
+    /// and each review comment on a line they don't hold becomes outdated,
+    /// with no line, as GitHub's do when a push changes their lines; the
+    /// others keep their lines.
+    public func push(_ commit: String, reviewableLineNumbers: ChangedLineNumbers? = nil) {
         pullRequest.head.commit = commit
+        guard let reviewableLineNumbers else { return }
+        self.reviewableLineNumbers = reviewableLineNumbers
+        reviewComments = reviewComments.map { comment in
+            var moved = comment
+            if let line = comment.line, !reviewableLineNumbers.contains(line: line, in: comment.path) {
+                moved.line = nil
+            }
+            return moved
+        }
     }
 
     /// The pull request, when `number` is its number.
@@ -162,8 +185,8 @@ public actor FakePullRequestHost: PullRequestHost {
     }
 
     /// Posts the comments as one review, unless there are none, one is too
-    /// long, or `number` isn't the pull request's, and returns the review's
-    /// page.
+    /// long or on a line the diff doesn't show, or `number` isn't the pull
+    /// request's, and returns the review's page.
     @discardableResult
     public func createReview(
         onPullRequest number: Int,
@@ -177,6 +200,14 @@ public actor FakePullRequestHost: PullRequestHost {
             throw PullRequestHostError(kind: .rejected, operation: operation, message: "A review needs a comment.")
         }
         try comments.forEach { try requireFitting($0.body, operation: operation) }
+        if let reviewableLineNumbers,
+           comments.contains(where: { !reviewableLineNumbers.contains(line: $0.line, in: $0.path) }) {
+            throw PullRequestHostError(
+                kind: .rejected,
+                operation: operation,
+                message: "Unprocessable Entity: Line could not be resolved"
+            )
+        }
         reviewComments += comments.enumerated().map { offset, draft in
             let id = nextReviewCommentID + Int64(offset)
             return ReviewComment(

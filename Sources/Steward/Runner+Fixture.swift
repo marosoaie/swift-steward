@@ -19,8 +19,8 @@ package struct FixtureRun: Sendable {
     /// GitHub's.
     ///
     /// Everything after the context is the real run's: the log, the
-    /// rules, the report, the summary, the job summary, and the sticky
-    /// comment. The run has no arguments and no environment of its own,
+    /// rules, the report, the summary, the job summary, the sticky
+    /// comment, and the review comments. The run has no arguments and no environment of its own,
     /// so it writes no report file and its summary doesn't link to a
     /// workflow run.
     package init(running rules: [Rule], in context: Context, postingTo host: any PullRequestHost) async {

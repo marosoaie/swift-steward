@@ -74,9 +74,10 @@ extension Runner {
         }
     }
 
-    /// Posts the summary as the pull request's summary comment, unless the
-    /// pull request comes from a fork, and says how the run should exit
-    /// for it. A comment cut short sends readers to `elsewhere`.
+    /// Posts the summary as the pull request's summary comment, and then
+    /// the review comments its findings ask for, unless the pull request
+    /// comes from a fork, and says how the run should exit for them. A
+    /// comment cut short sends readers to `elsewhere`.
     private func post(
         _ summary: Summary,
         in context: Context,
@@ -110,8 +111,9 @@ extension Runner {
                 """)
             return failed
         }
+        let host = makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor)
         let comment = StickyComment(
-            host: makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor),
+            host: host,
             pullRequest: pullRequest.number,
             headCommit: context.git.head,
             log: log,
@@ -121,11 +123,40 @@ extension Runner {
             let outcome = try await log.group("Summary comment") { () async throws(CancellationError) in
                 try await comment.post(summary, elsewhere: elsewhere)
             }
-            guard case .failed = outcome else { return .clean }
+            switch outcome {
+            case .failed: return failed
+            // A pull request that's never had findings has had no review
+            // comments either, and a newer run posts the newer head's.
+            case .nothingToPost, .stale: return .clean
+            case .created, .updated: break
+            }
+            let findings = summary.report.findings
+            guard case .failed = try await postReviewComments(findings, through: host, in: context, log: log) else {
+                return .clean
+            }
             return failed
         } catch {
-            log.error("The run was cancelled while posting the summary comment.")
+            log.error("The run was cancelled while posting the summary comment or the review comments.")
             return .broken
+        }
+    }
+
+    /// Posts the review comments `findings` ask for, in a group of the log.
+    private func postReviewComments(
+        _ findings: [Finding],
+        through host: any PullRequestHost,
+        in context: Context,
+        log: Log
+    ) async throws(CancellationError) -> ReviewComments.Outcome {
+        let reviewComments = ReviewComments(
+            host: host,
+            pullRequest: context.pullRequest.number,
+            headCommit: context.git.head,
+            log: log,
+            sleep: sleep
+        )
+        return try await log.group("Review comments") { () async throws(CancellationError) in
+            try await reviewComments.post(findings, on: context.git.changedLineNumbers)
         }
     }
 }

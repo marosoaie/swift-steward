@@ -24,7 +24,7 @@ extension Rule {
         guard !Task.isCancelled else { throw CancellationError() }
         log.write(logLine(for: findings))
         return findings.map { finding in
-            var named = finding
+            var named = withReviewCommentOptIn(finding)
             named.rule = name
             return named
         }

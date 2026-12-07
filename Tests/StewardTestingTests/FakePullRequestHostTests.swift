@@ -207,5 +207,35 @@ struct FakePullRequestHostTests {
         #expect(try await host.pullRequest(number: 1) == expected)
     }
 
+    @Test("given the diff's lines, a review with one comment off them is refused whole, as on GitHub")
+    func refusesLinesOutsideTheDiff() async throws {
+        let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["a.swift": [1, 2]]))
+        let error = await #expect(throws: PullRequestHostError.self) {
+            try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
+                Self.draft, .init(path: "a.swift", line: 3, body: "off the diff"),
+            ])
+        }
+        #expect(error?.kind == .rejected)
+        #expect(error?.message == "Unprocessable Entity: Line could not be resolved")
+        #expect(await host.reviewComments.isEmpty)
+        try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
+            Self.draft, .init(path: "a.swift", line: 2, body: "second"),
+        ])
+        #expect(await host.reviewComments.map(\.line) == [1, 2])
+    }
+
+    @Test("a push with the new diff's lines outdates the review comments off them, and keeps the others' lines")
+    func pushOutdates() async throws {
+        let host = FakePullRequestHost()
+        try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
+            Self.draft, .init(path: "a.swift", line: 2, body: "second"), .init(path: "b.swift", line: 1, body: "b"),
+        ])
+        let lines = ChangedLineNumbers(files: ["a.swift": [2]])
+        await host.push(String(repeating: "f", count: 40), reviewableLineNumbers: lines)
+        #expect(await host.reviewComments.map(\.line) == [nil, 2, nil])
+        #expect(await host.reviewableLineNumbers == lines)
+        #expect(try await host.pullRequest(number: 1).head.commit == String(repeating: "f", count: 40))
+    }
+
     static let draft = ReviewComment.Draft(path: "a.swift", line: 1, body: "first")
 }

@@ -19,6 +19,7 @@ struct DangerfileRunTests {
             .summaryComments(pullRequest: 1),
             .pullRequest(number: 1),
             .createSummaryComment(pullRequest: 1, body: outcome.summary),
+            .reviewComments(pullRequest: 1),
         ])
         #expect(outcome.log.contains("""
             Posted the summary comment: https://github.com/octocat/hello-world/pull/1#issuecomment-1
@@ -43,7 +44,9 @@ struct DangerfileRunTests {
         let outcome = await FixtureChecks.run(on: context, postingTo: host)
         #expect(await host.comments.map(\.body) == [outcome.summary])
         let id = SummaryComment.ID(rawValue: 1)
-        #expect(await host.requests.last == .updateSummaryComment(id, body: outcome.summary))
+        #expect(await host.requests.suffix(2) == [
+            .updateSummaryComment(id, body: outcome.summary), .reviewComments(pullRequest: 1),
+        ])
     }
 
     @Test("after a race, the oldest summary comment is updated and the others deleted")
@@ -54,6 +57,75 @@ struct DangerfileRunTests {
         #expect(await host.comments.map(\.id.rawValue) == [1])
         #expect(await host.comments.map(\.body) == [outcome.summary])
         #expect(outcome.log.contains("and deleted 2 duplicates"))
+    }
+
+    @Test("findings that ask for review comments get one each on the lines the diff adds, after the summary")
+    func reviewComments() async throws {
+        let context = try Context.fixture(diff: SampleDiff.mixed)
+        let host = FakePullRequestHost(
+            pullRequest: context.pullRequest,
+            reviewableLineNumbers: context.git.changedLineNumbers
+        )
+        let outcome = await Inline.run(on: context, postingTo: host)
+        #expect(outcome.exitStatus == 0)
+        let drafts = [
+            ReviewComment.Draft(path: "Sources/App.swift", line: 2, body: ":warning: Sort the imports."),
+            ReviewComment.Draft(path: "Sources/New.swift", line: 1, body: ":book: A new struct."),
+        ]
+        #expect(await host.requests == [
+            .summaryComments(pullRequest: 1),
+            .pullRequest(number: 1),
+            .createSummaryComment(pullRequest: 1, body: outcome.summary),
+            .reviewComments(pullRequest: 1),
+            .pullRequest(number: 1),
+            .createReview(pullRequest: 1, commit: context.git.head, comments: drafts),
+        ])
+        #expect(await host.reviewComments.map { ReviewComment.Draft(path: $0.path, line: $0.line ?? 0, body: $0.body) }
+            == drafts)
+        #expect(outcome.log.contains("""
+            No review comment for 1 finding that asks for one: 1 not at a line the pull request adds or rewrites.
+            Review comments: posted 2 in https://github.com/octocat/hello-world/pull/1#pullrequestreview-1.
+            """))
+    }
+
+    @Test("after a push that outdates a review comment, the next run deletes it and keeps the others")
+    func outdatedReviewComment() async throws {
+        let context = try Context.fixture(diff: SampleDiff.mixed)
+        let host = FakePullRequestHost(
+            pullRequest: context.pullRequest,
+            reviewableLineNumbers: context.git.changedLineNumbers
+        )
+        _ = await Inline.run(on: context, postingTo: host)
+        var pushed = context.pullRequest
+        pushed.head.commit = String(repeating: "5", count: 40)
+        // The import moved to the first line, so the comment on the second
+        // is outdated, and the rule's finding there no longer asks for one
+        // that can be posted.
+        let next = try Context.fixture(diff: """
+            diff --git a/Sources/App.swift b/Sources/App.swift
+            index 1111111..2222222 100644
+            --- a/Sources/App.swift
+            +++ b/Sources/App.swift
+            @@ -1,3 +1,4 @@
+            +import Logging
+             import Foundation
+            \u{20}
+             struct App {}
+            diff --git a/Sources/New.swift b/Sources/New.swift
+            new file mode 100644
+            index 0000000..4444444
+            --- /dev/null
+            +++ b/Sources/New.swift
+            @@ -0,0 +1 @@
+            +struct New {}
+
+            """, pullRequest: pushed)
+        await host.push(pushed.head.commit, reviewableLineNumbers: next.git.changedLineNumbers)
+        #expect(await host.reviewComments.map(\.line) == [nil, 1])
+        let outcome = await Inline.run(on: next, postingTo: host)
+        #expect(await host.reviewComments.map(\.path) == ["Sources/New.swift"])
+        #expect(await host.requests.last == .deleteReviewComment(ReviewComment.ID(rawValue: 1)))
+        #expect(outcome.log.contains("Review comments: deleted 1, left 1 unchanged."))
     }
 
     @Test("a failure exits with 1, and a rule that throws is a failure while the others run")

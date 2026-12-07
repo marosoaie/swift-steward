@@ -1,0 +1,64 @@
+// The opt-in for review comments, a finding's and a rule's, with every
+// public name it has in this one file.
+
+extension Finding {
+    /// Whether the run also posts the finding as a review comment on its
+    /// line (docs/danger.md, section 9).
+    ///
+    /// Only a finding at a line the pull request adds or rewrites gets
+    /// one, and only the first 25 of a run's; every finding is in the
+    /// summary and, with a location, an annotation, whether or not it
+    /// gets one. A finding also asks for one when its rule does
+    /// (`Rule.postsReviewComments`).
+    public var postsReviewComment: Bool {
+        get { reviewComment ?? false }
+        set { reviewComment = newValue ? true : nil }
+    }
+
+    /// The finding, also posted as a review comment on its line.
+    ///
+    /// ```swift
+    /// .warning("Start with the licence header.", at: Location(path: file.path, line: 1))
+    ///     .postingReviewComment()
+    /// ```
+    public func postingReviewComment() -> Finding {
+        var finding = self
+        finding.postsReviewComment = true
+        return finding
+    }
+}
+
+extension Rule {
+    /// Whether the run also posts each of the rule's findings as a review
+    /// comment on its line, whether or not the finding asks for one
+    /// (`Finding.postsReviewComment`).
+    ///
+    /// The rule's findings carry it: `evaluate` returns them asking for
+    /// one. Setting `evaluate` keeps it.
+    public var postsReviewComments: Bool {
+        get { reviewComments }
+        set { reviewComments = newValue }
+    }
+
+    /// The rule, with each of its findings also posted as a review comment
+    /// on its line.
+    ///
+    /// Works on any rule, one from another package included:
+    ///
+    /// ```swift
+    /// static var rules: [Rule] {
+    ///     Rule.diagnosticsOnChangedLines(in: [.swiftlint("swiftlint.json")])
+    ///         .postingReviewComments()
+    /// }
+    /// ```
+    public func postingReviewComments() -> Rule {
+        var rule = self
+        rule.postsReviewComments = true
+        return rule
+    }
+
+    /// `finding`, asking for a review comment when the rule does.
+    func withReviewCommentOptIn(_ finding: Finding) -> Finding {
+        postsReviewComments ? finding.postingReviewComment() : finding
+    }
+}
