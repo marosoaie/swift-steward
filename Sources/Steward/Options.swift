@@ -97,8 +97,8 @@ struct Options: Sendable, Equatable {
           --fail-on-post-error     Exit with status 2 when posting the summary or the review \
         comments fails.
           --summary-author <login> The account GITHUB_TOKEN posts as, whose summary comments and \
-        review comments this run updates. Default: github-actions[bot], a workflow token's account; for a \
-        personal access token or a GitHub App's token, that account's login.
+        review comments this run updates. Default: github-actions[bot], a workflow token's \
+        account; for a personal access token or a GitHub App's token, that account's login.
           -h, --help               Show this help.
 
         EXIT STATUS:

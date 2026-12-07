@@ -1527,8 +1527,10 @@ had any, unless someone deleted the summary comment (below).
   head moved on, nor more when a retry's check finds it so. Edits go
   first and deletions last, so a run stopped part way leaves no finding
   without the comment it had. A review GitHub refuses (HTTP 422)
-  doesn't stop the deletions, which only take away comments no finding
-  wants; any other failure does. A run with
+  doesn't stop the deletions, once the head is checked again; any other
+  failure does. The deletions take away the comments at places no
+  finding wants, so a finding that moved to another line then loses its
+  old comment without getting the new one. A run with
   nothing to change only lists the comments, and the changed lines are
   read only when a finding asks.
 - **Failures.** Each request is retried once, as the summary's are
@@ -1537,9 +1539,11 @@ had any, unless someone deleted the summary comment (below).
   `::warning title=Steward::Couldn't post the review comments: …`,
   and, like the summary's, changes the exit code only with
   `--fail-on-post-error`. A run whose findings ask for none only clears
-  up after earlier runs, so it logs a failure as a plain line, and a
+  up after earlier runs: its log has no group for review comments, it
+  logs only what it deleted and a failure as a plain line, and a
   Dangerfile that never opts in neither warns nor fails on review
-  comments.
+  comments. The fork notice names review comments only when a finding
+  asks.
 - **Replies.** Deleting a comment that people replied to keeps their
   replies: GitHub makes the first reply the start of the thread, on the
   same line, and Steward never touches comments that aren't its own

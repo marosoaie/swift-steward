@@ -49,7 +49,8 @@ struct RunnerReviewCommentTests {
             "DELETE /repos/marosoaie/swift-steward/pulls/comments/1002",
         ])
         #expect(await github.reviewComments.isEmpty)
-        #expect(second.log.contains("::group::Review comments\nReview comments: deleted 1.\n::endgroup::\n"))
+        #expect(second.log.contains("::endgroup::\nReview comments: deleted 1.\n"))
+        #expect(!second.log.contains("::group::Review comments"))
     }
 
     @Test("review comments that can't be posted warn, and fail the run only with --fail-on-post-error",
@@ -129,7 +130,10 @@ struct RunnerReviewCommentTests {
         let outcome = try await RunnerTests.run(Self.inline, on: fixture, environment: environment, github: github)
         #expect(outcome.status == .clean)
         #expect(outcome.requests.isEmpty)
-        #expect(outcome.log.contains("a fork, whose workflow runs get a read-only token"))
+        #expect(outcome.log.contains("""
+            a fork, whose workflow runs get a read-only token, so Steward doesn't post the summary comment or the \
+            review comments.
+            """))
         #expect(!outcome.log.contains("Review comments"))
     }
 }

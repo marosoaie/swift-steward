@@ -24,10 +24,12 @@ import PullRequestHosting
 ///
 /// Edits go first and deletions last, so a failure part way leaves no
 /// finding without the comment it had. A review GitHub refuses doesn't
-/// stop the deletions, which only take away comments no finding wants: it
-/// refuses a whole review for one line its diff doesn't show, and
-/// otherwise a run would keep the comments of fixed findings for as long
-/// as that line's finding stays. A request that fails in a way waiting
+/// stop the deletions, once the head is checked again: it refuses a whole
+/// review for one line its diff doesn't show, and otherwise a run would
+/// keep the comments of fixed findings for as long as that line's finding
+/// stays. The deletions take away the comments at places no finding
+/// wants, so a finding that moved to another line then loses its old
+/// comment without getting the new one. A request that fails in a way waiting
 /// can fix is tried once more after a pause, once the head is checked
 /// again, as the summary comment's are. A review whose response was lost
 /// can be posted twice; the next run deletes the duplicates.
@@ -202,6 +204,8 @@ struct ReviewComments: PullRequestPosting {
                     }
                     changes.created = creations.count
                 } catch let error as PullRequestHostError where error.kind == .rejected {
+                    // A review for a head that moved on can be refused too.
+                    try await checkHead()
                     reviewFailure = error
                 }
             }
@@ -217,7 +221,8 @@ struct ReviewComments: PullRequestPosting {
         }
     }
 
-    /// Logs what posting did: a failure as a warning when `asking`.
+    /// Logs what posting did: a failure as a warning, and that nothing
+    /// changed, only when `asking`.
     private func logOutcome(_ outcome: Outcome, asking: Bool) {
         switch outcome {
         case .posted(let changes):
@@ -227,9 +232,11 @@ struct ReviewComments: PullRequestPosting {
                 changes.deleted > 0 ? "deleted \(changes.deleted)" : nil,
                 changes.kept > 0 ? "left \(changes.kept) unchanged" : nil,
             ].compactMap(\.self)
-            log.write(parts.isEmpty
-                ? "No review comments to post, and none to delete."
-                : "Review comments: \(parts.joined(separator: ", ")).")
+            if !parts.isEmpty {
+                log.write("Review comments: \(parts.joined(separator: ", ")).")
+            } else if asking {
+                log.write("No review comments to post, and none to delete.")
+            }
         case .stale(let head):
             log.write("""
                 The pull request's head is \(head) now, not \(headCommit), so this run stops posting: \

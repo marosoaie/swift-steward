@@ -40,9 +40,6 @@ struct RunnerPostingTests {
             ::group::Summary comment
             Posted the summary comment: \(Self.commentURL)
             ::endgroup::
-            ::group::Review comments
-            No review comments to post, and none to delete.
-            ::endgroup::
 
             """))
 
@@ -101,8 +98,8 @@ struct RunnerPostingTests {
         #expect(outcome.jobSummary?.hasPrefix("**1 failure** on") == true)
         #expect(outcome.log.contains("""
             ::notice title=Steward::The pull request comes from contributor/swift-steward, a fork, whose workflow \
-            runs get a read-only token, so Steward posts no summary comment or review comments. The findings \
-            are in this run's log and job summary.
+            runs get a read-only token, so Steward doesn't post the summary comment. The findings are in this \
+            run's log and job summary.
 
             """))
         #expect(!outcome.log.contains("::warning"))

@@ -93,6 +93,7 @@ struct ReviewCommentsTests {
             }
         )
         #expect(posting.paths == [Self.list, Self.read, Self.delete(601)])
+        #expect(posting.log == "Review comments: deleted 1.\n")
     }
 
     @Test("a later run keeps what's the same, edits a line's that changed, posts what's new, and deletes the rest")
@@ -134,14 +135,15 @@ struct ReviewCommentsTests {
             head: Self.head,
             reviewComments: hasComment ? [Self.posted(601, "a.swift", 1, ":warning: Same")] : []
         )
-        let findings = hasComment ? [Finding.warning("Same", at: Location(path: "a.swift", line: 1))
-            .postingReviewComment()] : []
-        let posting = try await Self.post(findings, to: github)
+        let finding = Finding.warning("Same", at: Location(path: "a.swift", line: hasComment ? 1 : 41))
+        let posting = try await Self.post([finding.postingReviewComment()], to: github)
         #expect(posting.paths == [Self.list])
         #expect(posting.changes == ReviewComments.Changes(kept: hasComment ? 1 : 0))
-        #expect(posting.log == (hasComment
-            ? "Review comments: left 1 unchanged.\n"
-            : "No review comments to post, and none to delete.\n"))
+        #expect(posting.log == (hasComment ? "Review comments: left 1 unchanged.\n" : """
+            No review comment for 1 finding that asks for one: 1 not at a line the pull request adds or rewrites.
+            No review comments to post, and none to delete.
+
+            """))
     }
 
     @Test("a comment deleted since it was listed is posted again, in the review")
@@ -212,7 +214,7 @@ struct ReviewCommentsTests {
         let finding = Finding.warning("New", at: Location(path: "b.swift", line: 7)).postingReviewComment()
         let posting = try await Self.post([finding], to: github)
         guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
-        #expect(posting.paths == [Self.list, Self.read, Self.review, Self.delete(603)])
+        #expect(posting.paths == [Self.list, Self.read, Self.review, Self.read, Self.delete(603)])
         #expect(posting.comments.isEmpty)
         #expect(posting.log.contains("Couldn't post the review comments: pulls/create-review failed (rejected)"))
     }
