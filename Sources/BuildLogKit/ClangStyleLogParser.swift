@@ -41,14 +41,18 @@ public struct ClangStyleLogParser: LogParsing, ByteLineConsumer {
     // The path is everything up to the first ":<digits>:" group, so paths
     // containing spaces work. `remark:` is emitted by some clang passes and
     // mapped to `note`; `fatal error:` is clang's missing-include severity.
+    // The message is the rest of the line, whatever it holds: `.` doesn't
+    // match a carriage return, a vertical tab, a form feed, U+0085, U+2028
+    // or U+2029, so a line whose message held one wouldn't match. Lines are
+    // split at line feeds, and a CR LF line's CR is dropped before this.
     private let diagnosticRegex =
         // Regex literals cannot wrap across lines.
         // swiftlint:disable:next line_length
-        /^(?<path>[^:\n][^\n]*?):(?<line>\d+)(?::(?<column>\d+))?:\s*(?<severity>fatal error|error|warning|note|remark):\s*(?<message>.*)$/
+        /^(?<path>[^:\n][^\n]*?):(?<line>\d+)(?::(?<column>\d+))?:\s*(?<severity>fatal error|error|warning|note|remark):\s*(?<message>[^\n]*)$/
 
     // [tool:] error : message, where the tool is one word, so prose such
     // as "Failed with error: …" isn't taken for one.
-    private let unlocatedErrorRegex = /^(?:[^\s:]+:\s+)?(?:fatal error|error):\s*(?<message>.*)$/
+    private let unlocatedErrorRegex = /^(?:[^\s:]+:\s+)?(?:fatal error|error):\s*(?<message>[^\n]*)$/
 
     // containsSeverityMarker switches on their first bytes: keep it in step.
     private static let severityMarkers: [[UInt8]] = [

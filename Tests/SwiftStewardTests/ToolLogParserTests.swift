@@ -117,6 +117,46 @@ struct ToolLogParserTests {
         #expect(swiftLint.map(\.rule).suffix(2) == ["my_rule", nil])
     }
 
+    /// The line breaks a log's line can hold: all but the line feed that
+    /// ends it.
+    static let lineBreaksInALine = ["\r", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}"]
+
+    @Test(
+        "a line break in a message keeps the diagnostic, message whole, in every parser",
+        arguments: lineBreaksInALine
+    )
+    func lineBreakInMessage(lineBreak: String) {
+        let message = "one\(lineBreak)two"
+        let generic = ClangStyleLogParser.diagnostics(in: """
+            /repo/A.swift:1:2: warning: \(message)
+            clang: error: \(message)
+            /repo/A.swift:3:4: warning: \(message)\(lineBreak)\r
+
+            """)
+        #expect(generic.map(\.message) == [message, message, message + lineBreak])
+        #expect(generic.map(\.line) == [1, nil, 3])
+        let xcode = XcodeLogParser.diagnostics(in: "/repo/a.c:1:2: warning: \(message) [-Wdeprecated]\n")
+        #expect(xcode.map(\.message) == [message])
+        #expect(xcode.map(\.rule) == ["-Wdeprecated"])
+        let swiftLint = SwiftLintLogParser.diagnostics(in: "/repo/A.swift:1:2: warning: Todos: \(message) (todo)\n")
+        #expect(swiftLint.map(\.message) == ["Todos: \(message)"])
+        #expect(swiftLint.map(\.rule) == ["todo"])
+        let swiftFormat = SwiftFormatLogParser.diagnostics(in: "/repo/A.swift:1:2: warning: (indent) \(message)\n")
+        #expect(swiftFormat.map(\.message) == [message])
+        #expect(swiftFormat.map(\.rule) == ["indent"])
+    }
+
+    @Test("a line break at a message's end leaves its trailing rule found", arguments: lineBreaksInALine)
+    func lineBreakAfterRule(lineBreak: String) {
+        let end = "\(lineBreak)\r\n"
+        let xcode = XcodeLogParser.diagnostics(in: "/repo/a.c:1:2: warning: Fix this. [-Wdeprecated]" + end)
+        #expect(xcode.map(\.message) == ["Fix this."])
+        #expect(xcode.map(\.rule) == ["-Wdeprecated"])
+        let swiftLint = SwiftLintLogParser.diagnostics(in: "/repo/A.swift:1:2: warning: Todos: x (todo)" + end)
+        #expect(swiftLint.map(\.message) == ["Todos: x"])
+        #expect(swiftLint.map(\.rule) == ["todo"])
+    }
+
     /// Long enough that matching from every character of the run, as a
     /// regex with a leading `\s*` did, takes far longer than the limit.
     @Test(

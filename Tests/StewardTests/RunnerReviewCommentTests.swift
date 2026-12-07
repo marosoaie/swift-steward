@@ -53,6 +53,27 @@ struct RunnerReviewCommentTests {
         #expect(!second.log.contains("::group::Review comments"))
     }
 
+    @Test("a tool's message is on one line in its review comment and its summary row, its line breaks spaces")
+    func toolTextOnOneLine() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        // Line 13 of the merge the log refers to is line 10 of the head,
+        // which the pull request rewrites. GitHub reads a carriage return as
+        // a line break, so two would end the paragraph, and the text after
+        // them would be a heading.
+        try Data("a.swift:13:1: warning: Fix this.\r\r# Heading\u{2028}- item\n".utf8)
+            .write(to: fixture.repository.url.appendingPathComponent("build.log"))
+        let github = FakeGitHub(head: fixture.head)
+        let rules = [Rule.diagnosticsOnChangedLines(in: [.xcodebuild("build.log")]).postingReviewComments()]
+
+        let outcome = try await RunnerTests.run(rules, on: fixture, github: github)
+        let text = "Fix this.  # Heading - item"
+        #expect(await github.reviewComments.map(\.body) == [Self.marker + ":warning: " + text])
+        let rows = outcome.comments.flatMap { $0.body.split(separator: "\n") }.filter { $0.hasPrefix("| :warning:") }
+        #expect(rows.count == 1)
+        #expect(rows.first?.hasPrefix("| :warning: | \(text)<br>") == true)
+    }
+
     @Test("a summary comment GitHub says another account posted leaves the review comments out, and says so")
     func otherSummaryAuthor() async throws {
         let fixture = try PullRequestFixture()

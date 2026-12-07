@@ -124,6 +124,10 @@ public struct SwiftFormatLogParser: LogParsing {
 /// `opening` on, when `group` matches all of that text, and without the
 /// whitespace before the group; and the group's match.
 ///
+/// Line breaks at the message's end are left out first, so that one there,
+/// such as the carriage return of a line that ends in CR CR LF, doesn't
+/// hide the group.
+///
 /// Found from the end, not with a regex such as `\s*\[…\]$`: `firstMatch`
 /// would try that from every character of a long run of spaces or of
 /// repeated openings, each time scanning to the run's end, so a line's
@@ -133,6 +137,7 @@ private func splittingTrailingGroup<Output>(
     openingWith opening: Character,
     matching group: Regex<Output>
 ) -> (message: String, match: Regex<Output>.Match)? {
+    let message = message.dropLast(message.reversed().prefix(while: \.isNewline).count)
     guard let start = message.lastIndex(of: opening),
           let match = message[start...].wholeMatch(of: group)
     else { return nil }
