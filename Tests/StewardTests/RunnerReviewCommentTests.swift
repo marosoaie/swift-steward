@@ -53,6 +53,25 @@ struct RunnerReviewCommentTests {
         #expect(!second.log.contains("::group::Review comments"))
     }
 
+    @Test("a summary comment GitHub says another account posted leaves the review comments out, and says so")
+    func otherSummaryAuthor() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head, login: "steward-app[bot]")
+        let outcome = try await RunnerTests.run(Self.inline, ["--fail-on-post-error"], on: fixture, github: github)
+        #expect(outcome.status == .broken)
+        #expect(outcome.requests == [Self.list, Self.read, RunnerPostingTests.create])
+        #expect(await github.reviewComments.isEmpty)
+        #expect(outcome.log.contains("""
+            ::endgroup::
+            ::warning title=Steward::GitHub says steward-app[bot] posted the summary comment, but --summary-author \
+            is github-actions[bot], so Steward can't recognize it as its own: each run posts another, and would \
+            post the review comments again, so this run posts none. Set --summary-author (with steward-action, \
+            the `summary-author` input) to steward-app[bot].
+
+            """))
+    }
+
     @Test("review comments that can't be posted warn, and fail the run only with --fail-on-post-error",
           arguments: [false, true], [403, 422])
     func unposted(failsOnPostError: Bool, status: Int) async throws {

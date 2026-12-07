@@ -201,6 +201,44 @@ struct RunnerPostingTests {
         ])
     }
 
+    @Test(
+        "a summary comment GitHub says another account posted warns to set --summary-author, at every run",
+        arguments: [false, true]
+    )
+    func otherSummaryAuthor(failsOnPostError: Bool) async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        // A GitHub App's token, without --summary-author.
+        let github = FakeGitHub(head: fixture.head, login: "steward-app[bot]")
+        let arguments = failsOnPostError ? ["--fail-on-post-error"] : []
+        let warning = """
+            ::warning title=Steward::GitHub says steward-app[bot] posted the summary comment, but --summary-author \
+            is github-actions[bot], so Steward can't recognize it as its own: each run posts another. Set \
+            --summary-author (with steward-action, the `summary-author` input) to steward-app[bot].
+
+            """
+        let first = try await RunnerTests.run(Self.passing, arguments, on: fixture, github: github)
+        #expect(first.status == (failsOnPostError ? .broken : .clean))
+        #expect(first.requests == [Self.list, Self.read, Self.create])
+        #expect(first.log.hasSuffix("::endgroup::\n" + warning))
+
+        let second = try await RunnerTests.run(Self.passing, arguments, on: fixture, github: github)
+        #expect(second.status == first.status)
+        #expect(second.comments.count == 2)
+        #expect(second.log.hasSuffix("::endgroup::\n" + warning))
+    }
+
+    @Test("a summary comment GitHub names no author for passes, and the run goes on to the review comments")
+    func unnamedSummaryAuthor() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head, login: "steward-app[bot]", namesCommentAuthor: false)
+        let outcome = try await RunnerTests.run(Self.passing, ["--fail-on-post-error"], on: fixture, github: github)
+        #expect(outcome.status == .clean)
+        #expect(outcome.requests == [Self.list, Self.read, Self.create, Self.listReviewComments])
+        #expect(!outcome.log.contains("--summary-author"))
+    }
+
     @Test("a run cancelled while it pauses to retry a request exits 2, with no comment")
     func cancelled() async throws {
         let fixture = try PullRequestFixture()
