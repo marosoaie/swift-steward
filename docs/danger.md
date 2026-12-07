@@ -2359,12 +2359,16 @@ remark of theirs that day.
      past the 25, and every finding of a run whose posting doesn't
      finish, for a newer head, a summary comment by another account than
      `--summary-author`, a review GitHub refuses for a line or a file, or
-     a failed request. The summary doesn't change (section 9). A
-     comment left unchanged or edited in a thread someone resolved is
-     collapsed in Files changed, and its finding then has no annotation
-     there either; it's still in the summary. So a different finding
-     that later takes the line of a resolved comment, and is written into
-     that thread, shows in the summary only.
+     a failed request. A run that finds every comment already in place
+     writes nothing, so it doesn't check the head: a run for an older
+     head then leaves those annotations off its commit's check run, which
+     is harmless, since the comments are on the pull request. The
+     summary doesn't change (section 9). A comment left unchanged or
+     edited in a thread someone resolved, or left unchanged after
+     someone hid it, is collapsed in Files changed, and its finding then
+     has no annotation there either; it's still in the summary. So a
+     different finding that later takes the line of a resolved comment,
+     and is written into that thread, shows in the summary only.
 
 ## Checks
 

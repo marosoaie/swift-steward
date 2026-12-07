@@ -65,7 +65,7 @@ struct ReviewComments: PullRequestPosting {
     }
 
     /// How many review comments posting left as they were, edited, posted,
-    /// and deleted.
+    /// and deleted, and which ones it leaves in place.
     struct Changes: Sendable, Hashable {
         var kept = 0
         var updated = 0
