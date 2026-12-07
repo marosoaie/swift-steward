@@ -176,14 +176,11 @@ its types, functions, members and imports, and keeps what a rule finds
 about the code the pull request changed. In `Dangerfile/Package.swift`,
 add it beside swift-steward. Its README's
 [Setting up](https://github.com/marosoaie/steward-lang-swift#setting-up)
-shows the requirement and the Steward minor release it goes with. Its
-release for Steward 0.5 follows Steward 0.5.0; until then, a Dangerfile
-that uses it stays on Steward 0.4, with swift-steward at
-`.upToNextMinor(from: "0.4.1")` in place of the template's requirement.
-For Steward 0.4, its requirement is:
+shows the requirement and the Steward minor release it goes with; for
+Steward 0.5, that's:
 
 ```swift
-.package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.5.0")),
+.package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.6.0")),
 ```
 
 and its library to the `Dangerfile` target's dependencies:
