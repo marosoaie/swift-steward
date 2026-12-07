@@ -277,6 +277,25 @@ struct ReviewCommentsTests {
     }
 }
 
+/// A failure once some comments went in.
+extension ReviewCommentsTests {
+    @Test("a deletion that fails after the review went in warns that posting didn't finish")
+    func deletionFails() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(603, "a.swift", 3, ":warning: Fixed")])
+        let badGateway = FakeGitHub.Failure.status(502, message: "Bad Gateway")
+        await github.fail("pulls/delete-review-comment", with: badGateway, badGateway)
+        let finding = Finding.warning("New", at: Location(path: "a.swift", line: 1)).postingReviewComment()
+        let posting = try await Self.post([finding], to: github)
+        guard case .failed(_, posted: 1) = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.review, Self.delete(603), Self.read, Self.delete(603)])
+        #expect(posting.comments.map(\.id) == [603, 1_001])
+        #expect(posting.log.contains("Review comments: posted 1 in \(Self.pullRequestURL)#pullrequestreview-"))
+        #expect(posting.log.contains("""
+            ::warning title=Steward::Couldn't finish posting the review comments: pulls/delete-review-comment failed
+            """))
+    }
+}
+
 /// Which findings get a comment, and which comment each keeps.
 extension ReviewCommentsTests {
     @Test("only the first 25 findings that ask get one; the others are in the summary only")

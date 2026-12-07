@@ -56,7 +56,7 @@ extension ReviewCommentsTests {
             GitHub refused b.swift's review comment: pulls/create-review failed (rejected): Unprocessable Entity: \
             Line could not be resolved.
             Review comments: posted 2 in \(pullRequest.webURL)#pullrequestreview-1, deleted 1.
-            ::warning title=Steward::Couldn't post some of the review comments: pulls/create-review failed \
+            ::warning title=Steward::Couldn't finish posting the review comments: pulls/create-review failed \
             (rejected): Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint) Every finding is \
             in the summary comment and this run's log.
             """))
@@ -206,7 +206,8 @@ extension ReviewCommentsTests {
         #expect(posting.log.contains("Review comments: posted 1 in "))
         #expect(posting.log.contains("""
             , edited 1.
-            ::warning title=Steward::Couldn't post some of the review comments: pulls/create-review failed (forbidden)
+            ::warning title=Steward::Couldn't finish posting the review comments: pulls/create-review failed \
+            (forbidden)
             """))
     }
 

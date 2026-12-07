@@ -1551,7 +1551,7 @@ had any, unless someone deleted the summary comment (below).
   (section 6). A review whose response was lost can be posted twice;
   the next run deletes the duplicates. A failure is a
   `::warning title=Steward::Couldn't post the review comments: …`
-  ("some of the review comments" once some went in),
+  ("Couldn't finish posting the review comments" once some went in),
   and, like the summary's, changes the exit code only with
   `--fail-on-post-error`. A run whose findings ask for none only clears
   up after earlier runs: its log has no group for review comments, it

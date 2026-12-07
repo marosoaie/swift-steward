@@ -158,12 +158,13 @@ static var rules: [Rule] {
 ```
 
 Only a finding at a line the pull request adds or rewrites gets one,
-and at most 25 a run, in one review, so people get one notification;
-every finding is still in the summary. Later runs edit a comment whose
-finding changed and delete those of fixed findings, so the pull request
-shows only what's still there. A pull request from a fork gets none, as
-it gets no summary. [Section 9 of the design](danger.md#9-review-comments-step-54)
-has the rest.
+and at most 25 a run, normally in one review, so people get one
+notification; every finding is still in the summary. Later runs edit a
+comment whose finding changed and delete those of fixed findings, so
+the pull request shows only what's still there. A pull request from a
+fork gets none, as it gets no summary comment.
+[Section 9 of the design](danger.md#9-review-comments-step-54) has the
+rest.
 
 ### Rules about Swift source
 
@@ -349,8 +350,9 @@ as it was when the event fired.
   the summary and review comments it posted before: the Action's `token`
   and `summary-author` inputs, or, without the Action, that token in
   `GITHUB_TOKEN` and `--summary-author <login>`. With the wrong account,
-  each run posts its review comments again; Steward warns, naming the
-  account to set. Read the security model below first.
+  each run posts the summary and its review comments again; when it
+  posts a review, Steward warns, naming the account to set. Read the
+  security model below first.
 
 ## Security model
 

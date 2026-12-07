@@ -354,7 +354,8 @@ struct ReviewComments: PullRequestPosting {
         case .failed(let error, let posted):
             let rest = "Every finding is in the summary comment and this run's log."
             log.warning(Self.warning(
-                "Couldn't post \(posted > 0 ? "some of " : "")the review comments",
+                // Once some went in, whichever request failed.
+                "Couldn't \(posted > 0 ? "finish posting" : "post") the review comments",
                 for: error,
                 then: Self.isUnresolved(error) ? """
                     GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a \
