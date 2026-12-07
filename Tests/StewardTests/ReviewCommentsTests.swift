@@ -295,8 +295,8 @@ extension ReviewCommentsTests {
             """))
     }
 
-    @Test("a review refused after an edit went in warns that posting didn't finish")
-    func refusedAfterEdit() async throws {
+    @Test("a review that fails after an edit went in warns that posting didn't finish")
+    func reviewFailsAfterEdit() async throws {
         let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(602, "a.swift", 2, ":warning: Before")])
         await github.fail("pulls/create-review", with: .status(403, message: "Resource not accessible by integration"))
         let findings = [

@@ -1592,10 +1592,10 @@ Limits:
   when they fill them, findings elsewhere get none either. With
   `--fail-on-post-error`, each such run exits with 2 until the finding
   goes.
-- A run warns about review comments as soon as one finding opted in,
-  even one that can never get one, such as the failure without a
-  location of an opted-in rule that threw: a failed listing then warns,
-  or, with `--fail-on-post-error`, fails the run.
+- Once one finding opted in, even one that can never get one, such as
+  the failure without a location of an opted-in rule that threw, the
+  run's review-comment failures become warnings: a failed listing then
+  warns, or, with `--fail-on-post-error`, fails the run.
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.
