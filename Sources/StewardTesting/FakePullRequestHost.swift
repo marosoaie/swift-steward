@@ -187,7 +187,8 @@ public actor FakePullRequestHost: PullRequestHost {
 
     /// Posts the comments as one review, unless there are none, one is too
     /// long or on a line the diff doesn't show, or `number` isn't the pull
-    /// request's, and returns the review's page.
+    /// request's, and returns the review: its page, and its author, always
+    /// `github-actions[bot]`.
     @discardableResult
     public func createReview(
         onPullRequest number: Int,

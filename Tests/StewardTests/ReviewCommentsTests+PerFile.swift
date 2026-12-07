@@ -53,13 +53,20 @@ extension ReviewCommentsTests {
         #expect(await host.reviewComments.map(\.body) == [one.body, three.body])
         #expect(log.contains("""
             Each file's review comments go in a review of their own.
+            GitHub refused b.swift's review comment: pulls/create-review failed (rejected): Unprocessable Entity: \
+            Line could not be resolved.
             Review comments: posted 2 in \(pullRequest.webURL)#pullrequestreview-1, deleted 1.
             ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
-            Unprocessable Entity: Line could not be resolved. GitHub's diff doesn't show the line of a finding \
-            that asks for a review comment, as for a file git takes for binary: such a finding gets none, yet \
-            counts toward the 25 a run posts. Every finding is in the summary comment and this run's log.
+            Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint) Every finding is in the \
+            summary comment and this run's log.
             """))
     }
+
+    /// What the warning adds when GitHub refused a review for a line.
+    static let unresolvedHint = """
+        GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a file git takes \
+        for binary: such a finding gets none, yet counts toward the 25 a run posts.
+        """
 
     @Test("a head that moves on while the reviews a file at a time pause gets none of them")
     func perFileStale() async throws {
@@ -76,6 +83,55 @@ extension ReviewCommentsTests {
         #expect(await host.requests.last == .pullRequest(number: 1))
         #expect(await host.reviewComments.isEmpty)
         #expect(log.contains("so this run stops posting"))
+    }
+
+    @Test("a file's review refused for another reason than a line stops the files left, and the warning says why")
+    func perFileStops() async throws {
+        let github = FakeGitHub(head: Self.head)
+        await github.fail(
+            "pulls/create-review",
+            with: .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]),
+            .status(422, message: "Unprocessable Entity", errors: ["was submitted too quickly"])
+        )
+        let changed = ChangedLineNumbers(files: ["a.swift": [1], "b.swift": [7], "c.swift": [1]])
+        let findings = [("a.swift", 1), ("b.swift", 7), ("c.swift", 1)].map { path, line in
+            Finding.warning(path, at: Location(path: path, line: line)).postingReviewComment()
+        }
+        let posting = try await Self.post(findings, to: github, changedLineNumbers: { changed })
+        guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.review, Self.read, Self.read, Self.review, Self.read])
+        #expect(posting.pauses == [.seconds(1)])
+        #expect(posting.comments.isEmpty)
+        #expect(posting.log.contains("""
+            GitHub refused a.swift's review comment: pulls/create-review failed (rejected): HTTP 422: \
+            Unprocessable Entity: was submitted too quickly.
+            The files after it get none either: b.swift, c.swift.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+            HTTP 422: Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint)
+            """))
+    }
+
+    @Test("a review refused for a line on its only file goes once, still deletes, and the warning says why")
+    func oneFileRefused() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(603, "a.swift", 3, ":warning: Fixed")])
+        await github.fail("pulls/create-review", with: .status(
+            422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]
+        ))
+        let findings = [
+            Finding.warning("One", at: Location(path: "b.swift", line: 7)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github)
+        guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.review, Self.read, Self.delete(603)])
+        #expect(posting.pauses.isEmpty)
+        #expect(posting.comments.isEmpty)
+        #expect(posting.log.contains("""
+            Review comments: deleted 1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+            HTTP 422: Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint)
+            """))
+        #expect(!posting.log.contains("a review of their own"))
     }
 
     @Test("a failure part way through the reviews a file at a time still logs what was written before it",

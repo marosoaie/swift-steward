@@ -1500,11 +1500,11 @@ spares a request on every clean pull request: such a pull request never
 had any, unless someone deleted the summary comment (below).
 
 - **Where.** A finding gets a comment when it asks and its location has
-  a line that the pull request adds or rewrites (`context.git
-  .changedLineNumbers`, in the head's line numbers, section 3). GitHub
-  refuses a whole review when one comment's line isn't in its diff, so
-  findings elsewhere, and context lines the diff happens to show, stay
-  in the summary and the annotations.
+  a line that the pull request adds or rewrites
+  (`context.git.changedLineNumbers`, in the head's line numbers,
+  section 3). GitHub refuses a whole review when one comment's line
+  isn't in its diff, so findings elsewhere, and context lines the diff
+  happens to show, stay in the summary and the annotations.
 - **What.** The icon of the finding's table in the summary, then its
   text: `:warning: Add a CHANGELOG entry.`; a `markdown` finding's text
   alone. A text longer than the summary's budget
@@ -1526,8 +1526,9 @@ had any, unless someone deleted the summary comment (below).
   file its diff doesn't show, as it does a whole review for one
   (below), each file's go in a review of their own, a second apart and
   one notification each, so only the files with such a line go without
-  (question 112). Any other refusal isn't retried that way. The comments left over
-  are deleted:
+  (question 112); the log names each, with its count of comments. Any
+  other refusal isn't retried that way, and stops the files left when
+  it comes for one file's review. The comments left over are deleted:
   those of findings that are fixed or have gone, those GitHub no longer
   shows on a line after a push (`line` is null), and duplicates. A
   finding that's still there gets its comment again, at its new line.
@@ -1552,8 +1553,10 @@ had any, unless someone deleted the summary comment (below).
   up after earlier runs: its log has no group for review comments, it
   logs only what it deleted and a failure as a plain line, and a
   Dangerfile that never opts in neither warns nor fails on review
-  comments. The fork notice names review comments only when a finding
-  asks.
+  comments. It still lists them, with the same retry, since that's how
+  the comments of a removed opt-in go: a rate-limited listing can pause
+  such a run too, up to the 60 seconds Steward waits. The fork notice
+  names review comments only when a finding asks.
 - **Replies.** Deleting a comment that people replied to keeps their
   replies: GitHub makes the first reply the start of the thread, on the
   same line, and Steward never touches comments that aren't its own
@@ -2305,8 +2308,9 @@ views, for the maintainer to overturn in review. Step 5.4's four
      resolved" for a file, checked on the sandbox pull request), a run
      posts each file's comments in a review of its own, a second apart,
      the head checked before each, so only the files with such a line go
-     without; that costs one notification per file, only then. Any
-     other refusal ends posting as before. With the cap applied before,
+     without; that costs one notification per file, only then, and the
+     log names each file refused. Any other refusal ends posting, even
+     of one file's review. With the cap applied before,
      a run still posts at most 25, and findings on such lines keep their
      places in it: documented, not refilled, which would take more code
      (section 9).

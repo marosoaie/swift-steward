@@ -19,8 +19,9 @@ import PullRequestHosting
 ///   commit, so people get one notification. When GitHub refuses it for
 ///   a line or a file its diff doesn't show, as it does a whole review
 ///   for one, each file's go in a review of their own, a second apart,
-///   so only the files with such a line go without. Their findings still
-///   count toward `limit`.
+///   so only the files with such a line go without; the log names them.
+///   Their findings still count toward `limit`. Any other refusal of a
+///   file's review stops the files left.
 /// - The comments left are deleted: those of findings that are gone, those
 ///   GitHub no longer shows on a line, and duplicates.
 /// - When the pull request's head is no longer the commit the findings
@@ -223,7 +224,8 @@ struct ReviewComments: PullRequestPosting {
 
     /// Posts `drafts` in one review, and, when GitHub refuses it for a line
     /// or a file its diff doesn't show and they're on more than one file,
-    /// each file's in a review of their own. Returns the last refusal.
+    /// each file's in a review of their own, logging each file refused.
+    /// Returns the first refusal, unless every file's review went in.
     private func postReviews(
         _ drafts: [ReviewComment.Draft],
         into changes: inout Changes
@@ -239,14 +241,30 @@ struct ReviewComments: PullRequestPosting {
             GitHub refused the review: \(String(errorDescription: refusal)). Each file's review comments go \
             in a review of their own.
             """)
-        return try await paths.asyncReduce(nil) { last, path in
+        var refused = false
+        // Imperative: a file's refusal that isn't about the file stops the
+        // files left.
+        for (index, path) in paths.enumerated() {
             // Spaced out, since each review notifies people. Edits and
             // deletions don't pause: one that trips GitHub's secondary rate
             // limit is retried.
             try await sleep(.seconds(1))
             try await checkHead()
-            return try await postReview(drafts.filter { $0.path == path }, into: &changes) ?? last
+            let file = drafts.filter { $0.path == path }
+            guard let fileRefusal = try await postReview(file, into: &changes) else { continue }
+            refused = true
+            log.write("""
+                GitHub refused \(path)'s \(file.count == 1 ? "review comment" : "\(file.count) review comments"): \
+                \(String(errorDescription: fileRefusal)).
+                """)
+            if !Self.isUnresolved(fileRefusal) {
+                let left = paths.dropFirst(index + 1)
+                if !left.isEmpty { log.write("The files after it get none either: \(left.joined(separator: ", ")).") }
+                break
+            }
         }
+        // The first, which is about a file, so the warning says why.
+        return refused ? refusal : nil
     }
 
     /// Whether `error` is GitHub refusing a review for a line or a file its
