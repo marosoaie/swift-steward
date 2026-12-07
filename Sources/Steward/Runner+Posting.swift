@@ -91,7 +91,7 @@ extension Runner {
             // findings still set the check's status and fill the job summary.
             log.notice("""
                 The pull request comes from \(pullRequest.head.repository), a fork, whose workflow runs get a \
-                read-only token, so Steward doesn't post the summary comment. \(elsewhere.findingsSentence)
+                read-only token, so Steward posts no summary comment or review comments. \(elsewhere.findingsSentence)
                 """)
             return .clean
         }
@@ -125,29 +125,35 @@ extension Runner {
             }
             switch outcome {
             case .failed: return failed
-            // A pull request that's never had findings has had no review
-            // comments either, and a newer run posts the newer head's.
-            case .nothingToPost, .stale: return .clean
+            // No summary comment and no findings: either the pull request
+            // never had findings, and so has no review comments, or someone
+            // deleted the summary, and its review comments stay until a run
+            // has findings again. Not listing them spares a request on
+            // every clean pull request.
+            case .nothingToPost: return .clean
+            // A newer run posts the newer head's.
+            case .stale: return .clean
             case .created, .updated: break
             }
-            let findings = summary.report.findings
-            guard case .failed = try await postReviewComments(findings, through: host, in: context, log: log) else {
-                return .clean
-            }
-            return failed
+            return try await postReviewComments(
+                summary.report.findings, through: host, in: context, failing: failed, log: log
+            )
         } catch {
             log.error("The run was cancelled while posting the summary comment or the review comments.")
             return .broken
         }
     }
 
-    /// Posts the review comments `findings` ask for, in a group of the log.
+    /// Posts the review comments `findings` ask for, in a group of the log,
+    /// and says how the run should exit for them: `failed` when posting
+    /// failed and a finding asks for one.
     private func postReviewComments(
         _ findings: [Finding],
         through host: any PullRequestHost,
         in context: Context,
+        failing failed: ExitStatus,
         log: Log
-    ) async throws(CancellationError) -> ReviewComments.Outcome {
+    ) async throws(CancellationError) -> ExitStatus {
         let reviewComments = ReviewComments(
             host: host,
             pullRequest: context.pullRequest.number,
@@ -155,8 +161,12 @@ extension Runner {
             log: log,
             sleep: sleep
         )
-        return try await log.group("Review comments") { () async throws(CancellationError) in
+        let outcome = try await log.group("Review comments") { () async throws(CancellationError) in
             try await reviewComments.post(findings, on: context.git.changedLineNumbers)
         }
+        // A run whose findings ask for none only clears up after earlier
+        // runs, so a Dangerfile that never opts in can't fail for it.
+        guard case .failed = outcome, findings.contains(where: \.postsReviewComment) else { return .clean }
+        return failed
     }
 }

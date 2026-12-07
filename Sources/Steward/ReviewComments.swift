@@ -21,10 +21,14 @@ import PullRequestHosting
 ///   so: a newer run will post.
 ///
 /// Edits go first and deletions last, so a failure part way leaves no
-/// finding without the comment it had. A request that fails in a way
-/// waiting can fix is tried once more after a pause, once the head is
-/// checked again, as the summary comment's are. A review whose response
-/// was lost can be posted twice; the next run deletes the duplicates.
+/// finding without the comment it had. A review that fails doesn't stop
+/// the deletions, which only take away comments no finding wants: GitHub
+/// refuses a whole review for one line its diff doesn't show, and
+/// otherwise a run would keep the comments of fixed findings for as long
+/// as that line's finding stays. A request that fails in a way waiting
+/// can fix is tried once more after a pause, once the head is checked
+/// again, as the summary comment's are. A review whose response was lost
+/// can be posted twice; the next run deletes the duplicates.
 struct ReviewComments: PullRequestPosting {
     /// What posting did.
     enum Outcome: Sendable {
@@ -63,13 +67,17 @@ struct ReviewComments: PullRequestPosting {
     /// those at a line in `changedLineNumbers` get one, and logs what
     /// happened: a failure as a warning. Only cancellation throws; every
     /// other failure is the `failed` outcome.
+    ///
+    /// `changedLineNumbers` is read only when a finding asks for a review
+    /// comment, since it walks the whole diff.
     func post(
         _ findings: [Finding],
-        on changedLineNumbers: ChangedLineNumbers
+        on changedLineNumbers: @autoclosure () -> ChangedLineNumbers
     ) async throws(CancellationError) -> Outcome {
         let outcome: Outcome
         do {
-            outcome = try await write(drafts(for: findings, on: changedLineNumbers))
+            let asking = findings.contains(where: \.postsReviewComment)
+            outcome = try await write(asking ? drafts(for: findings, on: changedLineNumbers()) : [])
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -176,17 +184,23 @@ struct ReviewComments: PullRequestPosting {
             }
             changes.updated = plan.updates.count - gone.count
             let creations = plan.creations + gone
+            var reviewFailure: PullRequestHostError?
             if !creations.isEmpty {
-                changes.review = try await retrying(checking: checkHead) {
-                    try await host.createReview(onPullRequest: pullRequest, commit: headCommit, comments: creations)
+                do {
+                    changes.review = try await retrying(checking: checkHead) {
+                        try await host.createReview(onPullRequest: pullRequest, commit: headCommit, comments: creations)
+                    }
+                    changes.created = creations.count
+                } catch let error as PullRequestHostError {
+                    reviewFailure = error
                 }
-                changes.created = creations.count
             }
             changes.deleted = try await plan.deletions.asyncReduce(0) { count, comment in
                 try await retrying(checking: checkHead) { try await host.deleteReviewComment(comment.id) }
                     ? count + 1
                     : count
             }
+            if let reviewFailure { throw reviewFailure }
             return .posted(changes)
         } catch let moved as MovedHead {
             return .stale(head: moved.head)

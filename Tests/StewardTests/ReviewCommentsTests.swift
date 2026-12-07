@@ -12,88 +12,11 @@ struct ReviewCommentsTests {
     static let head = StickyCommentTests.head
     static let bot = StickyCommentTests.bot
     static let marker = StickyCommentTests.marker
-    static let changed = ChangedLineNumbers(files: [
-        "a.swift": LineRangeSet([1...40]),
-        "b.swift": LineRangeSet([7...7]),
-    ])
     static let pullRequestURL = "https://github.com/marosoaie/swift-steward/pull/21"
 
     static let list = "GET /repos/marosoaie/swift-steward/pulls/21/comments?per_page=100&page=1"
     static let read = StickyCommentTests.read
     static let review = "POST /repos/marosoaie/swift-steward/pulls/21/reviews"
-    /// A review comment someone else wrote, marker and all.
-    static let octocat = FakeGitHub.ReviewComment(
-        id: 605, path: "a.swift", line: 3, body: marker + "Not Steward's", login: "octocat"
-    )
-
-    static func edit(_ id: Int64) -> String {
-        "PATCH /repos/marosoaie/swift-steward/pulls/comments/\(id)"
-    }
-
-    static func delete(_ id: Int64) -> String {
-        "DELETE /repos/marosoaie/swift-steward/pulls/comments/\(id)"
-    }
-
-    /// What a posting did, and what it left.
-    struct Posting {
-        var outcome: ReviewComments.Outcome
-        var requests: [FakeGitHub.Request]
-        var comments: [FakeGitHub.ReviewComment]
-        var log: String
-        var pauses: [Duration]
-
-        var paths: [String] {
-            requests.map(\.description)
-        }
-
-        var changes: ReviewComments.Changes? {
-            guard case .posted(let changes) = outcome else { return nil }
-            return changes
-        }
-    }
-
-    /// Posts the review comments `findings` ask for to `github`'s pull
-    /// request as github-actions[bot], running `whilePausing` in each pause.
-    static func post(
-        _ findings: [Finding],
-        to github: FakeGitHub,
-        whilePausing: @escaping @Sendable () async -> Void = {}
-    ) async throws -> Posting {
-        let recording = RecordingConsole()
-        let pauses = StickyCommentTests.Pauses()
-        let host = GitHubHost(
-            owner: FakeGitHub.owner,
-            repository: FakeGitHub.repository,
-            token: FakeGitHub.token,
-            apiURL: URL(string: "https://api.github.com")!,
-            summaryAuthor: bot,
-            transport: github
-        )
-        let reviewComments = ReviewComments(
-            host: host,
-            pullRequest: 21,
-            headCommit: head,
-            log: Log(mode: .actions, console: recording.console, makeToken: { "T0K3N" }),
-            sleep: {
-                await pauses.take($0)
-                await whilePausing()
-            }
-        )
-        let outcome = try await reviewComments.post(findings, on: changed)
-        let (_, log) = await recording.finishStreams()
-        return Posting(
-            outcome: outcome,
-            requests: await github.requests,
-            comments: await github.reviewComments,
-            log: log,
-            pauses: await pauses.taken
-        )
-    }
-
-    /// Steward's review comment `id`, marked, at `line` of `path`.
-    static func posted(_ id: Int64, _ path: String, _ line: Int?, _ body: String) -> FakeGitHub.ReviewComment {
-        FakeGitHub.ReviewComment(id: id, path: path, line: line, body: marker + body, login: bot)
-    }
 
     @Test("findings that ask get a review comment each, in one review of the head, after their table's icon")
     func create() async throws {
@@ -144,6 +67,32 @@ struct ReviewCommentsTests {
             1 too long for a review comment.
 
             """))
+    }
+
+    @Test("a comment exactly as long as the host takes is posted, and one a byte longer isn't", arguments: [0, 1])
+    func sizeLimit(extraBytes: Int) async throws {
+        let github = FakeGitHub(head: Self.head)
+        let room = Self.host(for: github).maximumSummarySize - ":warning: ".utf8.count
+        let text = String(repeating: "x", count: room + extraBytes)
+        let finding = Finding.warning(text, at: Location(path: "a.swift", line: 1)).postingReviewComment()
+        let posting = try await Self.post([finding], to: github)
+        let posted = posting.requests.last?.review?.comments.map { $0.body.utf8.count - Self.marker.utf8.count }
+        #expect(posted == (extraBytes == 0 ? [Self.host(for: github).maximumSummarySize] : nil))
+        #expect(posting.log.contains("1 too long for a review comment") == (extraBytes > 0))
+    }
+
+    @Test("findings that ask for no review comment leave the changed lines unread")
+    func linesUnread() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(601, "a.swift", 1, ":warning: Fixed")])
+        let posting = try await Self.post(
+            [.warning("Not asking", at: Location(path: "a.swift", line: 1))],
+            to: github,
+            changedLineNumbers: {
+                Issue.record("the changed lines were read")
+                return Self.changed
+            }
+        )
+        #expect(posting.paths == [Self.list, Self.read, Self.delete(601)])
     }
 
     @Test("only the first 25 findings that ask get one; the others are in the summary only")
@@ -265,6 +214,48 @@ struct ReviewCommentsTests {
             The token needs permission to comment: give the job `pull-requests: write` under `permissions:`.
             """))
         #expect(posting.log.contains("Every finding is in the summary comment and this run's log.\n"))
+    }
+
+    @Test("a review GitHub refuses still lets the comments of fixed findings go, and is a failure")
+    func refusedStillDeletes() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(603, "a.swift", 3, ":warning: Fixed")])
+        await github.fail("pulls/create-review", with: .status(422, message: "Unprocessable Entity"))
+        let finding = Finding.warning("New", at: Location(path: "b.swift", line: 7)).postingReviewComment()
+        let posting = try await Self.post([finding], to: github)
+        guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.review, Self.delete(603)])
+        #expect(posting.comments.isEmpty)
+        #expect(posting.log.contains("Couldn't post the review comments: pulls/create-review failed (rejected)"))
+    }
+
+    @Test("an edit that fails, but for a deleted comment, stops posting before the review and the deletions")
+    func editFails() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [
+            Self.posted(602, "a.swift", 2, ":warning: Before"),
+            Self.posted(603, "a.swift", 3, ":warning: Fixed"),
+        ])
+        await github.fail("pulls/update-review-comment", with: .status(403, message: "Forbidden"))
+        let findings = [
+            Finding.warning("After", at: Location(path: "a.swift", line: 2)),
+            .warning("New", at: Location(path: "b.swift", line: 7)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github)
+        guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.edit(602)])
+        #expect(posting.comments.map(\.id) == [602, 603])
+    }
+
+    @Test("a deletion that fails with a server error stops when the head moved on in its pause")
+    func deletionStale() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [
+            Self.posted(603, "a.swift", 3, ":warning: Fixed"),
+            Self.posted(604, "a.swift", 4, ":warning: Also fixed"),
+        ])
+        await github.fail("pulls/delete-review-comment", with: .status(502, message: "Bad Gateway"))
+        let posting = try await Self.post([], to: github) { await github.push(String(repeating: "f", count: 40)) }
+        guard case .stale = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [Self.list, Self.read, Self.delete(603), Self.read])
+        #expect(posting.comments.map(\.id) == [603, 604])
     }
 
     @Test("pairing keeps exact matches before it edits, so two findings on one line keep both their comments")

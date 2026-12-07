@@ -1,5 +1,6 @@
-// The opt-in for review comments, a finding's and a rule's, with every
-// public name it has in this one file.
+// The opt-in for review comments, a finding's and a rule's: every public
+// name it has but the label of `Finding`'s initializer, which is with the
+// initializer.
 
 extension Finding {
     /// Whether the run also posts the finding as a review comment on its
@@ -47,7 +48,7 @@ extension Rule {
     ///
     /// ```swift
     /// static var rules: [Rule] {
-    ///     Rule.diagnosticsOnChangedLines(in: [.swiftlint("swiftlint.json")])
+    ///     Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])
     ///         .postingReviewComments()
     /// }
     /// ```

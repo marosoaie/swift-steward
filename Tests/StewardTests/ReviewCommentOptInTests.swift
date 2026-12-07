@@ -36,8 +36,12 @@ struct ReviewCommentOptInTests {
         #expect(try JSONDecoder().decode(Finding.self, from: encoder.encode(asking)) == asking)
         let unmarked = try JSONDecoder().decode(Finding.self, from: Data(#"{"kind":"message","text":"m"}"#.utf8))
         #expect(!unmarked.postsReviewComment)
-        let declined = Data(#"{"kind":"message","review_comment":false,"text":"m"}"#.utf8)
-        #expect(try !JSONDecoder().decode(Finding.self, from: declined).postsReviewComment)
+        let declined = try JSONDecoder().decode(
+            Finding.self,
+            from: Data(#"{"kind":"message","review_comment":false,"text":"m"}"#.utf8)
+        )
+        #expect(declined == unmarked)
+        #expect(String(decoding: try encoder.encode(declined), as: UTF8.self) == #"{"kind":"message","text":"m"}"#)
     }
 
     @Test("a rule's opt-in reaches each of its findings, through evaluate and through a run")

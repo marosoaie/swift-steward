@@ -1464,7 +1464,7 @@ static var rules: [Rule] {
 `Finding.postingReviewComment()` and `Rule.postingReviewComments()`
 return a copy that asks; `postsReviewComment` and `postsReviewComments`
 read and set the same thing, and `Finding`'s initializer takes
-`postsReviewComment:`, defaulting to false. Every one of these names is
+`postsReviewComment:`, defaulting to false. All but that label are
 declared in `Finding+ReviewComment.swift`.
 
 - **Any single finding** can ask, whatever its kind: the maintainer's
@@ -1490,9 +1490,10 @@ declared in `Finding+ReviewComment.swift`.
 Only a CI run posts, after the summary comment (section 5), with the
 same host and the same rules: not in a dry run, not on a fork's pull
 request, and not when the summary comment failed, which its warning
-already explains, or found the head moved on. A pull request that never
-had findings gets no summary comment, and so has no review comments to
-keep in step.
+already explains, or found the head moved on. A run with no findings
+and no summary comment doesn't look for review comments either, which
+spares a request on every clean pull request: such a pull request never
+had any, unless someone deleted the summary comment (below).
 
 - **Where.** A finding gets a comment when it asks and its location has
   a line that the pull request adds or rewrites (`context.git
@@ -1522,24 +1523,45 @@ keep in step.
   re-read just before the first write, and nothing is written when its
   head moved on, nor more when a retry's check finds it so. Edits go
   first and deletions last, so a run stopped part way leaves no finding
-  without the comment it had. A run with nothing to change only lists
-  the comments.
+  without the comment it had. A review that fails doesn't stop the
+  deletions, which only take away comments no finding wants. A run with
+  nothing to change only lists the comments, and the changed lines are
+  read only when a finding asks.
 - **Failures.** Each request is retried once, as the summary's are
   (section 6). A review whose response was lost can be posted twice;
   the next run deletes the duplicates. A failure is a
   `::warning title=Steward::Couldn't post the review comments: …`,
   and, like the summary's, changes the exit code only with
-  `--fail-on-post-error`.
+  `--fail-on-post-error`, and then only when a finding asks for a
+  review comment: a run whose findings ask for none only clears up
+  after earlier runs, so a Dangerfile that never opts in can't fail on
+  review comments.
 - **Replies.** Deleting a comment that people replied to keeps their
   replies: GitHub makes the first reply the start of the thread, on the
   same line, and Steward never touches comments that aren't its own
   (checked on 2026-12-07, see [Checks](#checks)).
 
-Limits, as for the summary comment: one marker per repository, so
-several Dangerfiles on one pull request would delete each other's
-review comments; a token whose account isn't `--summary-author` never
-finds its own comments, so each run posts them again; and the text is
-compared exactly, so any change to it, an icon included, is an edit.
+Limits:
+
+- As for the summary comment: one marker per repository, so several
+  Dangerfiles on one pull request would delete each other's review
+  comments; and a token whose account isn't `--summary-author` never
+  finds its own comments, so each run posts them again.
+- The text is compared exactly, so any change to it, an icon included,
+  is an edit. GitHub returns a comment's text as it was sent, line
+  breaks and trailing spaces included, so an unchanged one stays.
+- An edit keeps the comment's thread: its replies, and whether someone
+  resolved it. A different finding that later takes the line of a
+  resolved comment is written into that resolved thread.
+- Steward's changed lines can hold lines that GitHub's diff may not
+  show, such as those of a text file git takes for binary, which
+  Steward diffs again as text (question 106). A finding on such a line
+  makes GitHub refuse the whole review, so each run warns and posts no
+  new comment until that finding goes, though it still deletes the
+  comments of fixed findings.
+- When someone deletes the summary comment and the findings are then
+  fixed, the review comments stay until a run has findings again, which
+  posts a summary and clears them.
 
 The report carries the opt-in as each finding's `review_comment`
 (section 4), so a later fork flow (section 4) posts from the report:
@@ -2363,8 +2385,11 @@ How the factual claims were verified (2026-10-25/26):
   finding without a location and the `markdown` one made none. The one
   without a line came back with `start_line` 0, and Files changed didn't
   show it.
-- **Review comments' replies** (2026-12-07), on the sandbox pull
-  request: deleting a review comment that had a reply kept the reply,
-  now with no `in_reply_to_id`, on the same line, and its review; both
-  were then deleted, leaving the pull request with no review comments,
-  reviews or comments.
+- **Review comments** (2026-12-07), on the sandbox pull request:
+  deleting a review comment that had a reply kept the reply, now with
+  no `in_reply_to_id`, on the same line, and its review. A comment
+  posted with a CR LF and a trailing space came back byte for byte as
+  sent. Resolving its thread through GraphQL and then editing the
+  comment through REST left the thread resolved. Each comment was then
+  deleted, leaving the pull request with no review comments, reviews or
+  comments.

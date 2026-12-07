@@ -74,6 +74,46 @@ struct RunnerReviewCommentTests {
             """))
     }
 
+    @Test("a run whose findings ask for no review comment warns, but doesn't fail, when it can't list them")
+    func cleanUpFails() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head)
+        let badGateway = FakeGitHub.Failure.status(502, message: "Bad Gateway")
+        await github.fail("pulls/list-review-comments", with: badGateway, badGateway)
+        let outcome = try await RunnerTests.run(
+            RunnerPostingTests.passing,
+            ["--fail-on-post-error"],
+            on: fixture,
+            github: github
+        )
+        #expect(outcome.status == .clean)
+        #expect(outcome.comments.count == 1)
+        #expect(outcome.log.contains(
+            "::warning title=Steward::Couldn't post the review comments: pulls/list-review-comments failed"
+        ))
+    }
+
+    @Test("a run cancelled while it pauses to retry a review comment's request exits 2, after the summary")
+    func cancelled() async throws {
+        let fixture = try PullRequestFixture()
+        defer { fixture.remove() }
+        let github = FakeGitHub(head: fixture.head)
+        await github.fail("pulls/list-review-comments", with: .status(502, message: "Bad Gateway"))
+        let outcome = try await RunnerTests.run(
+            Self.inline,
+            on: fixture,
+            github: github,
+            sleep: { _ in throw CancellationError() }
+        )
+        #expect(outcome.status == .broken)
+        #expect(outcome.comments.count == 1)
+        #expect(await github.reviewComments.isEmpty)
+        #expect(outcome.log.contains(
+            "::error title=Steward::The run was cancelled while posting the summary comment or the review comments."
+        ))
+    }
+
     @Test("a pull request from a fork gets no review comment, and its run sends no request")
     func fork() async throws {
         let fixture = try PullRequestFixture()

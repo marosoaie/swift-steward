@@ -87,6 +87,21 @@ public struct Finding: Sendable, Hashable, Codable {
         Finding(kind: .markdown, text: text, location: location)
     }
 
+    /// Reads a finding from a report's JSON, where a `review_comment` of
+    /// false means what a missing one does.
+    public init(from decoder: any Decoder) throws {
+        // By hand only for that: decoded as is, the false would make the
+        // finding unequal to the same one without the key.
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            kind: try container.decode(Kind.self, forKey: .kind),
+            text: try container.decode(String.self, forKey: .text),
+            location: try container.decodeIfPresent(Location.self, forKey: .location),
+            rule: try container.decodeIfPresent(String.self, forKey: .rule),
+            postsReviewComment: try container.decodeIfPresent(Bool.self, forKey: .reviewComment) ?? false
+        )
+    }
+
     /// The report's JSON keys, a wire contract (docs/danger.md, section 4).
     enum CodingKeys: String, CodingKey {
         case kind
