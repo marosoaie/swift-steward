@@ -229,9 +229,8 @@ iteration), never narration of the next line.
   binary, tags `vX.Y.Z`, publishes a GitHub release with generated notes,
   and pins the Homebrew formula in marosoaie/homebrew-tap to the new tag
   (via the `TAP_DEPLOY_KEY` secret). The workflow takes only the version,
-  so the release notes, the "Release notes" section of the version-bump
-  PR's body, go on afterwards: edit the release and put them above the
-  generated list.
+  so the version-bump PR's "Release notes" section is added afterwards:
+  edit the release and put it above the generated list.
   The maintainer drives version numbers — never change the version outside
   this procedure.
   Users start from the latest minor release,
