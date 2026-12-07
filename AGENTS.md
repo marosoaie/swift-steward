@@ -240,7 +240,7 @@ iteration), never narration of the next line.
   only after steward-lang-swift releases a version that requires the new
   Steward minor.
   The quickstart's two pins of steward-action and `pr.yml`'s name the
-  Action's latest release, `@v0.2.0`, as git-diff-parser's and
+  Action's latest release, `@v0.2.1`, as git-diff-parser's and
   steward-lang-swift's do; a new release of the Action moves them all to
   its tag.
   Versions restarted at 0.1.0 on 2026-11-02 (v1.0.0–v2.0.0 were

@@ -1394,9 +1394,10 @@ The composite Action (4.8,
 [marosoaie/steward-action](https://github.com/marosoaie/steward-action))
 is glue: use the runner's Swift, or install one with swiftly on a Linux
 runner that has none, trust the workspace for git, fetch the history
-section 3 needs, restore a cache of the Dangerfile's `.build`, run it
-with `swift run`, and upload the report. Its design decisions, with the
-alternatives weighed, are in its
+section 3 needs, build the Dangerfile and run it with `swift run`, and
+upload the report. Until v0.2.1 (2026-12-06) it restored a cache of the
+Dangerfile's `.build` first; it now builds from scratch on every run.
+Its design decisions, with the alternatives weighed, are in its
 [docs/decisions.md](https://github.com/marosoaie/steward-action/blob/main/docs/decisions.md).
 It needs `contents: read` and `pull-requests: write`, and
 `pull-requests: write` is the only permission that lets the token
@@ -1715,6 +1716,8 @@ views, for the maintainer to overturn in review.
     checked by its own Steward, a change that breaks Steward fails its
     own check, and no pin needs moving. The Action's cache keeps the
     build of Steward from the pull request's sources incremental.
+    **Since 2026-12-06:** steward-action v0.2.1 keeps no cache, so each
+    run builds it from scratch.
 54. **git-diff-parser's Dangerfile (S8). Answered 2026-10-28:
     swift-steward `branch: "main"`, pinned by `Package.resolved`**, as the
     quickstart tells a user; it switches to `from:` with the first

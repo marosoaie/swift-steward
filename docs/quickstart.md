@@ -116,7 +116,7 @@ even when they fail, so it reports a broken build's errors:
   run: >-
     docker run --rm -v "$PWD:$PWD" -w "$PWD" ghcr.io/realm/swiftlint:0.65.1
     lint --quiet > swiftlint.log || [ $? -eq 2 ]
-- uses: marosoaie/steward-action@v0.2.0
+- uses: marosoaie/steward-action@v0.2.1
   if: ${{ !cancelled() }}
 ```
 
@@ -154,7 +154,7 @@ shows the requirement and the Steward minor release it goes with; for
 Steward 0.4, that's:
 
 ```swift
-.package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.4.0")),
+.package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.5.0")),
 ```
 
 and its library to the `Dangerfile` target's dependencies:
@@ -185,11 +185,15 @@ but `files:` leaves out is a failure: "the head has no such file"
 The template leaves it out because swift-syntax is a large build: on an
 M4, it takes the template's cold build from about 16 s to about 26 s,
 which a repository with no rules about Swift source shouldn't pay.
-steward-action's cache saves that on a pull request's later runs, until
-`Package.resolved` changes; the workflow runs on pull requests only, so
-each one's first run builds cold. Each steward-lang-swift release builds
-against one Steward minor release, so moving to Steward's next minor
-release waits for a steward-lang-swift release that takes it. Its
+steward-action builds the Dangerfile from scratch on every run, so each
+run pays it, and more on a hosted runner: on an Ubuntu runner, the
+template's rules build in about half a minute and rules that build
+swift-syntax in about two minutes
+([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
+The committed `Package.resolved` keeps every run on the same versions.
+Each steward-lang-swift release builds against one Steward minor
+release, so moving to Steward's next minor release waits for a
+steward-lang-swift release that takes it. steward-lang-swift's
 [README](https://github.com/marosoaie/steward-lang-swift#readme) lists
 what a rule can read, has more worked rules, and shows how to test them.
 
@@ -199,7 +203,7 @@ what a rule can read, has more worked rules, and shows how to test them.
 
 [`marosoaie/steward-action`](https://github.com/marosoaie/steward-action)
 uses the runner's Swift, trusts the checkout for git, fetches the history
-Steward needs, caches the Dangerfile's build, runs it, and uploads its
+Steward needs, builds the Dangerfile, runs it, and uploads its
 report, so the workflow is short. Save this as
 `.github/workflows/steward.yml`:
 
@@ -223,7 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: marosoaie/steward-action@v0.2.0
+      - uses: marosoaie/steward-action@v0.2.1
 ```
 
 **Pinning the Action.** Pin an exact tag, as above, or a full commit
@@ -238,9 +242,9 @@ inputs for other layouts and tokens. It works the same on
 
 ### Without the Action
 
-The same workflow, with the steps written out, except that it keeps no
-build cache: each run builds the Dangerfile from scratch. It runs in the
-`swift:6.2` container on Ubuntu:
+The same workflow, with the steps written out. As with the Action, each
+run builds the Dangerfile from scratch. It runs in the `swift:6.2`
+container on Ubuntu:
 
 ```yaml
 name: Steward
