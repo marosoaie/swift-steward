@@ -208,16 +208,26 @@ struct ReviewCommentsTests {
         #expect(posting.log.contains("Every finding is in the summary comment and this run's log.\n"))
     }
 
-    @Test("a review GitHub refuses still lets the comments of fixed findings go, and is a failure")
+    @Test("""
+        a review GitHub refuses, but not for a line, goes once, still lets the comments of fixed findings go, \
+        and is a failure
+        """)
     func refusedStillDeletes() async throws {
         let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(603, "a.swift", 3, ":warning: Fixed")])
         await github.fail("pulls/create-review", with: .status(422, message: "Unprocessable Entity"))
-        let finding = Finding.warning("New", at: Location(path: "b.swift", line: 7)).postingReviewComment()
-        let posting = try await Self.post([finding], to: github)
+        let findings = [
+            Finding.warning("New", at: Location(path: "b.swift", line: 7)),
+            .warning("Other", at: Location(path: "a.swift", line: 1)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github)
         guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
         #expect(posting.paths == [Self.list, Self.read, Self.review, Self.read, Self.delete(603)])
+        #expect(posting.pauses.isEmpty)
         #expect(posting.comments.isEmpty)
-        #expect(posting.log.contains("Couldn't post the review comments: pulls/create-review failed (rejected)"))
+        #expect(posting.log.contains("""
+            Review comments: deleted 1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected)
+            """))
     }
 
     @Test("an edit that fails, but for a deleted comment, stops posting before the review and the deletions")
@@ -266,14 +276,18 @@ extension ReviewCommentsTests {
             """))
     }
 
-    @Test("a finding past the 25 doesn't take the comment of one that's still there")
-    func limitKeepsComments() async throws {
-        let github = FakeGitHub(head: Self.head, reviewComments: (2...26).map { (line: Int) in
+    @Test("a finding past the 25 doesn't take the comment of one that's still there, even on its line",
+          arguments: [false, true])
+    func limitKeepsComments(onItsLine: Bool) async throws {
+        let lines = onItsLine ? 1...25 : 2...26
+        let github = FakeGitHub(head: Self.head, reviewComments: lines.map { (line: Int) in
             Self.posted(Int64(600 + line), "a.swift", line, ":warning: W\(line)")
         })
-        let findings = (1...26).map { (line: Int) in
-            Finding.warning("W\(line)", at: Location(path: "a.swift", line: line)).postingReviewComment()
-        }
+        // First in the report; when `onItsLine`, line 1's comment is W1's, not its.
+        let extra = Finding.warning("Extra", at: Location(path: "a.swift", line: 1))
+        let findings = ([extra] + lines.map { (line: Int) in
+            Finding.warning("W\(line)", at: Location(path: "a.swift", line: line))
+        }).map { $0.postingReviewComment() }
         let posting = try await Self.post(findings, to: github)
         #expect(posting.paths == [Self.list])
         #expect(posting.log == """
@@ -294,7 +308,7 @@ extension ReviewCommentsTests {
             ReviewComment.Draft(path: "a", line: 1, body: "B"),
         ]
         let plan = ReviewComments.Plan(drafts: drafts, comments: comments)
-        #expect(plan.kept.map(\.id.rawValue) == [2, 1])
+        #expect(plan.kept.map(\.comment.id.rawValue) == [2, 1])
         #expect(plan.updates.isEmpty && plan.creations.isEmpty && plan.deletions.isEmpty)
     }
 }
@@ -314,12 +328,13 @@ extension ReviewCommentsTests {
         )
         let pullRequest = await host.pullRequest
         let recording = RecordingConsole()
+        let pauses = StickyCommentTests.Pauses()
         let outcome = try await ReviewComments(
             host: host,
             pullRequest: pullRequest.number,
             headCommit: pullRequest.head.commit,
             log: Log(mode: .actions, console: recording.console, makeToken: { "T0K3N" }),
-            sleep: { _ in }
+            sleep: { await pauses.take($0) }
         ).post([
             Finding.warning("One", at: Location(path: "a.swift", line: 1)),
             .warning("Two", at: Location(path: "b.swift", line: 7)),
@@ -346,11 +361,40 @@ extension ReviewCommentsTests {
             .deleteReviewComment(fixed.id),
         ]
         #expect(await host.requests == requests)
+        #expect(await pauses.taken == [.seconds(1), .seconds(1)])
         #expect(await host.reviewComments.map(\.body) == [one.body, three.body])
         #expect(log.contains("""
             Each file's review comments go in a review of their own.
             Review comments: posted 2 in \(pullRequest.webURL)#pullrequestreview-1, deleted 1.
             ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected)
+            """))
+    }
+
+    @Test("a failure part way through the reviews a file at a time still logs what was written before it")
+    func perFileFails() async throws {
+        let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(602, "a.swift", 2, ":warning: Before")])
+        await github.fail("pulls/create-review", with: .status(422, message: "Line could not be resolved"))
+        let findings = [
+            Finding.warning("After", at: Location(path: "a.swift", line: 2)),
+            .warning("One", at: Location(path: "a.swift", line: 1)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+        ].map { $0.postingReviewComment() }
+        let posting = try await Self.post(findings, to: github) {
+            // Once a.swift's review is in, b.swift's is forbidden.
+            if await github.requests.filter({ $0.description == Self.review }).count == 2 {
+                await github.fail("pulls/create-review", with: .status(403, message: "Forbidden"))
+            }
+        }
+        guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
+        #expect(posting.paths == [
+            Self.list, Self.read, Self.edit(602), Self.review, Self.read, Self.review, Self.review,
+        ])
+        #expect(posting.pauses == [.seconds(1), .seconds(1)])
+        #expect(posting.comments.map(\.body) == [Self.marker + ":warning: After", Self.marker + ":warning: One"])
+        #expect(posting.log.contains("Review comments: posted 1 in "))
+        #expect(posting.log.contains("""
+            , edited 1.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (forbidden)
             """))
     }
 }

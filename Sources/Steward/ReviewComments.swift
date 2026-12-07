@@ -6,19 +6,20 @@ import PullRequestHosting
 ///
 /// A finding that asks for one (`Finding.postsReviewComment`) and is at a
 /// line the pull request adds or rewrites gets a review comment on that
-/// line, `limit` of them at most: first those at a line that has one of
-/// Steward's comments, so a new finding never takes the comment of one
-/// that's still there, then the rest in the report's order. Posting lists
-/// Steward's review comments, re-reads the pull request, and writes:
+/// line, `limit` of them at most: first those that keep or edit one of
+/// Steward's comments, paired as below, so a new finding never takes the
+/// comment of one that's still there, then the rest in the report's
+/// order. Posting lists Steward's review comments, re-reads the pull
+/// request, and writes:
 ///
 /// - A comment that already says what a finding says, on its line, stays.
 /// - One on a finding's line that says something else is edited to say
 ///   it; when it was deleted since it was listed, it's posted again.
 /// - The findings left get new comments, all in one review of the head
-///   commit, so people get one notification. When GitHub refuses it, as
-///   it does a whole review for one line its diff doesn't show, each
-///   file's go in a review of their own, so only the files with such a
-///   line go without.
+///   commit, so people get one notification. When GitHub refuses it for
+///   a line or a file its diff doesn't show, as it does a whole review
+///   for one, each file's go in a review of their own, a second apart,
+///   so only the files with such a line go without.
 /// - The comments left are deleted: those of findings that are gone, those
 ///   GitHub no longer shows on a line, and duplicates.
 /// - When the pull request's head is no longer the commit the findings
@@ -26,16 +27,16 @@ import PullRequestHosting
 ///   so: a newer run will post.
 ///
 /// Edits go first and deletions last, so a failure part way leaves no
-/// finding without the comment it had. A review GitHub refuses doesn't
-/// stop the deletions, once the head is checked again: otherwise a run
-/// would keep the comments of fixed findings for as long as a line GitHub
-/// won't take has a finding. The deletions take away the comments at
-/// places no finding wants, so a finding that moved to another line then
-/// loses its old comment without getting the new one. A request that
-/// fails in a way waiting can fix is tried once more after a pause, once
-/// the head is checked again, as the summary comment's are. A review
-/// whose response was lost can be posted twice; the next run deletes the
-/// duplicates.
+/// finding without the comment it had, and the log says what was written
+/// before it. A review GitHub refuses doesn't stop the deletions, once the
+/// head is checked again: otherwise a run would keep the comments of fixed
+/// findings for as long as a line GitHub won't take has a finding. The
+/// deletions take away the comments at places no finding wants, so a
+/// finding that moved to another line then loses its old comment without
+/// getting the new one. A request that fails in a way waiting can fix is
+/// tried once more after a pause, once the head is checked again, as the
+/// summary comment's are. A review whose response was lost can be posted
+/// twice; the next run deletes the duplicates.
 struct ReviewComments: PullRequestPosting {
     /// What posting did.
     enum Outcome: Sendable {
@@ -101,7 +102,7 @@ struct ReviewComments: PullRequestPosting {
     /// The review comments `findings` ask for, and that the host can take:
     /// at a line in `changedLineNumbers`, since GitHub refuses a whole
     /// review for one line its diff doesn't show, no longer than
-    /// `maximumSummarySize`, and at most `limit`, those at the line of one
+    /// `maximumSummarySize`, and at most `limit`, those that pair with one
     /// of `comments` first. Logs how many it leaves out, and why.
     func drafts(
         for findings: [Finding],
@@ -116,10 +117,11 @@ struct ReviewComments: PullRequestPosting {
             return ReviewComment.Draft(path: path, line: line, body: Self.body(of: finding))
         }
         let fitting = placed.filter { $0.body.utf8.count <= host.maximumSummarySize }
-        let hasComment = { (draft: ReviewComment.Draft) in
-            comments.contains { $0.path == draft.path && $0.line == draft.line }
-        }
-        let drafts = Array((fitting.filter(hasComment) + fitting.filter { !hasComment($0) }).prefix(Self.limit))
+        // Paired before the cap, as posting pairs them, so the cap leaves
+        // out drafts that would be new comments first.
+        let pairing = Plan(drafts: fitting, comments: comments)
+        let paired = pairing.kept.map(\.draft) + pairing.updates.map(\.draft)
+        let drafts = Array((paired + pairing.creations).prefix(Self.limit))
         let reasons = [
             (asking.count - placed.count, "not at a line the pull request adds or rewrites"),
             (placed.count - fitting.count, "too long for a review comment"),
@@ -143,7 +145,7 @@ struct ReviewComments: PullRequestPosting {
 
     /// What posting changes, from the comments posted and the ones wanted.
     struct Plan {
-        var kept: [ReviewComment] = []
+        var kept: [(draft: ReviewComment.Draft, comment: ReviewComment)] = []
         var updates: [(draft: ReviewComment.Draft, comment: ReviewComment)] = []
         var creations: [ReviewComment.Draft]
         var deletions: [ReviewComment]
@@ -151,7 +153,7 @@ struct ReviewComments: PullRequestPosting {
         init(drafts: [ReviewComment.Draft], comments: [ReviewComment]) {
             creations = drafts
             deletions = comments
-            kept = takePairs { $0.path == $1.path && $0.line == $1.line && $0.body == $1.body }.map(\.comment)
+            kept = takePairs { $0.path == $1.path && $0.line == $1.line && $0.body == $1.body }
             updates = takePairs { $0.path == $1.path && $0.line == $1.line }
         }
 
@@ -193,32 +195,30 @@ struct ReviewComments: PullRequestPosting {
                     _ = try await retrying(checking: checkHead) {
                         try await host.updateReviewComment(update.comment.id, body: update.draft.body)
                     }
+                    changes.updated += 1
                     return gone
                 } catch let error as PullRequestHostError where error.kind == .notFound {
                     return gone + [update.draft]
                 }
             }
-            changes.updated = plan.updates.count - gone.count
             let refusal = try await postReviews(plan.creations + gone, into: &changes)
-            changes.deleted = try await plan.deletions.asyncReduce(0) { count, comment in
-                try await retrying(checking: checkHead) { try await host.deleteReviewComment(comment.id) }
-                    ? count + 1
-                    : count
+            try await plan.deletions.asyncForEach { comment in
+                let deleted = try await retrying(checking: checkHead) { try await host.deleteReviewComment(comment.id) }
+                changes.deleted += deleted ? 1 : 0
             }
-            if let refusal {
-                // Before the warning, which says only what failed.
-                if let line = Self.line(for: changes) { log.write(line) }
-                throw refusal
-            }
+            if let refusal { throw refusal }
             return .posted(changes)
-        } catch let moved as MovedHead {
-            return .stale(head: moved.head)
+        } catch {
+            // Before the outcome's line, which says only why posting stopped.
+            if let line = Self.line(for: changes) { log.write(line) }
+            if let moved = error as? MovedHead { return .stale(head: moved.head) }
+            throw error
         }
     }
 
-    /// Posts `drafts` in one review, and, when GitHub refuses it and they're
-    /// on more than one file, each file's in a review of their own. Returns
-    /// the last refusal.
+    /// Posts `drafts` in one review, and, when GitHub refuses it for a line
+    /// or a file its diff doesn't show and they're on more than one file,
+    /// each file's in a review of their own. Returns the last refusal.
     private func postReviews(
         _ drafts: [ReviewComment.Draft],
         into changes: inout Changes
@@ -227,13 +227,19 @@ struct ReviewComments: PullRequestPosting {
         let paths = drafts.map(\.path).reduce(into: [String]()) { paths, path in
             if !paths.contains(path) { paths.append(path) }
         }
-        guard paths.count > 1 else { return refusal }
+        // GitHub says "Line could not be resolved", or "Path could not be
+        // resolved" for a file. Any other refusal, such as a review sent
+        // too soon after another, isn't about one file.
+        guard paths.count > 1, refusal.message?.contains("could not be resolved") == true else { return refusal }
         log.write("""
             GitHub refused the review: \(String(errorDescription: refusal)). Each file's review comments go \
             in a review of their own.
             """)
         return try await paths.asyncReduce(nil) { last, path in
-            try await postReview(drafts.filter { $0.path == path }, into: &changes) ?? last
+            // GitHub asks for about a second between requests that create
+            // content.
+            try await sleep(.seconds(1))
+            return try await postReview(drafts.filter { $0.path == path }, into: &changes) ?? last
         }
     }
 

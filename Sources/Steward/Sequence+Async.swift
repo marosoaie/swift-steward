@@ -13,4 +13,9 @@ extension Sequence {
         }
         return result
     }
+
+    /// Runs `body` on each element in turn, waiting for each to finish.
+    func asyncForEach(_ body: (Element) async throws -> Void) async rethrows {
+        try await asyncReduce(()) { _, element in try await body(element) }
+    }
 }

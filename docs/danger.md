@@ -30,7 +30,7 @@ day, as recommended, the five step 5.0 raised in swift-steward#38
 that day too, as recommended and as built, and the fifteen of step
 5.1's API review on 2026-11-08, as recommended. The sections reflect
 the answers. Step 5.4 added review comments (section 9), deciding
-questions 109–111 as the maintainer answered them on 2026-12-07.
+questions 109–112 as the maintainer answered them on 2026-12-07.
 Claims about danger-swift, GitHub, and SwiftPM were checked against
 their sources or by experiment; [Checks](#checks) lists how.
 
@@ -1509,10 +1509,10 @@ had any, unless someone deleted the summary comment (below).
   text: `:warning: Add a CHANGELOG entry.`; a `markdown` finding's text
   alone. A text longer than the summary's budget
   (`maximumSummarySize`) is left out, not cut: it's in the summary.
-- **How many.** At most 25: first the findings at a line that already
-  has one of Steward's comments, so a new finding never takes the
-  comment of one that's still there, then the others in the report's
-  order. The rest stay in the summary and the annotations. The log says
+- **How many.** At most 25: first the findings that keep or edit one
+  of Steward's comments, paired as below, so a new finding never takes
+  the comment of one that's still there, even on its line, then the
+  others in the report's order. The rest stay in the summary and the annotations. The log says
   how many findings that asked got none, and why: not at a changed
   line, too long, or past 25.
 - **Kept in step.** The run lists Steward's review comments, by the
@@ -1522,10 +1522,11 @@ had any, unless someone deleted the summary comment (below).
   text stays as it is. One at the same place with other text is edited;
   if it was deleted since it was listed, it's posted again. The rest
   are posted in one review of the head commit (`event: COMMENT`), so
-  people get one notification. When GitHub refuses it, as it does a
-  whole review for one line its diff doesn't show (below), each file's
-  go in a review of their own, one notification each, so only the files
-  with such a line go without (question 112). The comments left over
+  people get one notification. When GitHub refuses it for a line or a
+  file its diff doesn't show, as it does a whole review for one
+  (below), each file's go in a review of their own, a second apart and
+  one notification each, so only the files with such a line go without
+  (question 112). Any other refusal isn't retried that way. The comments left over
   are deleted:
   those of findings that are fixed or have gone, those GitHub no longer
   shows on a line after a push (`line` is null), and duplicates. A
@@ -1621,8 +1622,8 @@ section above already reflects its answer. From 95 on, as the maintainer
 asked on 2026-11-13, questions are decided without waiting for an
 answer: each recommendation was checked independently by Fable 5.2
 (`claude-fable-5-2`), and the pull request that raised it lists both
-views, for the maintainer to overturn in review. Step 5.4's three
-(109–111) the maintainer answered on 2026-12-07.
+views, for the maintainer to overturn in review. Step 5.4's four
+(109–112) the maintainer answered on 2026-12-07.
 
 1. **Rule shape (S1). Answered 2026-10-26: pure closures** ("pure
    closures"). Rules are pure `(Context) async throws -> [Finding]`
@@ -2294,11 +2295,14 @@ views, for the maintainer to overturn in review. Step 5.4's three
 112. **A review GitHub refuses for one line (5.4). Answered 2026-12-07:
      post again one review per file.** GitHub refuses a whole review
      for one comment on a line its diff doesn't show, and Steward's
-     changed lines can hold such lines (question 106). After a refusal,
-     a run posts each file's comments in a review of its own, so only
-     the files with such a line go without; that costs one notification
-     per file, only then. With the cap applied before, a run still posts
-     at most 25 (section 9).
+     changed lines can hold such lines (question 106). After such a
+     refusal ("Line could not be resolved", or "Path could not be
+     resolved" for a file, checked on the sandbox pull request), a run
+     posts each file's comments in a review of its own, a second apart,
+     so only the files with such a line go without; that costs one
+     notification per file, only then. Any other refusal ends posting
+     as before. With the cap applied before, a run still posts at most
+     25 (section 9).
 
 ## Checks
 
