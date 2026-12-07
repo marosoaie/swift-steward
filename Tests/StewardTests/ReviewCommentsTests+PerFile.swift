@@ -56,16 +56,16 @@ extension ReviewCommentsTests {
             GitHub refused b.swift's review comment: pulls/create-review failed (rejected): Unprocessable Entity: \
             Line could not be resolved.
             Review comments: posted 2 in \(pullRequest.webURL)#pullrequestreview-1, deleted 1.
-            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
-            Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint) Every finding is in the \
-            summary comment and this run's log.
+            ::warning title=Steward::Couldn't post some of the review comments: pulls/create-review failed \
+            (rejected): Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint) Every finding is \
+            in the summary comment and this run's log.
             """))
     }
 
     /// What the warning adds when GitHub refused a review for a line.
     static let unresolvedHint = """
         GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a file git takes \
-        for binary: such a finding gets none, yet counts toward the 25 a run posts.
+        for binary: such a file gets none of its new review comments, which still count toward the 25 a run posts.
         """
 
     @Test("a head that moves on while the reviews a file at a time pause gets none of them")
@@ -129,11 +129,54 @@ extension ReviewCommentsTests {
         #expect(posting.pauses.isEmpty)
         #expect(posting.comments.isEmpty)
         #expect(posting.log.contains("""
+            GitHub refused b.swift's 2 review comments: pulls/create-review failed (rejected): HTTP 422: \
+            Unprocessable Entity: Line could not be resolved.
             Review comments: deleted 1.
             ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
             HTTP 422: Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint)
             """))
         #expect(!posting.log.contains("a review of their own"))
+    }
+
+    @Test("a review refused for every file a file at a time posts none, and the warning gives the first refusal")
+    func perFileAllRefused() async throws {
+        // a.swift's line 2 isn't in the diff, nor is b.swift.
+        let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["a.swift": [1]]))
+        let pauses = StickyCommentTests.Pauses()
+        let (outcome, log) = try await Self.post([
+            Finding.warning("One", at: Location(path: "a.swift", line: 2)),
+            .warning("Two", at: Location(path: "b.swift", line: 7)),
+        ], through: host) { await pauses.take($0) }
+        guard case .failed(_, posted: 0) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(await pauses.taken == [.seconds(1), .seconds(1)])
+        #expect(await host.reviewComments.isEmpty)
+        #expect(log.contains("""
+            Each file's review comments go in a review of their own.
+            GitHub refused a.swift's review comment: pulls/create-review failed (rejected): Unprocessable Entity: \
+            Line could not be resolved.
+            GitHub refused b.swift's review comment: pulls/create-review failed (rejected): Unprocessable Entity: \
+            Path could not be resolved.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+            Unprocessable Entity: Line could not be resolved. \(Self.unresolvedHint)
+            """))
+    }
+
+    @Test("findings on a file GitHub refuses keep their places among the 25, so the one past them gets none")
+    func refusedKeepPlaces() async throws {
+        let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["b.swift": [7]]))
+        let onA = (1...25).map { (line: Int) in Finding.warning("A\(line)", at: Location(path: "a.swift", line: line)) }
+        let (outcome, log) = try await Self.post(onA + [.warning("B", at: Location(path: "b.swift", line: 7))],
+                                                 through: host)
+        guard case .failed = outcome else { Issue.record("\(outcome)"); return }
+        #expect(await host.requests.filter { if case .createReview = $0 { true } else { false } }.count == 1)
+        #expect(await host.reviewComments.isEmpty)
+        #expect(log.contains("No review comment for 1 finding that asks for one: 1 past the 25 a run posts."))
+        #expect(log.contains("""
+            GitHub refused a.swift's 25 review comments: pulls/create-review failed (rejected): Unprocessable \
+            Entity: Path could not be resolved.
+            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+            Unprocessable Entity: Path could not be resolved. \(Self.unresolvedHint)
+            """))
     }
 
     @Test("a failure part way through the reviews a file at a time still logs what was written before it",
@@ -163,7 +206,7 @@ extension ReviewCommentsTests {
         #expect(posting.log.contains("Review comments: posted 1 in "))
         #expect(posting.log.contains("""
             , edited 1.
-            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (forbidden)
+            ::warning title=Steward::Couldn't post some of the review comments: pulls/create-review failed (forbidden)
             """))
     }
 
@@ -187,6 +230,15 @@ extension ReviewCommentsTests {
             to \(login).
             """
         #expect(posting.log.components(separatedBy: warning).count - 1 == (login == "steward-app[bot]" ? 1 : 0))
+    }
+
+    @Test("a review GitHub names no author for doesn't warn about --summary-author")
+    func noAuthor() async throws {
+        let github = FakeGitHub(head: Self.head, login: "steward-app[bot]", namesReviewAuthor: false)
+        let finding = Finding.warning("One", at: Location(path: "a.swift", line: 1)).postingReviewComment()
+        let posting = try await Self.post([finding], to: github)
+        #expect(posting.changes?.created == 1)
+        #expect(!posting.log.contains("--summary-author"))
     }
 
     /// Posts the review comments `findings` ask for, each asking, through

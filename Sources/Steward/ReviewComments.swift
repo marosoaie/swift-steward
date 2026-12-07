@@ -49,8 +49,9 @@ struct ReviewComments: PullRequestPosting {
         /// The pull request's head moved on to this commit, so posting
         /// stopped: before its first write, or before a write's retry.
         case stale(head: String)
-        /// A request failed, even after its retry when it got one.
-        case failed(any Error)
+        /// A request failed, even after its retry when it got one, once
+        /// `posted` new comments were in.
+        case failed(any Error, posted: Int = 0)
     }
 
     /// How many review comments posting left as they were, edited, posted,
@@ -116,8 +117,7 @@ struct ReviewComments: PullRequestPosting {
         keeping comments: [ReviewComment]
     ) -> [ReviewComment.Draft] {
         let asking = findings.filter(\.postsReviewComment)
-        // Without text a comment says nothing, and a blank one, only
-        // Steward's marker, may make GitHub refuse the whole review.
+        // Without text, its comment would say nothing.
         let written = asking.filter { !$0.text.allSatisfy(\.isWhitespace) }
         let placed = written.compactMap { finding -> ReviewComment.Draft? in
             guard let path = finding.location?.path, let line = finding.location?.line,
@@ -222,7 +222,8 @@ struct ReviewComments: PullRequestPosting {
             // Before the outcome's line, which says only why posting stopped.
             if let line = Self.line(for: changes) { log.write(line) }
             if let moved = error as? MovedHead { return .stale(head: moved.head) }
-            throw error
+            if error is CancellationError { throw error }
+            return .failed(error, posted: changes.created)
         }
     }
 
@@ -241,7 +242,11 @@ struct ReviewComments: PullRequestPosting {
         }
         // Any other refusal, such as a review sent too soon after another,
         // isn't about one file.
-        guard paths.count > 1, Self.isUnresolved(refusal) else { return refusal }
+        guard Self.isUnresolved(refusal) else { return refusal }
+        if paths.count == 1, let path = paths.first {
+            logRefusal(of: path, comments: drafts.count, refusal)
+            return refusal
+        }
         log.write("""
             GitHub refused the review: \(String(errorDescription: refusal)). Each file's review comments go \
             in a review of their own.
@@ -258,10 +263,7 @@ struct ReviewComments: PullRequestPosting {
             let file = drafts.filter { $0.path == path }
             guard let fileRefusal = try await postReview(file, into: &changes) else { continue }
             refused = true
-            log.write("""
-                GitHub refused \(path)'s \(file.count == 1 ? "review comment" : "\(file.count) review comments"): \
-                \(String(errorDescription: fileRefusal)).
-                """)
+            logRefusal(of: path, comments: file.count, fileRefusal)
             if !Self.isUnresolved(fileRefusal) {
                 let left = paths.dropFirst(index + 1)
                 if !left.isEmpty { log.write("The files after it get none either: \(left.joined(separator: ", ")).") }
@@ -271,6 +273,13 @@ struct ReviewComments: PullRequestPosting {
         }
         // The first, which is about a file, so the warning says why.
         return refused ? refusal : nil
+    }
+
+    private func logRefusal(of path: String, comments: Int, _ refusal: PullRequestHostError) {
+        log.write("""
+            GitHub refused \(path)'s \(comments == 1 ? "review comment" : "\(comments) review comments"): \
+            \(String(errorDescription: refusal)).
+            """)
     }
 
     /// Whether `error` is GitHub refusing a review for a line or a file its
@@ -340,17 +349,17 @@ struct ReviewComments: PullRequestPosting {
                 """)
         // Without findings that ask, a run only clears up after earlier
         // runs, and a Dangerfile that never opts in shows nothing of it.
-        case .failed(let error) where !asking:
+        case .failed(let error, _) where !asking:
             log.write("Couldn't clear up the review comments of earlier runs: \(String(errorDescription: error)).")
-        case .failed(let error):
+        case .failed(let error, let posted):
             let rest = "Every finding is in the summary comment and this run's log."
             log.warning(Self.warning(
-                "Couldn't post the review comments",
+                "Couldn't post \(posted > 0 ? "some of " : "")the review comments",
                 for: error,
                 then: Self.isUnresolved(error) ? """
                     GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a \
-                    file git takes for binary: such a finding gets none, yet counts toward the \(Self.limit) a \
-                    run posts. \(rest)
+                    file git takes for binary: such a file gets none of its new review comments, which still \
+                    count toward the \(Self.limit) a run posts. \(rest)
                     """ : rest
             ))
         }
