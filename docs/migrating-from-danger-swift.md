@@ -162,7 +162,8 @@ finding with a location:
 
 In CI, Steward annotates a finding with a location, so it shows on its
 line in the Files changed tab: a failure as an error, a warning as a
-warning, and a message as a notice. One with a path but no line is
+warning, and a message as a notice, unless its review comment, below,
+shows it there instead. One with a path but no line is
 listed with the check run instead. The finding is also a row of the
 summary comment that links to that line in the pull request's head
 commit. The line is the head's, as the Files changed tab shows it, and
@@ -174,8 +175,11 @@ error, 10 warning, and 10 notice annotations per step; the summary
 comment keeps every finding.
 A `markdown` finding, or one without a location, is in the summary only.
 
-Steward doesn't post review comments on the diff, so
-`suggestion(code:file:line:)` has no equivalent.
+Since 0.5.0, Steward posts a finding as a review comment on its line
+when the finding or its rule opts in (`.postingReviewComment()`,
+`.postingReviewComments()`), but a comment carries the finding's text,
+not a suggested change, so `suggestion(code:file:line:)` has no
+equivalent.
 
 ## Plugins become rules
 
@@ -245,7 +249,8 @@ section has the rest.
 
 ## What has no equivalent yet
 
-- Review comments on the diff, and `suggestion(code:file:line:)`.
+- `suggestion(code:file:line:)`: a review comment carries a finding's
+  text, not a suggested change.
 - GitHub's API from rules: `danger.github.api`, `reviews`, and
   `requestedReviewers`. The pull request's data comes from the event.
 - GitLab and Bitbucket, and CI services other than GitHub Actions.

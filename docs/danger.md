@@ -1439,14 +1439,15 @@ is `v0.1.0`, and its moving `v1` waits for 1.0.
 
 ## 9. Review comments (step 5.4)
 
-The summary comment and the annotations show every finding, but nobody
-can reply to an annotation, and GitHub shows only ten of each kind per
-step. A Dangerfile can also have a finding posted as a review comment on
-its line in Files changed, where people reply to it and resolve it. It's
-opt-in, and the summary doesn't change. A finding whose review comment
-is on the pull request after the run, posted, edited or left as it was,
-gets no annotation, since the comment shows it on that line already;
-every other finding keeps its annotation (questions 109–113).
+Without review comments, the summary comment and the annotations show
+the findings, but nobody can reply to an annotation, and GitHub shows
+only ten of each kind per step. A Dangerfile can also have a finding
+posted as a review comment on its line in Files changed, where people
+reply to it and resolve it. It's opt-in, and the summary doesn't change.
+A finding whose review comment is on the pull request after the run,
+posted, edited or left as it was, gets no annotation, since the comment
+shows it on that line already; every other finding keeps its annotation
+(questions 109–113).
 
 ### Opting in
 
@@ -1520,9 +1521,11 @@ had any, unless someone deleted the summary comment (below).
 - **How many.** At most 25: first the findings that keep or edit one
   of Steward's comments, paired as below, so a new finding never takes
   the comment of one that's still there, even on its line, then the
-  others in the report's order. The rest stay in the summary and the annotations. The log says
-  how many findings that asked got none, and why: no text, not at a
-  changed line, too long, or past 25.
+  others in the report's order. The rest stay in the summary and the
+  annotations, but for one identical in path, line, kind and text to a
+  finding within them: that finding's comment says what it says, so it
+  has no annotation. The log says how many findings that asked got
+  none, and why: no text, not at a changed line, too long, or past 25.
 - **Kept in step.** The run lists Steward's review comments, by the
   same marker and `--summary-author` as the summary comment
   ([docs/github-api.md](github-api.md) has the host's side), and pairs
@@ -2354,7 +2357,10 @@ remark of theirs that day.
      past the 25, and every finding of a run whose posting doesn't
      finish, for a newer head, a summary comment by another account than
      `--summary-author`, a review GitHub refuses for a line or a file, or
-     a failed request. The summary doesn't change (section 9).
+     a failed request. The summary doesn't change (section 9). A
+     comment left unchanged in a thread someone resolved is collapsed in
+     Files changed, and its finding then has no annotation there either;
+     it's still in the summary.
 
 ## Checks
 
