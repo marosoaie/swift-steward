@@ -163,8 +163,8 @@ finding with a location:
 In CI, Steward annotates a finding with a location, so it shows on its
 line in the Files changed tab: a failure as an error, a warning as a
 warning, and a message as a notice, unless its review comment shows it
-there instead (below, from the release after 0.5.1). One with a path
-but no line is listed with the check run instead. The finding is also a row of the
+there instead (below, from 0.5.2). One with a path but no line is listed
+with the check run instead. The finding is also a row of the
 summary comment that links to that line in the pull request's head
 commit. The line is the head's, as the Files changed tab shows it, and
 the path is repository-relative. A rule that reads a file from disk
@@ -177,10 +177,10 @@ A `markdown` finding, or one without a location, is in the summary only.
 
 Since 0.5.0, Steward posts a finding as a review comment on its line
 when the finding or its rule opts in (`.postingReviewComment()`,
-`.postingReviewComments()`). From the release after 0.5.1, a finding
-whose comment is posted has no annotation, so it shows once; 0.5.0 and
-0.5.1 show both. A comment carries the finding's text, not a suggested
-change, so `suggestion(code:file:line:)` has no equivalent.
+`.postingReviewComments()`). From 0.5.2, a finding whose comment is
+posted has no annotation, so it shows once; 0.5.0 and 0.5.1 show both.
+A comment carries the finding's text, not a suggested change, so
+`suggestion(code:file:line:)` has no equivalent.
 
 ## Plugins become rules
 
