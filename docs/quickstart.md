@@ -17,8 +17,8 @@ From your repository's root, copy the template and check that it builds
 and its tests pass:
 
 ```sh
-curl -fsSL https://github.com/marosoaie/swift-steward/archive/refs/tags/v0.5.1.tar.gz \
-  | tar -xz --strip-components=2 swift-steward-0.5.1/Templates/Dangerfile
+curl -fsSL https://github.com/marosoaie/swift-steward/archive/refs/tags/v0.5.2.tar.gz \
+  | tar -xz --strip-components=2 swift-steward-0.5.2/Templates/Dangerfile
 swift build --package-path Dangerfile
 swift test --package-path Dangerfile
 ```
@@ -144,10 +144,9 @@ them; a lint report's are left out.
 annotation. To post it there as a review comment instead, which people
 are notified of and can reply to, opt in: `.postingReviewComments()` on
 a rule or on a group's rules, or `.postingReviewComment()` on one
-finding. Review comments are in Steward 0.5.0 and later; until the
-release after 0.5.1, a finding with one also keeps its annotation. A
-finding that gets no comment, such as one past the 25 a run posts,
-keeps its annotation.
+finding. Review comments are in Steward 0.5.0 and later; before 0.5.2,
+a finding with one also keeps its annotation. A finding that gets no
+comment, such as one past the 25 a run posts, keeps its annotation.
 
 ```swift
 static var rules: [Rule] {
