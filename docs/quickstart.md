@@ -178,11 +178,12 @@ its types, functions, members and imports, and keeps what a rule finds
 about the code the pull request changed. In `Dangerfile/Package.swift`,
 add it beside swift-steward. Its README's
 [Setting up](https://github.com/marosoaie/steward-lang-swift#setting-up)
-shows the requirement and the Steward minor release it goes with.
-steward-lang-swift takes Steward 0.6 from its 0.7.0 release; until
-then, a Dangerfile with rules about Swift source sets its swift-steward
-requirement to `.upToNextMinor(from: "0.5.0")`. For Steward 0.5, the
-requirement is:
+shows the requirement and the Steward minor release it goes with. Each
+steward-lang-swift release builds against one Steward minor release:
+its 0.6.x against Steward 0.5, and its 0.7.0, once it's out, against
+Steward 0.6. Until 0.7.0 is out, a Dangerfile with rules about Swift
+source stays on Steward 0.5, which has no `--id`: it changes its
+swift-steward requirement to `.upToNextMinor(from: "0.5.0")` and adds:
 
 ```swift
 .package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.6.0")),
@@ -222,9 +223,8 @@ template's rules build in about half a minute and rules that build
 swift-syntax in about two minutes
 ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
 The committed `Package.resolved` keeps every run on the same versions.
-Each steward-lang-swift release builds against one Steward minor
-release, so moving to Steward's next minor release waits for a
-steward-lang-swift release that takes it. steward-lang-swift's
+Moving to Steward's next minor release waits for a steward-lang-swift
+release that builds against it. steward-lang-swift's
 [README](https://github.com/marosoaie/steward-lang-swift#readme) lists
 what a rule can read, has more worked rules, and shows how to test them.
 
