@@ -63,9 +63,10 @@ extension SummaryMarker {
     /// The marker of a run with `id`, `<!-- steward-summary:<id> -->`, or
     /// `steward` without one.
     ///
-    /// - Precondition: `id` is nil or one `isValid(id:)` accepts, as
-    ///   `--id` checks before a run gets this far; any other could end the
-    ///   HTML comment early.
+    /// - Precondition: `id` is nil or one `isValid(id:)` accepts; any
+    ///   other could end the HTML comment early. A release build doesn't
+    ///   check it, so the caller passes a valid one, as the runner does
+    ///   once `--id` has checked it.
     init(id: String?) {
         assert(id.map(Self.isValid(id:)) ?? true, "An id SummaryMarker.isValid(id:) refuses")
         self = id.map { SummaryMarker(line: "<!-- steward-summary:\($0) -->") } ?? .steward

@@ -73,8 +73,9 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     ///     several runs on one pull request each keep a summary comment
     ///     and review comments of their own. Nil keeps the plain marker, a
     ///     run's without an id. It must be 1 to 64 of the ASCII letters and
-    ///     digits, `.`, `_` and `-`, as `--id` checks before a run gets
-    ///     here: a debug build stops at any other.
+    ///     digits, `.`, `_` and `-`. A release build doesn't check it, so
+    ///     the caller passes a valid one, as the runner does once `--id`
+    ///     has checked it; a debug build stops at any other.
     public init(
         owner: String,
         repository: String,

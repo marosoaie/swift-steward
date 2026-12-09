@@ -400,11 +400,12 @@ of a matrix each run Steward on one pull request, give each run an id
 of its own, with `--id <id>`: 1 to 64 ASCII letters, digits, `.`, `_`
 and `-`, such as `--id ios`, or `--id ${{ matrix.platform }}` in a
 matrix. A run with an id keeps a summary comment and review comments of
-its own, which runs with another id, or none, leave alone, and its
-summary's headline starts with the id. Runs with different ids can post
-at the same time. Without ids, every run would overwrite the others'
-summary, delete their review comments, and post its own again on every
-run, so at most one of the runs can go without one.
+its own, which runs with another id, or none, never touch, and its
+summary's headline starts with the id. Review comments don't name the
+id, so two jobs' comments on one line are told apart only by their
+text. Without ids, every run would overwrite the others' summary,
+delete their review comments, and post its own again on every run, so
+at most one of the runs can go without one.
 
 Without the Action, `--id` goes after the Dangerfile's product name:
 `swift run --package-path Dangerfile Dangerfile --id ios`, or

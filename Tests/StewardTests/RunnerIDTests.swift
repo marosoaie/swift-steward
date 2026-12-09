@@ -27,6 +27,9 @@ struct RunnerIDTests {
         let github = FakeGitHub(head: fixture.head)
         var comments: [[FakeGitHub.Comment]] = []
         var reviewComments: [[FakeGitHub.ReviewComment]] = []
+        // Imperative: the runs go one after another, each over what the
+        // runs before it left on the fake, as one job's run after another
+        // job's would, and each round's comments are kept to compare.
         for _ in 1...2 {
             for (id, text) in [("ios", "iOS"), ("android_tv", "Android")] {
                 let outcome = try await RunnerTests.run(Self.inline(text), ["--id", id], on: fixture, github: github)

@@ -1061,6 +1061,9 @@ when non-empty, then the `markdown` findings as they are, then a footer:
 <sub>Steward 0.1.0 · [workflow run](https://github.com/o/r/actions/runs/123) · 4c95447</sub>
 ```
 
+A run with an id, `--id ios`, starts the headline with it:
+`` `ios`: **2 failures, 1 warning** on 4c95447 `` (question 114).
+
 - **The layout and icons follow danger-js** (`:no_entry_sign:`,
   `:warning:`, `:book:`), so a team migrating from danger-swift
   recognizes the comment. Within a table, findings keep rule order.
