@@ -17,8 +17,8 @@ From your repository's root, copy the template and check that it builds
 and its tests pass:
 
 ```sh
-curl -fsSL https://github.com/marosoaie/swift-steward/archive/refs/tags/v0.5.2.tar.gz \
-  | tar -xz --strip-components=2 swift-steward-0.5.2/Templates/Dangerfile
+curl -fsSL https://github.com/marosoaie/swift-steward/archive/refs/tags/v0.6.0.tar.gz \
+  | tar -xz --strip-components=2 swift-steward-0.6.0/Templates/Dangerfile
 swift build --package-path Dangerfile
 swift test --package-path Dangerfile
 ```
@@ -48,9 +48,9 @@ sources in your repository, though, so scripts, linters and rules that
 pick files by path see it now; exclude `Dangerfile/` where they should
 skip it.
 
-**Steward's version.** The template depends on swift-steward 0.5.x, at
+**Steward's version.** The template depends on swift-steward 0.6.x, at
 the release `Package.resolved` pins, and
-`swift package update --package-path Dangerfile` takes 0.5.x's fixes.
+`swift package update --package-path Dangerfile` takes 0.6.x's fixes.
 Under 0.x a minor release may break, so moving to the next one is an
 edit of the requirement in `Dangerfile/Package.swift`.
 
@@ -422,9 +422,9 @@ Without the Action, `--id` goes after the Dangerfile's product name:
 `swift run --package-path Dangerfile Dangerfile --id ios`, or
 `--id=<id>` for an id that starts with `-`; with steward-action, in its
 `id` input, from the release of the Action that adds it. `--id` is in
-the release of Steward after 0.5.2. A run finds only the comments with
-its own id, so after a job's id is added or changed, the comments it
-posted before stay on open pull requests until someone deletes them.
+Steward 0.6.0 and later. A run finds only the comments with its own id,
+so after a job's id is added or changed, the comments it posted before
+stay on open pull requests until someone deletes them.
 
 ## History
 

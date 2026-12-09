@@ -50,8 +50,8 @@ be posted as review comments on their lines, which people can reply to:
 ([the quickstart](docs/quickstart.md#2-write-the-rules) says more).
 Review comments are in 0.5.0 and later.
 
-Steward is at 0.5. Until 1.0, a minor release may change its API, so a
-Dangerfile depends on 0.5.x.
+Steward is at 0.6. Until 1.0, a minor release may change its API, so a
+Dangerfile depends on 0.6.x.
 
 ## Where to start
 
@@ -333,7 +333,7 @@ needs:
 ```swift
 // Package.swift
 .package(url: "https://github.com/marosoaie/git-diff-parser.git", .upToNextMinor(from: "0.4.0")),
-.package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.5.0")),
+.package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.6.0")),
 // target dependencies (pick what you need):
 .product(name: "GitDiffKit", package: "git-diff-parser"),
 .product(name: "BuildLogKit", package: "swift-steward"),
