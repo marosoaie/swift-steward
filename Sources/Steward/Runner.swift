@@ -13,14 +13,15 @@ import StewardVersion
 struct Runner: Sendable {
     /// Makes the host a run reads a pull request and posts its summary
     /// through: the API's root, the repository's owner and name, a token,
-    /// if any, and the login whose summary comments count, if only one's
-    /// do.
+    /// if any, the login whose summary comments count, if only one's do,
+    /// and the run's id, `--id`, if it has one.
     typealias HostFactory = @Sendable (
         _ apiURL: URL,
         _ owner: String,
         _ repository: String,
         _ token: String?,
-        _ summaryAuthor: String?
+        _ summaryAuthor: String?,
+        _ id: String?
     ) -> any PullRequestHost
 
     /// The most UTF-8 bytes GitHub takes in a step's job summary: it drops
@@ -55,13 +56,14 @@ struct Runner: Sendable {
             environment: ProcessInfo.processInfo.environment,
             currentDirectory: FileManager.default.currentDirectoryPath,
             console: .standard,
-            makeHost: { apiURL, owner, repository, token, summaryAuthor in
+            makeHost: { apiURL, owner, repository, token, summaryAuthor, id in
                 GitHubHost(
                     owner: owner,
                     repository: repository,
                     token: token,
                     apiURL: apiURL,
-                    summaryAuthor: summaryAuthor
+                    summaryAuthor: summaryAuthor,
+                    id: id
                 )
             }
         )
@@ -209,7 +211,8 @@ struct Runner: Sendable {
             serverURL: context.run.serverURL,
             origin: origin,
             // Links go to the head commit, which lacks these.
-            unlinkedPaths: Set(changes.deletedFiles + changes.renamedFiles.map(\.from)).subtracting(headPaths)
+            unlinkedPaths: Set(changes.deletedFiles + changes.renamedFiles.map(\.from)).subtracting(headPaths),
+            id: options.id
         )
     }
 

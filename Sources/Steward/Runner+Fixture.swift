@@ -40,7 +40,7 @@ package struct FixtureRun: Sendable {
             ],
             currentDirectory: context.run.workspace,
             console: recording.console,
-            makeHost: { _, _, _, _, _ in host },
+            makeHost: { _, _, _, _, _, _ in host },
             // Fixed, so a test can compare logs: no one writes the
             // fixture's text to end the pause with.
             makeToken: { "steward-fixture" }

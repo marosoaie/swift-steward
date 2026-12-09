@@ -7,12 +7,14 @@ struct OptionsTests {
     func defaults() throws {
         #expect(try Options(arguments: []) == Options())
         #expect(Options().summaryAuthor == "github-actions[bot]")
+        #expect(Options().id == nil)
     }
 
     @Test("every option parses, its value either after = or as the next argument", arguments: [
         ["--base", "main", "--pull-request", "27", "--report", "out.json", "--fail-on-post-error",
-         "--summary-author", "app[bot]"],
-        ["--base=main", "--pull-request=27", "--report=out.json", "--fail-on-post-error", "--summary-author=app[bot]"],
+         "--summary-author", "app[bot]", "--id", "ios_17.x"],
+        ["--base=main", "--pull-request=27", "--report=out.json", "--fail-on-post-error", "--summary-author=app[bot]",
+         "--id=ios_17.x"],
     ])
     func everyOption(arguments: [String]) throws {
         var expected = Options()
@@ -21,6 +23,7 @@ struct OptionsTests {
         expected.reportPath = "out.json"
         expected.failsOnPostError = true
         expected.summaryAuthor = "app[bot]"
+        expected.id = "ios_17.x"
         #expect(try Options(arguments: arguments) == expected)
     }
 
@@ -50,6 +53,14 @@ struct OptionsTests {
         (["--pull-request=-3"], .invalidPullRequest("-3")),
         (["--pull-request", "#27"], .invalidPullRequest("#27")),
         (["--pull-request=99999999999999999999"], .invalidPullRequest("99999999999999999999")),
+        (["--id"], .missingValue("--id")),
+        (["--id="], .missingValue("--id")),
+        (["--id", "-->"], .missingValue("--id")),
+        (["--id=-->"], .invalidID("-->")),
+        (["--id", "a b"], .invalidID("a b")),
+        (["--id", "ios>"], .invalidID("ios>")),
+        (["--id", "é"], .invalidID("é")),
+        (["--id", String(repeating: "z", count: 65)], .invalidID(String(repeating: "z", count: 65))),
     ])
     func malformed(arguments: [String], error: OptionsError) {
         #expect(throws: error) { try Options(arguments: arguments) }
@@ -61,7 +72,7 @@ struct OptionsTests {
         #expect(usage.hasPrefix("USAGE: PullRequestChecks [--base <ref>]"))
         let mentions = [
             "--base <ref>", "--pull-request <number>", "--report <path>", "--fail-on-post-error",
-            "--summary-author <login>", "-h, --help",
+            "--summary-author <login>", "--id <id>", "-h, --help",
             "  0  ", "  1  ", "  2  ",
         ]
         #expect(mentions.allSatisfy { usage.contains($0) })

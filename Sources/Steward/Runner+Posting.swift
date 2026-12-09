@@ -116,7 +116,9 @@ extension Runner {
                 """)
             return (failed, [])
         }
-        let host = makeHost(context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor)
+        let host = makeHost(
+            context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor, options.id
+        )
         let comment = StickyComment(
             host: host, pullRequest: pullRequest.number, headCommit: context.git.head, log: log, sleep: sleep
         )

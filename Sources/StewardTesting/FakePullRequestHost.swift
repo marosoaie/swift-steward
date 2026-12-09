@@ -51,7 +51,8 @@ public actor FakePullRequestHost: PullRequestHost {
         case deleteReviewComment(ReviewComment.ID)
     }
 
-    /// What `GitHubHost` takes: 65,536 bytes less its marker line.
+    /// What `GitHubHost` takes: 65,536 bytes less its marker line, for a
+    /// run without an id.
     @usableFromInline static let gitHubMaximumSummarySize = GitHubHost.stewardMaximumSummarySize
 
     /// The most UTF-8 bytes a summary comment or a review comment may have.
@@ -88,8 +89,9 @@ public actor FakePullRequestHost: PullRequestHost {
     ///     path; nil, the default, for any line. A context's
     ///     `git.changedLineNumbers` are lines a diff shows.
     ///   - maximumSummarySize: The most UTF-8 bytes a summary comment or a
-    ///     review comment may have; by default what `GitHubHost` takes, so
-    ///     a run cuts the summary where it would on GitHub.
+    ///     review comment may have; by default what `GitHubHost` takes for
+    ///     a run without `--id`, as a fixture run is, so a run cuts the
+    ///     summary where it would on GitHub.
     public init(
         pullRequest: PullRequest = .fixture(),
         comments: [String] = [],

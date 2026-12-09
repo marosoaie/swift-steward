@@ -17,6 +17,9 @@ import Foundation
 ///
 /// Locations link to the head commit's blob on the server. A report
 /// without findings renders as `**No findings** on 4c95447` and the footer.
+/// A run with an id (`--id ios`) names it before the headline,
+/// `` `ios`: **No findings** on 4c95447 ``, so the summaries of several
+/// runs on one pull request can be told apart.
 struct Summary: Sendable {
     /// Where the run happened, as the footer says.
     enum Origin: Sendable, Hashable {
@@ -36,6 +39,8 @@ struct Summary: Sendable {
     /// Paths the head commit doesn't have, such as deleted files: they're
     /// shown without a link, which would lead nowhere.
     var unlinkedPaths: Set<String> = []
+    /// The run's id, `--id`, which the headline names; nil without one.
+    var id: String?
 
     /// The Markdown, ending with a line break, whatever its size.
     var text: String {
@@ -120,7 +125,8 @@ struct Summary: Sendable {
             return count == 0 ? nil : "\(count) \(count == 1 ? noun.singular : noun.plural)"
         }
         let what = counts.isEmpty ? "No findings" : counts.joined(separator: ", ")
-        return "**\(what)** on \(shortCommit)"
+        let headline = "**\(what)** on \(shortCommit)"
+        return id.map { "\(Markdown.codeSpan($0)): \(headline)" } ?? headline
     }
 
     var footer: String {
