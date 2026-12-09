@@ -179,13 +179,13 @@ about the code the pull request changed. In `Dangerfile/Package.swift`,
 add it beside swift-steward. Its README's
 [Setting up](https://github.com/marosoaie/steward-lang-swift#setting-up)
 shows the requirement and the Steward minor release it goes with; for
-Steward 0.6, the template's, that's:
+the template's Steward 0.6, that's:
 
 ```swift
 .package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.7.0")),
 ```
 
-and its library to the `Dangerfile` target's dependencies:
+Add its library to the `Dangerfile` target's dependencies:
 
 ```swift
 .product(name: "StewardSwift", package: "steward-lang-swift"),
@@ -398,16 +398,16 @@ newer run.
 
 A run finds and replaces the summary comment and review comments that
 runs before it posted. So when two workflows, two jobs, or the entries
-of a matrix each run Steward on one pull request, give each run an id
-of its own, with `--id <id>`: 1 to 64 ASCII letters, digits, `.`, `_`
-and `-`, such as `--id ios`, or each matrix entry's value (below).
-A run with an id keeps a summary comment and review comments of
-its own, which runs with another id, or none, never touch, and its
-summary's headline starts with the id. Review comments don't name the
-id, so two jobs' comments on one line are told apart only by their
-text. Without ids, every run would overwrite the others' summary,
-delete their review comments, and post its own again on every run, so
-at most one of the runs can go without one.
+of a matrix each run Steward on one pull request, give each run an id of
+its own, with `--id <id>`: 1 to 64 ASCII letters, digits, `.`, `_` and
+`-`, such as `--id ios`, or each matrix entry's value (below). A run
+with an id keeps a summary comment and review comments of its own, which
+runs with another id, or none, never touch, and its summary's headline
+starts with the id. Review comments don't name the id, so two jobs'
+comments on one line are told apart only by their text. Without ids,
+every run would overwrite the others' summary, delete their review
+comments, and post its own again on every run, so at most one of the
+runs can go without one.
 
 Runs with different ids may run at once, as a matrix's entries do in
 one workflow run; the `concurrency` group still has to keep two runs
@@ -431,11 +431,12 @@ so no matrix value can become part of the script:
           STEWARD_ID: ${{ matrix.platform }}
 ```
 
-With steward-action, the id goes in its `id` input, from the release of
-the Action that adds it. `--id` is in Steward 0.6.0 and later. A run
-finds only the comments with its own id, so after a job's id is added or
-changed, the comments it posted before stay on open pull requests until
-someone deletes them.
+Each value has to be a valid id: one such as `iOS Simulator`, with its
+space, stops the run before it posts anything. With steward-action, the
+id goes in its `id` input, from the release of the Action that adds it.
+`--id` is in Steward 0.6.0 and later. A run finds only the comments with
+its own id, so after a job's id is added or changed, the comments it
+posted before stay on open pull requests until someone deletes them.
 
 ## History
 
