@@ -1001,8 +1001,8 @@ drift.
 ### Finding it: the marker
 
 Step 3.5 settled the mechanism: the summary is the comment whose first
-line is exactly `<!-- steward-summary -->`, an HTML comment GitHub
-doesn't render. `GitHubHost` adds the line when posting and strips it
+line is exactly the run's marker line, `<!-- steward-summary -->`
+without an id (below), an HTML comment GitHub doesn't render. `GitHubHost` adds the line when posting and strips it
 when reading, so the renderer never sees it. Two choices are left:
 
 - **Whose comments count.** Steward passes `summaryAuthor`, so a comment
@@ -1155,12 +1155,15 @@ deletion also lists the summary comments again before its retry: when
 the one this run kept is gone, it deletes no more.
 
 Without that `concurrency` group, concurrent runs on one pull request
-are unsupported, even for the same commit: GitHub's comment API has no
-locking and no compare-and-set, so the sticky comment isn't race-free.
-The checks above cover a run whose head moved and one run's own
-retries; they can't order two runs against each other, and two runs
-posting at once can leave a duplicate, or no summary until the next run
-posts. That's why the Action's documentation (4.8) sets the group.
+with the same id, or both without one, are unsupported, even for the
+same commit: GitHub's comment API has no locking and no
+compare-and-set, so the sticky comment isn't race-free. The checks
+above cover a run whose head moved and one run's own retries; they
+can't order two runs against each other, and two runs posting at once
+can leave a duplicate, or no summary until the next run posts. That's
+why the Action's documentation (4.8) sets the group. Runs with
+different ids (question 114) never find each other's summary, so they
+may run at once, as a matrix's entries do.
 
 ## 6. Running, exit codes, and posting failures (S6)
 
@@ -1625,11 +1628,18 @@ Limits:
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.
-- As for the summary (section 5), runs that overlap on one pull request,
-  without the Action's `concurrency` group, can each find none of the
-  other's comments and both post them: a second review and
-  notification, whose duplicates the next run deletes. Runs one after
-  another don't, since Steward never reads GitHub through a cache.
+- As for the summary (section 5), runs with the same id, or both
+  without one, that overlap on one pull request, without the Action's
+  `concurrency` group, can each find none of the other's comments and
+  both post them: a second review and notification, whose duplicates
+  the next run deletes. Runs one after another don't, since Steward
+  never reads GitHub through a cache. Runs with different ids never
+  touch each other's comments, but each posts its review as the same
+  account, and two at once haven't been tried: if GitHub refuses one,
+  that run warns, or fails under `--fail-on-post-error`, and posts
+  those comments on its next run.
+- The cap of 25 is a run's, so it's per id: several jobs with ids can
+  leave 25 each.
 
 The report carries the opt-in as each finding's `review_comment`
 (section 4), so a later fork flow (section 4) posts from the report:

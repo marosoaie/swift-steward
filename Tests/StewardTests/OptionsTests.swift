@@ -75,7 +75,7 @@ struct OptionsTests {
         #expect(usage.hasPrefix("USAGE: PullRequestChecks [--base <ref>]"))
         let mentions = [
             "--base <ref>", "--pull-request <number>", "--report <path>", "--fail-on-post-error",
-            "--summary-author <login>", "--id <id>", "-h, --help",
+            "--summary-author <login>", "\n  --id <id>                An id for this run", "-h, --help",
             "  0  ", "  1  ", "  2  ",
         ]
         #expect(mentions.allSatisfy { usage.contains($0) })

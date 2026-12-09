@@ -380,13 +380,13 @@ as it was when the event fired.
   Give a token of your own only what a pull request's author may do:
   comment on this repository's pull requests, and nothing more.
 
-## One run per pull request at a time
+## One run per id at a time
 
 The `concurrency` group lets one run per pull request go on and cancels
 the one before it. GitHub's comment API has no locking, so two runs
-posting to one pull request at the same time can leave a duplicate
-summary, or none until the next run; without the group, that's
-unsupported. The group's name includes the workflow's, because groups
+with the same id, or both without one, posting to one pull request at
+the same time can leave a duplicate summary, or none until the next
+run; without the group, that's unsupported. The group's name includes the workflow's, because groups
 are shared by every workflow in the repository: two workflows that both
 named theirs after the pull request would cancel each other. A run whose
 pull request got a newer head in the meantime doesn't post at all, and
@@ -406,6 +406,15 @@ id, so two jobs' comments on one line are told apart only by their
 text. Without ids, every run would overwrite the others' summary,
 delete their review comments, and post its own again on every run, so
 at most one of the runs can go without one.
+
+Runs with different ids may run at once, as a matrix's entries do in
+one workflow run; the `concurrency` group still has to keep two runs
+with the same id apart (above). Each run posts its review comments in a
+review of its own, as the same account, and two reviews at once haven't
+been tried: if GitHub refuses a run's review, that run warns, or fails
+with `fail-on-post-error`, and posts those review comments on its next
+run. The 25 review comments a run posts at most are per id, so several
+jobs can leave 25 each.
 
 Without the Action, `--id` goes after the Dangerfile's product name:
 `swift run --package-path Dangerfile Dangerfile --id ios`, or

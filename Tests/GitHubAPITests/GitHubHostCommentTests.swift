@@ -223,7 +223,7 @@ struct GitHubHostCommentTests {
     func publicMarker() throws {
         let url = try #require(URL(string: "https://api.github.com"))
         let plain = GitHubHost(owner: "o", repository: "r", token: nil, apiURL: url)
-        let keyed = GitHubHost(owner: "o", repository: "r", token: nil, apiURL: url, runID: "ios")
+        let keyed = GitHubHost(owner: "o", repository: "r", token: nil, apiURL: url, summaryID: "ios")
         #expect(plain.marker.line == "<!-- steward-summary -->")
         #expect(keyed.marker.line == "<!-- steward-summary:ios -->")
         #expect(plain.maximumSummarySize == GitHubHost.stewardMaximumSummarySize)

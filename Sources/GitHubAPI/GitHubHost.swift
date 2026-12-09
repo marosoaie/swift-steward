@@ -69,7 +69,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     ///   - summaryAuthor: When set, only comments by this login count as
     ///     Steward's summary and review comments, for example
     ///     `github-actions[bot]` in a workflow. Nil accepts any author.
-    ///   - runID: The run's id, `--id`, which keys the marker line, so that
+    ///   - summaryID: The run's id, `--id`, which keys the marker line, so that
     ///     several runs on one pull request each keep a summary comment
     ///     and review comments of their own. Nil keeps the plain marker, a
     ///     run's without an id. It must be 1 to 64 of the ASCII letters and
@@ -82,7 +82,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
         token: String?,
         apiURL: URL,
         summaryAuthor: String? = nil,
-        runID: String? = nil
+        summaryID: String? = nil
     ) {
         self.init(
             owner: owner,
@@ -90,7 +90,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
             token: token,
             apiURL: apiURL,
             summaryAuthor: summaryAuthor,
-            marker: SummaryMarker(id: runID),
+            marker: SummaryMarker(id: summaryID),
             transport: Self.uncachedTransport()
         )
     }
