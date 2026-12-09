@@ -29,9 +29,12 @@ struct OptionsTests {
 
     @Test("a value may hold = signs, and a repeated option keeps its last value")
     func repeatedAndEquals() throws {
-        let options = try Options(arguments: ["--base", "a", "--base=refs/x=y", "--report=r=1.json"])
+        let options = try Options(arguments: [
+            "--base", "a", "--base=refs/x=y", "--report=r=1.json", "--id", "a", "--id=b",
+        ])
         #expect(options.base == "refs/x=y")
         #expect(options.reportPath == "r=1.json")
+        #expect(options.id == "b")
     }
 
     @Test("both spellings of help ask for it", arguments: ["--help", "-h"])

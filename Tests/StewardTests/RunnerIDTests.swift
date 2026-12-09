@@ -1,4 +1,5 @@
 import Foundation
+@testable import GitHubAPI
 @testable import Steward
 import Testing
 
@@ -157,5 +158,15 @@ struct RunnerIDTests {
         let (output, _) = await recording.finishStreams()
         #expect(status == .clean)
         #expect(output.hasPrefix("`-ios_2`: **1 warning** on \(fixture.head.prefix(7))\n"))
+    }
+
+    @Test("the process's runner makes GitHub hosts that mark comments with the run's id, or the plain line without one")
+    func standardHosts() throws {
+        let makeHost = Runner.standard().makeHost
+        let url = try #require(URL(string: "https://api.github.com"))
+        let keyed = try #require(makeHost(url, "o", "r", nil, nil, "ios") as? GitHubHost)
+        let plain = try #require(makeHost(url, "o", "r", nil, nil, nil) as? GitHubHost)
+        #expect(keyed.marker.line == "<!-- steward-summary:ios -->")
+        #expect(plain.marker.line == "<!-- steward-summary -->")
     }
 }

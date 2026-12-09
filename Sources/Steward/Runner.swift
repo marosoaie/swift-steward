@@ -63,7 +63,7 @@ struct Runner: Sendable {
                     token: token,
                     apiURL: apiURL,
                     summaryAuthor: summaryAuthor,
-                    id: id
+                    runID: id
                 )
             }
         )

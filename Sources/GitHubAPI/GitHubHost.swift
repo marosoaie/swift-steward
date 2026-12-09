@@ -13,7 +13,7 @@ import PullRequestHosting
 /// adds that line when it posts and strips it from what it returns. Any
 /// other comment, a reply quoting the summary included, is left alone.
 /// Steward's review comments carry the same first line, and are told from
-/// the others the same way. A host with an id has the line
+/// the others the same way. A host with a run's id has the line
 /// `<!-- steward-summary:<id> -->` instead, so it never finds the comments
 /// of a host with another id, or with none.
 ///
@@ -69,7 +69,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     ///   - summaryAuthor: When set, only comments by this login count as
     ///     Steward's summary and review comments, for example
     ///     `github-actions[bot]` in a workflow. Nil accepts any author.
-    ///   - id: The run's id, `--id`, which keys the marker line, so that
+    ///   - runID: The run's id, `--id`, which keys the marker line, so that
     ///     several runs on one pull request each keep a summary comment
     ///     and review comments of their own. Nil keeps the plain marker, a
     ///     run's without an id. It must be 1 to 64 of the ASCII letters and
@@ -81,7 +81,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
         token: String?,
         apiURL: URL,
         summaryAuthor: String? = nil,
-        id: String? = nil
+        runID: String? = nil
     ) {
         self.init(
             owner: owner,
@@ -89,7 +89,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
             token: token,
             apiURL: apiURL,
             summaryAuthor: summaryAuthor,
-            marker: SummaryMarker(id: id),
+            marker: SummaryMarker(id: runID),
             transport: Self.uncachedTransport()
         )
     }

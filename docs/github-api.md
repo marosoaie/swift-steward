@@ -164,7 +164,7 @@ let host = GitHubHost(
     token: environment["GITHUB_TOKEN"],
     apiURL: apiURL,                       // GITHUB_API_URL in Actions
     summaryAuthor: "github-actions[bot]", // optional
-    id: "ios"                             // optional: the run's --id
+    runID: "ios"                          // optional: the run's --id
 )
 ```
 
@@ -181,7 +181,7 @@ The choices, made in step 3.5:
   putting the marker on its first line.
   `summaryComments(onPullRequest:)` returns every match, oldest first,
   because two runs that race can each create one; 4.4 decides which one
-  to keep. A host with an `id`, a run's `--id`, has the line
+  to keep. A host with a `runID`, a run's `--id`, has the line
   `<!-- steward-summary:<id> -->` instead, and finds only comments with
   that line, so several Dangerfiles on one pull request keep their
   comments apart. Without one, it's the plain marker, as before, so
