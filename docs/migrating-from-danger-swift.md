@@ -210,7 +210,7 @@ Add the package to `dependencies:` in `Dangerfile/Package.swift`, its
 product to the `Dangerfile` target, and its rules to `rules`, beside your
 own: `TeamRules.size(limit: 500)`. `rules` also takes an array, so a
 plugin can hand over several rules at once. Both depend on
-swift-steward, so their requirements must share a version, such as 0.5.x.
+swift-steward, so their requirements must share a version, such as 0.6.x.
 
 **SwiftLint.** danger-swift's `SwiftLint.lint(…)` runs SwiftLint itself.
 Steward's built-in rule reads the report an earlier step of the workflow
@@ -240,7 +240,7 @@ macOS.
 | `danger-swift pr <url>` | Check out the pull request's branch, then add `--pull-request <number>` to the dry run, so the rules see its title, description, and labels |
 | `danger-swift edit` | Open `Dangerfile/Package.swift` in Xcode |
 | `DANGER_GITHUB_API_TOKEN` or `GITHUB_TOKEN` | `GITHUB_TOKEN`, which the Action sets from its `token` input |
-| danger-js's `--id`, for several Dangerfiles on one pull request | `--id <id>` on each run, from the release after 0.5.2: each keeps a summary comment and review comments of its own ([Several Dangerfiles on one pull request](quickstart.md#several-dangerfiles-on-one-pull-request)) |
+| danger-js's `--id`, for several Dangerfiles on one pull request | `--id <id>` on each run, from 0.6.0: each keeps a summary comment and review comments of its own ([Several Dangerfiles on one pull request](quickstart.md#several-dangerfiles-on-one-pull-request)) |
 
 Options to the Dangerfile go after its product name:
 `swift run --package-path Dangerfile Dangerfile --help` lists them. A

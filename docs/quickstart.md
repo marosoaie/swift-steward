@@ -17,8 +17,8 @@ From your repository's root, copy the template and check that it builds
 and its tests pass:
 
 ```sh
-curl -fsSL https://github.com/marosoaie/swift-steward/archive/refs/tags/v0.5.2.tar.gz \
-  | tar -xz --strip-components=2 swift-steward-0.5.2/Templates/Dangerfile
+curl -fsSL https://github.com/marosoaie/swift-steward/archive/refs/tags/v0.6.0.tar.gz \
+  | tar -xz --strip-components=2 swift-steward-0.6.0/Templates/Dangerfile
 swift build --package-path Dangerfile
 swift test --package-path Dangerfile
 ```
@@ -48,9 +48,9 @@ sources in your repository, though, so scripts, linters and rules that
 pick files by path see it now; exclude `Dangerfile/` where they should
 skip it.
 
-**Steward's version.** The template depends on swift-steward 0.5.x, at
+**Steward's version.** The template depends on swift-steward 0.6.x, at
 the release `Package.resolved` pins, and
-`swift package update --package-path Dangerfile` takes 0.5.x's fixes.
+`swift package update --package-path Dangerfile` takes 0.6.x's fixes.
 Under 0.x a minor release may break, so moving to the next one is an
 edit of the requirement in `Dangerfile/Package.swift`.
 
@@ -178,8 +178,12 @@ its types, functions, members and imports, and keeps what a rule finds
 about the code the pull request changed. In `Dangerfile/Package.swift`,
 add it beside swift-steward. Its README's
 [Setting up](https://github.com/marosoaie/steward-lang-swift#setting-up)
-shows the requirement and the Steward minor release it goes with; for
-Steward 0.5, that's:
+shows the requirement and the Steward minor release it goes with. Each
+steward-lang-swift release builds against one Steward minor release:
+its 0.6.x against Steward 0.5, and its 0.7.0, once it's out, against
+Steward 0.6. Until 0.7.0 is out, a Dangerfile with rules about Swift
+source stays on Steward 0.5, which has no `--id`: it changes its
+swift-steward requirement to `.upToNextMinor(from: "0.5.0")` and adds:
 
 ```swift
 .package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.6.0")),
@@ -219,9 +223,8 @@ template's rules build in about half a minute and rules that build
 swift-syntax in about two minutes
 ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
 The committed `Package.resolved` keeps every run on the same versions.
-Each steward-lang-swift release builds against one Steward minor
-release, so moving to Steward's next minor release waits for a
-steward-lang-swift release that takes it. steward-lang-swift's
+Moving to Steward's next minor release waits for a steward-lang-swift
+release that builds against it. steward-lang-swift's
 [README](https://github.com/marosoaie/steward-lang-swift#readme) lists
 what a rule can read, has more worked rules, and shows how to test them.
 
@@ -422,9 +425,9 @@ Without the Action, `--id` goes after the Dangerfile's product name:
 `swift run --package-path Dangerfile Dangerfile --id ios`, or
 `--id=<id>` for an id that starts with `-`; with steward-action, in its
 `id` input, from the release of the Action that adds it. `--id` is in
-the release of Steward after 0.5.2. A run finds only the comments with
-its own id, so after a job's id is added or changed, the comments it
-posted before stay on open pull requests until someone deletes them.
+Steward 0.6.0 and later. A run finds only the comments with its own id,
+so after a job's id is added or changed, the comments it posted before
+stay on open pull requests until someone deletes them.
 
 ## History
 
