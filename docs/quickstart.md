@@ -380,17 +380,19 @@ as it was when the event fired.
   Give a token of your own only what a pull request's author may do:
   comment on this repository's pull requests, and nothing more.
 
-## One run per id at a time
+## One run per pull request at a time
 
 The `concurrency` group lets one run per pull request go on and cancels
-the one before it. GitHub's comment API has no locking, so two runs
-with the same id, or both without one, posting to one pull request at
-the same time can leave a duplicate summary, or none until the next
-run; without the group, that's unsupported. The group's name includes the workflow's, because groups
-are shared by every workflow in the repository: two workflows that both
-named theirs after the pull request would cancel each other. A run whose
-pull request got a newer head in the meantime doesn't post at all, and
-leaves the summary to the newer run.
+the one before it. GitHub's comment API has no locking, so two runs with
+the same id, or both without one ([Several Dangerfiles on one pull
+request](#several-dangerfiles-on-one-pull-request)), posting to one pull
+request at the same time can leave a duplicate summary, or none until
+the next run; without the group, that's unsupported. The group's name
+includes the workflow's, because groups are shared by every workflow in
+the repository: two workflows that both named theirs after the pull
+request would cancel each other. A run whose pull request got a newer
+head in the meantime doesn't post at all, and leaves the summary to the
+newer run.
 
 ## Several Dangerfiles on one pull request
 

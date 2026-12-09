@@ -1002,8 +1002,9 @@ drift.
 
 Step 3.5 settled the mechanism: the summary is the comment whose first
 line is exactly the run's marker line, `<!-- steward-summary -->`
-without an id (below), an HTML comment GitHub doesn't render. `GitHubHost` adds the line when posting and strips it
-when reading, so the renderer never sees it. Two choices are left:
+without an id (below), an HTML comment GitHub doesn't render.
+`GitHubHost` adds the line when posting and strips it when reading, so
+the renderer never sees it. Two choices are left:
 
 - **Whose comments count.** Steward passes `summaryAuthor`, so a comment
   only counts if the token's own account wrote it: `github-actions[bot]`
@@ -1162,8 +1163,9 @@ above cover a run whose head moved and one run's own retries; they
 can't order two runs against each other, and two runs posting at once
 can leave a duplicate, or no summary until the next run posts. That's
 why the Action's documentation (4.8) sets the group. Runs with
-different ids (question 114) never find each other's summary, so they
-may run at once, as a matrix's entries do.
+different ids (question 114) never find each other's summary, so their
+summaries may be posted at once, as a matrix's entries post them;
+section 9 says what hasn't been tried for their reviews.
 
 ## 6. Running, exit codes, and posting failures (S6)
 
