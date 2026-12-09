@@ -240,6 +240,7 @@ macOS.
 | `danger-swift pr <url>` | Check out the pull request's branch, then add `--pull-request <number>` to the dry run, so the rules see its title, description, and labels |
 | `danger-swift edit` | Open `Dangerfile/Package.swift` in Xcode |
 | `DANGER_GITHUB_API_TOKEN` or `GITHUB_TOKEN` | `GITHUB_TOKEN`, which the Action sets from its `token` input |
+| danger-js's `--id`, for several Dangerfiles on one pull request | `--id <id>` on each run, from the release after 0.5.2: each keeps a summary comment and review comments of its own ([Several Dangerfiles on one pull request](quickstart.md#several-dangerfiles-on-one-pull-request)) |
 
 Options to the Dangerfile go after its product name:
 `swift run --package-path Dangerfile Dangerfile --help` lists them. A
@@ -261,7 +262,5 @@ section has the rest.
 - A comment on a pull request from a fork: its token is read-only, so
   the rules run and the job summary has the findings, but nothing is
   posted.
-- Several Dangerfiles on one pull request, as danger-js's `--id` allows:
-  they'd overwrite each other's summary.
 - A dry run of a pull request without checking it out, as
   `danger-swift pr` does.

@@ -1,3 +1,5 @@
+import GitHubAPI
+
 /// The command-line options of a Dangerfile's run (docs/danger.md,
 /// section 6).
 ///
@@ -18,6 +20,10 @@ struct Options: Sendable, Equatable {
     /// `--summary-author`: the login the token posts as, whose summary
     /// comments and review comments are the run's to update.
     var summaryAuthor = "github-actions[bot]"
+    /// `--id`: the run's id, which its summary comment and review comments
+    /// are marked with, so that several runs on one pull request keep
+    /// theirs apart; nil for the plain marker.
+    var id: String?
     /// `--help` or `-h`.
     var showsHelp = false
 
@@ -32,15 +38,15 @@ struct Options: Sendable, Equatable {
             case "--base":
                 base = try Self.value(of: name, attached: attached, from: &remaining)
             case "--pull-request":
-                let value = try Self.value(of: name, attached: attached, from: &remaining)
-                guard let number = Int(value), number >= 1 else { throw .invalidPullRequest(value) }
-                pullRequest = number
+                pullRequest = try Self.pullRequest(Self.value(of: name, attached: attached, from: &remaining))
             case "--report":
                 reportPath = try Self.value(of: name, attached: attached, from: &remaining)
             case "--fail-on-post-error" where attached == nil:
                 failsOnPostError = true
             case "--summary-author":
                 summaryAuthor = try Self.value(of: name, attached: attached, from: &remaining)
+            case "--id":
+                id = try Self.id(Self.value(of: name, attached: attached, from: &remaining))
             case "--help" where attached == nil, "-h" where attached == nil:
                 showsHelp = true
             case _ where name.hasPrefix("-"):
@@ -74,11 +80,24 @@ struct Options: Sendable, Equatable {
         return next
     }
 
+    /// `--pull-request`'s value as a pull request's number.
+    private static func pullRequest(_ value: String) throws(OptionsError) -> Int {
+        guard let number = Int(value), number >= 1 else { throw .invalidPullRequest(value) }
+        return number
+    }
+
+    /// `--id`'s value, which goes in an HTML comment, the marker line of
+    /// the run's comments, so it holds nothing that could end one.
+    private static func id(_ value: String) throws(OptionsError) -> String {
+        guard SummaryMarker.isValid(id: value) else { throw .invalidID(value) }
+        return value
+    }
+
     /// The help text, for a program called `program`.
     static func usage(program: String) -> String {
         """
         USAGE: \(program) [--base <ref>] [--pull-request <number>] [--report <path>] \
-        [--fail-on-post-error] [--summary-author <login>]
+        [--fail-on-post-error] [--summary-author <login>] [--id <id>]
 
         Checks a pull request with this Dangerfile's rules. In a GitHub Actions pull_request \
         workflow (GITHUB_ACTIONS=true), the pull request comes from the event, and the summary \
@@ -99,6 +118,10 @@ struct Options: Sendable, Equatable {
           --summary-author <login> The account GITHUB_TOKEN posts as, whose summary comments and \
         review comments this run updates. Default: github-actions[bot], a workflow token's \
         account; for a personal access token or a GitHub App's token, that account's login.
+          --id <id>                An id for this run, which keeps its summary comment and review \
+        comments apart from those of runs with another id or none, for several jobs on one pull \
+        request: 1 to 64 ASCII letters, digits, '.', '_' and '-'; one that starts with '-' as \
+        --id=<id>. Default: none.
           -h, --help               Show this help.
 
         EXIT STATUS:

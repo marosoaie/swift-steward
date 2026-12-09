@@ -13,7 +13,9 @@ import PullRequestHosting
 /// adds that line when it posts and strips it from what it returns. Any
 /// other comment, a reply quoting the summary included, is left alone.
 /// Steward's review comments carry the same first line, and are told from
-/// the others the same way.
+/// the others the same way. A host with a run's id has the line
+/// `<!-- steward-summary:<id> -->` instead, so it never finds the comments
+/// of a host with another id, or with none.
 ///
 /// Works with GitHub Enterprise Server too: pass its API URL, which Actions
 /// sets as `GITHUB_API_URL`. Requests use API version 2022-11-28.
@@ -67,13 +69,28 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     ///   - summaryAuthor: When set, only comments by this login count as
     ///     Steward's summary and review comments, for example
     ///     `github-actions[bot]` in a workflow. Nil accepts any author.
-    public init(owner: String, repository: String, token: String?, apiURL: URL, summaryAuthor: String? = nil) {
+    ///   - summaryID: The run's id, `--id`, which keys the marker line, so that
+    ///     several runs on one pull request each keep a summary comment
+    ///     and review comments of their own. Nil keeps the plain marker, a
+    ///     run's without an id. It must be 1 to 64 of the ASCII letters and
+    ///     digits, `.`, `_` and `-`. A release build doesn't check it, so
+    ///     the caller passes a valid one, as the runner does once `--id`
+    ///     has checked it; a debug build stops at any other.
+    public init(
+        owner: String,
+        repository: String,
+        token: String?,
+        apiURL: URL,
+        summaryAuthor: String? = nil,
+        summaryID: String? = nil
+    ) {
         self.init(
             owner: owner,
             repository: repository,
             token: token,
             apiURL: apiURL,
             summaryAuthor: summaryAuthor,
+            marker: SummaryMarker(id: summaryID),
             transport: Self.uncachedTransport()
         )
     }
@@ -107,16 +124,18 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
         )
     }
 
-    /// GitHub's limit on a comment, less the marker line the host adds.
-    /// GitHub takes longer review comments, up to 262,144 bytes of ASCII,
-    /// though its error says 65,536 characters there too.
+    /// GitHub's limit on a comment, less the marker line the host adds,
+    /// which an id makes longer. GitHub takes longer review comments, up
+    /// to 262,144 bytes of ASCII, though its error says 65,536 characters
+    /// there too.
     public var maximumSummarySize: Int {
         Self.maximumCommentSize - marker.marking("").utf8.count
     }
 
-    /// `maximumSummarySize` with Steward's marker: what a host made by the
-    /// public initializer takes, and so what StewardTesting's fake takes by
-    /// default.
+    /// `maximumSummarySize` with Steward's marker for a run without an id:
+    /// what a host made by the public initializer without one takes, and
+    /// so what StewardTesting's fake takes by default, since a fixture run
+    /// has no options.
     package static var stewardMaximumSummarySize: Int {
         maximumCommentSize - SummaryMarker.steward.marking("").utf8.count
     }

@@ -7,12 +7,14 @@ struct OptionsTests {
     func defaults() throws {
         #expect(try Options(arguments: []) == Options())
         #expect(Options().summaryAuthor == "github-actions[bot]")
+        #expect(Options().id == nil)
     }
 
     @Test("every option parses, its value either after = or as the next argument", arguments: [
         ["--base", "main", "--pull-request", "27", "--report", "out.json", "--fail-on-post-error",
-         "--summary-author", "app[bot]"],
-        ["--base=main", "--pull-request=27", "--report=out.json", "--fail-on-post-error", "--summary-author=app[bot]"],
+         "--summary-author", "app[bot]", "--id", "ios_17.x"],
+        ["--base=main", "--pull-request=27", "--report=out.json", "--fail-on-post-error", "--summary-author=app[bot]",
+         "--id=ios_17.x"],
     ])
     func everyOption(arguments: [String]) throws {
         var expected = Options()
@@ -21,14 +23,18 @@ struct OptionsTests {
         expected.reportPath = "out.json"
         expected.failsOnPostError = true
         expected.summaryAuthor = "app[bot]"
+        expected.id = "ios_17.x"
         #expect(try Options(arguments: arguments) == expected)
     }
 
     @Test("a value may hold = signs, and a repeated option keeps its last value")
     func repeatedAndEquals() throws {
-        let options = try Options(arguments: ["--base", "a", "--base=refs/x=y", "--report=r=1.json"])
+        let options = try Options(arguments: [
+            "--base", "a", "--base=refs/x=y", "--report=r=1.json", "--id", "a", "--id=b",
+        ])
         #expect(options.base == "refs/x=y")
         #expect(options.reportPath == "r=1.json")
+        #expect(options.id == "b")
     }
 
     @Test("both spellings of help ask for it", arguments: ["--help", "-h"])
@@ -50,6 +56,14 @@ struct OptionsTests {
         (["--pull-request=-3"], .invalidPullRequest("-3")),
         (["--pull-request", "#27"], .invalidPullRequest("#27")),
         (["--pull-request=99999999999999999999"], .invalidPullRequest("99999999999999999999")),
+        (["--id"], .missingValue("--id")),
+        (["--id="], .missingValue("--id")),
+        (["--id", "-->"], .missingValue("--id")),
+        (["--id=-->"], .invalidID("-->")),
+        (["--id", "a b"], .invalidID("a b")),
+        (["--id", "ios>"], .invalidID("ios>")),
+        (["--id", "é"], .invalidID("é")),
+        (["--id", String(repeating: "z", count: 65)], .invalidID(String(repeating: "z", count: 65))),
     ])
     func malformed(arguments: [String], error: OptionsError) {
         #expect(throws: error) { try Options(arguments: arguments) }
@@ -61,7 +75,7 @@ struct OptionsTests {
         #expect(usage.hasPrefix("USAGE: PullRequestChecks [--base <ref>]"))
         let mentions = [
             "--base <ref>", "--pull-request <number>", "--report <path>", "--fail-on-post-error",
-            "--summary-author <login>", "-h, --help",
+            "--summary-author <login>", "\n  --id <id>                An id for this run", "-h, --help",
             "  0  ", "  1  ", "  2  ",
         ]
         #expect(mentions.allSatisfy { usage.contains($0) })

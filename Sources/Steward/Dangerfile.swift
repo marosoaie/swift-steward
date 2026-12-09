@@ -41,6 +41,11 @@ import Foundation
 ///   summary comments and review comments are this run's to update; by
 ///   default `github-actions[bot]`, the account of a workflow's
 ///   `GITHUB_TOKEN`.
+/// - `--id <id>`: an id for this run, which keeps its summary comment and
+///   review comments apart from those of runs with another id or none,
+///   for several jobs on one pull request: 1 to 64 ASCII letters, digits,
+///   `.`, `_` and `-`, written `--id=<id>` when it starts with `-`; by
+///   default none.
 public protocol Dangerfile {
     /// The rules, in the order they run and their findings are shown.
     @RuleBuilder static var rules: [Rule] { get }

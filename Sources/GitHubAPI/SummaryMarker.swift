@@ -5,12 +5,36 @@
 /// counts: a reply that quotes the summary (`> <!-- … -->`) or mentions the
 /// marker further down isn't a summary comment. The summary is an issue
 /// comment and review comments are listed apart, so one marker serves both.
-struct SummaryMarker: Sendable, Hashable {
-    /// The marker `GitHubHost` uses outside tests.
+///
+/// A run with an id (`--id`) has a marker of its own,
+/// `<!-- steward-summary:<id> -->`, so several runs on one pull request
+/// keep their comments apart; a run without one keeps the plain marker.
+package struct SummaryMarker: Sendable, Hashable {
+    /// The marker `GitHubHost` uses outside tests for a run without an id.
     static let steward = SummaryMarker(line: "<!-- steward-summary -->")
+
+    /// The most bytes, and so characters, an id has.
+    package static let maximumIDLength = 64
 
     /// One line, without its line ending.
     let line: String
+
+    /// Whether `id` can key a marker: 1 to 64 of the ASCII letters and
+    /// digits, `.`, `_` and `-`. None of them is `>`, so the HTML comment
+    /// can't end before the marker does.
+    package static func isValid(id: String) -> Bool {
+        (1...maximumIDLength).contains(id.utf8.count) && id.utf8.allSatisfy(isAllowedInID)
+    }
+
+    private static func isAllowedInID(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
+             UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "."), UInt8(ascii: "_"), UInt8(ascii: "-"):
+            true
+        default:
+            false
+        }
+    }
 
     /// The text to post: the marker line, then `body`.
     func marking(_ body: String) -> String {
@@ -32,5 +56,19 @@ struct SummaryMarker: Sendable, Hashable {
             return nil
         }
         return newline.map { String(text[bytes.index(after: $0)...]) } ?? ""
+    }
+}
+
+extension SummaryMarker {
+    /// The marker of a run with `id`, `<!-- steward-summary:<id> -->`, or
+    /// `steward` without one.
+    ///
+    /// - Precondition: `id` is nil or one `isValid(id:)` accepts; any
+    ///   other could end the HTML comment early. A release build doesn't
+    ///   check it, so the caller passes a valid one, as the runner does
+    ///   once `--id` has checked it.
+    init(id: String?) {
+        assert(id.map(Self.isValid(id:)) ?? true, "An id SummaryMarker.isValid(id:) refuses")
+        self = id.map { SummaryMarker(line: "<!-- steward-summary:\($0) -->") } ?? .steward
     }
 }

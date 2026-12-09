@@ -163,7 +163,8 @@ let host = GitHubHost(
     repository: "swift-steward",
     token: environment["GITHUB_TOKEN"],
     apiURL: apiURL,                       // GITHUB_API_URL in Actions
-    summaryAuthor: "github-actions[bot]"  // optional
+    summaryAuthor: "github-actions[bot]", // optional
+    summaryID: "ios"                      // optional: the run's --id
 )
 ```
 
@@ -180,9 +181,12 @@ The choices, made in step 3.5:
   putting the marker on its first line.
   `summaryComments(onPullRequest:)` returns every match, oldest first,
   because two runs that race can each create one; 4.4 decides which one
-  to keep. The marker is fixed for now; 4.1's design doc decides the
-  summary's format, and whether several Dangerfiles need markers of
-  their own.
+  to keep. A host with a `summaryID`, a run's `--id`, has the line
+  `<!-- steward-summary:<id> -->` instead, and finds only comments with
+  that line, so several Dangerfiles on one pull request keep their
+  comments apart. Without one, it's the plain marker, as before, so
+  comments posted earlier are still found (2026-12-09, danger.md's
+  question 114).
 - **Which review comments are Steward's.** The same rule, with the same
   marker and `summaryAuthor`: review comments are listed apart from
   issue comments, so one marker serves both, and nobody's review comment

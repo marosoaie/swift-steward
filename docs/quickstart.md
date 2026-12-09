@@ -383,23 +383,48 @@ as it was when the event fired.
 ## One run per pull request at a time
 
 The `concurrency` group lets one run per pull request go on and cancels
-the one before it. GitHub's comment API has no locking, so two runs
-posting to one pull request at the same time can leave a duplicate
-summary, or none until the next run; without the group, that's
-unsupported. The group's name includes the workflow's, because groups
-are shared by every workflow in the repository: two workflows that both
-named theirs after the pull request would cancel each other. A run whose
-pull request got a newer head in the meantime doesn't post at all, and
-leaves the summary to the newer run.
+the one before it. GitHub's comment API has no locking, so two runs with
+the same id, or both without one ([Several Dangerfiles on one pull
+request](#several-dangerfiles-on-one-pull-request)), posting to one pull
+request at the same time can leave a duplicate summary, or none until
+the next run; without the group, that's unsupported. The group's name
+includes the workflow's, because groups are shared by every workflow in
+the repository: two workflows that both named theirs after the pull
+request would cancel each other. A run whose pull request got a newer
+head in the meantime doesn't post at all, and leaves the summary to the
+newer run.
 
-## One Dangerfile per pull request
+## Several Dangerfiles on one pull request
 
-Every run on a pull request finds and replaces the same summary comment,
-so several Dangerfiles posting to one pull request are unsupported: two
-workflows, two jobs, or the entries of a matrix would overwrite each
-other's summary. With review comments, each would also delete the
-other's review comments and post its own again on every run. Keep all
-the rules in one Dangerfile, run by one job.
+A run finds and replaces the summary comment and review comments that
+runs before it posted. So when two workflows, two jobs, or the entries
+of a matrix each run Steward on one pull request, give each run an id
+of its own, with `--id <id>`: 1 to 64 ASCII letters, digits, `.`, `_`
+and `-`, such as `--id ios`, or `--id ${{ matrix.platform }}` in a
+matrix. A run with an id keeps a summary comment and review comments of
+its own, which runs with another id, or none, never touch, and its
+summary's headline starts with the id. Review comments don't name the
+id, so two jobs' comments on one line are told apart only by their
+text. Without ids, every run would overwrite the others' summary,
+delete their review comments, and post its own again on every run, so
+at most one of the runs can go without one.
+
+Runs with different ids may run at once, as a matrix's entries do in
+one workflow run; the `concurrency` group still has to keep two runs
+with the same id apart (above). Each run posts its review comments in a
+review of its own, as the same account, and two reviews at once haven't
+been tried: if GitHub refuses a run's review, that run warns, or fails
+with `fail-on-post-error`, and posts those review comments on its next
+run. The 25 review comments a run posts at most are per id, so several
+jobs can leave 25 each.
+
+Without the Action, `--id` goes after the Dangerfile's product name:
+`swift run --package-path Dangerfile Dangerfile --id ios`, or
+`--id=<id>` for an id that starts with `-`; with steward-action, in its
+`id` input, from the release of the Action that adds it. `--id` is in
+the release of Steward after 0.5.2. A run finds only the comments with
+its own id, so after a job's id is added or changed, the comments it
+posted before stay on open pull requests until someone deletes them.
 
 ## History
 

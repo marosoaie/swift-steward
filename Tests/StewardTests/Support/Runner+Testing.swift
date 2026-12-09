@@ -23,13 +23,14 @@ extension Runner {
             environment: TestRepository.runEnvironment(adding: environment),
             currentDirectory: directory,
             console: recording.console,
-            makeHost: { apiURL, owner, repository, token, summaryAuthor in
+            makeHost: { apiURL, owner, repository, token, summaryAuthor, id in
                 GitHubHost(
                     owner: owner,
                     repository: repository,
                     token: token,
                     apiURL: apiURL,
                     summaryAuthor: summaryAuthor,
+                    marker: SummaryMarker(id: id),
                     transport: transport
                 )
             },

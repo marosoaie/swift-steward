@@ -46,7 +46,7 @@ replaced (question 83).
 | S2 | Context | **Paths, the dry-run placeholder, `Run`'s fields, and the activity types decided 2026-10-26.** One immutable `Context`: `pullRequest` from the event payload (no API call), `git` from the local checkout through the full model, eagerly; `String` paths in the file lists, bytes in `diff`; a placeholder pull request in a local dry run without `--pull-request`; `Run` carries the line map and the API and server URLs; `ready_for_review` joins the accepted activity types | Lazy git data; reading the PR through the API; a `github` namespace; `[DiffPath]` lists |
 | S3 | Line numbers | **Decided 2026-10-26; the built-in rule's paths and severities 2026-10-27.** Head coordinates everywhere: `context.git` is `base...head`, and build-log lines are mapped from the built tree (the merge commit by default, or the head when only the head is checked out) to the head before matching; Steward leaves `safe.directory` to the workflow. The built-in rule resolves a path the checkout has exactly before trying suffixes, and fails on diagnostics at or above a severity, errors by default | Merge coordinates throughout; build the head instead; two diffs |
 | S4 | Report | **Generator decided 2026-10-26:** `Steward <version>`, the version the CLI prints. A `Codable` `Report` of findings (not rendered text), versioned, with fixed snake-case keys; v1 runs evaluate → report → post in one process; a later fork flow posts from `workflow_run` and takes the target from its trusted payload | Pre-rendered Markdown in the artifact; `pull_request_target` |
-| S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27.** The 3.5 marker on the first line, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Keyed markers in v1; lists instead of tables; deleting or always posting when clean |
+| S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27; a run's id 2026-12-09.** The 3.5 marker on the first line, keyed by a run's `--id` when it has one, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Lists instead of tables; deleting or always posting when clean |
 | S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line (5.0), unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
 | S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access in v1, and review comments opt-in since 5.4 | Source compatibility (ruled out by the plan) |
 | S8 | Packaging and the Action | `Steward` and `StewardTesting` products; the user's `Dangerfile/` is an ordinary package beside theirs; **decided 2026-10-26:** the Action in a separate `steward-action` repository (decision 3), both products in 4.6, and `Steward` re-exports `GitDiffKit` and `PullRequestHosting`; **`StewardTesting` decided 2026-10-27:** an actor for the fake host, a typed error for a damaged fixture diff, fixed fixture values, and `package` hooks into the runner; **the template decided 2026-10-27:** `Templates/Dangerfile`, copied with one `curl \| tar` line, on `branch: "main"` until a release ships `Steward`, and built and tested in CI against the pull request's own code; **the dogfood decided 2026-10-28:** this repository's `Dangerfile/` depends on its own checkout and git-diff-parser's on `main`, pinned, each run by the Action in the job that builds and lints, failing on warnings on changed lines; **since 0.1.0 (2026-11-03):** the template and git-diff-parser's Dangerfile on 0.1.x | `action.yml` at swift-steward's root with a moving `v1` tag |
@@ -1001,9 +1001,10 @@ drift.
 ### Finding it: the marker
 
 Step 3.5 settled the mechanism: the summary is the comment whose first
-line is exactly `<!-- steward-summary -->`, an HTML comment GitHub
-doesn't render. `GitHubHost` adds the line when posting and strips it
-when reading, so the renderer never sees it. Two choices are left:
+line is exactly the run's marker line, `<!-- steward-summary -->`
+without an id (below), an HTML comment GitHub doesn't render.
+`GitHubHost` adds the line when posting and strips it when reading, so
+the renderer never sees it. Two choices are left:
 
 - **Whose comments count.** Steward passes `summaryAuthor`, so a comment
   only counts if the token's own account wrote it: `github-actions[bot]`
@@ -1014,15 +1015,21 @@ when reading, so the renderer never sees it. Two choices are left:
   "Generated by" is fair game for it to overwrite or delete.
 - **One summary or several.** danger-js keys its marker
   (`DangerID: danger-id-<id>;`, `--id` to change it) so several Danger
-  runs on one pull request keep separate comments. v1 has one Dangerfile
-  per repository, so it has one marker. If several are wanted later, the
-  keyed form `<!-- steward-summary:<id> -->` is reserved for them, and
-  plain `steward-summary` stays the default id; the marker is internal
-  to `GitHubHost`, so adding keys breaks nothing. **Decided 2026-10-26
-  (question 7): not in v1.** Steward's user documentation (the
-  quickstart, 4.7, and the docs, 4.10) says plainly that several
-  Dangerfiles posting to one pull request are unsupported: their runs
-  would find the same summary and overwrite each other's.
+  runs on one pull request keep separate comments. **Decided 2026-10-26
+  (question 7): not in v1**, with the keyed form
+  `<!-- steward-summary:<id> -->` reserved. **Reversed 2026-12-09
+  (question 114):** a run's `--id <id>` keys its marker with that form,
+  so several jobs, workflows or matrix entries on one pull request each
+  keep a summary comment and review comments of their own, and the
+  summary's headline starts with the id, as code. Without an id the
+  marker stays `<!-- steward-summary -->`, so pull requests posted to
+  before keep their comments, and nothing migrates. Matching stays an
+  exact compare of the first line: `ios` never matches `ios-2`, and a
+  run with an id never touches the plain marker's comments, nor the
+  reverse. An id is 1 to 64 ASCII letters, digits, `.`, `_` and `-`,
+  none of which can end the HTML comment; any other is a bad option,
+  and the run exits with 2. Runs without ids still find the same
+  summary and overwrite each other's, as the quickstart says.
 
 When `summaryComments(onPullRequest:)` returns more than one (two runs
 raced to create one), the runner updates the oldest and deletes the rest,
@@ -1054,6 +1061,9 @@ when non-empty, then the `markdown` findings as they are, then a footer:
 
 <sub>Steward 0.1.0 · [workflow run](https://github.com/o/r/actions/runs/123) · 4c95447</sub>
 ```
+
+A run with an id, `--id ios`, starts the headline with it:
+`` `ios`: **2 failures, 1 warning** on 4c95447 `` (question 114).
 
 - **The layout and icons follow danger-js** (`:no_entry_sign:`,
   `:warning:`, `:book:`), so a team migrating from danger-swift
@@ -1146,12 +1156,16 @@ deletion also lists the summary comments again before its retry: when
 the one this run kept is gone, it deletes no more.
 
 Without that `concurrency` group, concurrent runs on one pull request
-are unsupported, even for the same commit: GitHub's comment API has no
-locking and no compare-and-set, so the sticky comment isn't race-free.
-The checks above cover a run whose head moved and one run's own
-retries; they can't order two runs against each other, and two runs
-posting at once can leave a duplicate, or no summary until the next run
-posts. That's why the Action's documentation (4.8) sets the group.
+with the same id, or both without one, are unsupported, even for the
+same commit: GitHub's comment API has no locking and no
+compare-and-set, so the sticky comment isn't race-free. The checks
+above cover a run whose head moved and one run's own retries; they
+can't order two runs against each other, and two runs posting at once
+can leave a duplicate, or no summary until the next run posts. That's
+why the Action's documentation (4.8) sets the group. Runs with
+different ids (question 114) never find each other's summary, so their
+summaries may be posted at once, as a matrix's entries post them;
+section 9 says what hasn't been tried for their reviews.
 
 ## 6. Running, exit codes, and posting failures (S6)
 
@@ -1204,8 +1218,8 @@ posts. That's why the Action's documentation (4.8) sets the group.
 7. **Exit.**
 
 Options are a handful of hand-parsed flags (`--base`, `--pull-request`,
-`--report`, `--fail-on-post-error`, `--summary-author`, `--help`) and
-environment variables
+`--report`, `--fail-on-post-error`, `--summary-author`, `--id`,
+`--help`) and environment variables
 (`GITHUB_TOKEN` and the variables Actions sets), because `Steward` is a
 library and AGENTS.md keeps swift-argument-parser in the CLI target. A CI
 run ignores the dry run's `--base` and `--pull-request`, with a warning:
@@ -1579,10 +1593,11 @@ had any, unless someone deleted the summary comment (below).
 
 Limits:
 
-- As for the summary comment: one marker per repository, so several
-  Dangerfiles on one pull request would delete each other's review
-  comments; and a token whose account isn't `--summary-author` never
-  finds its own comments, so each run would post them again. A run
+- As for the summary comment: one marker per run's id, so several
+  Dangerfiles on one pull request without ids of their own would delete
+  each other's review comments; and a token whose account isn't
+  `--summary-author` never finds its own comments, so each run would
+  post them again. A run
   warns when GitHub says someone other than `--summary-author` posted
   the summary comment it created, naming the account to set, and then
   posts, edits and deletes no review comments; under
@@ -1615,11 +1630,18 @@ Limits:
 - When someone deletes the summary comment and the findings are then
   fixed, the review comments stay until a run has findings again, which
   posts a summary and clears them.
-- As for the summary (section 5), runs that overlap on one pull request,
-  without the Action's `concurrency` group, can each find none of the
-  other's comments and both post them: a second review and
-  notification, whose duplicates the next run deletes. Runs one after
-  another don't, since Steward never reads GitHub through a cache.
+- As for the summary (section 5), runs with the same id, or both
+  without one, that overlap on one pull request, without the Action's
+  `concurrency` group, can each find none of the other's comments and
+  both post them: a second review and notification, whose duplicates
+  the next run deletes. Runs one after another don't, since Steward
+  never reads GitHub through a cache. Runs with different ids never
+  touch each other's comments, but each posts its review as the same
+  account, and two at once haven't been tried: if GitHub refuses one,
+  that run warns, or fails under `--fail-on-post-error`, and posts
+  those comments on its next run.
+- The cap of 25 is a run's, so it's per id: several jobs with ids can
+  leave 25 each.
 
 The report carries the opt-in as each finding's `review_comment`
 (section 4), so a later fork flow (section 4) posts from the report:
@@ -1635,10 +1657,10 @@ the trusted side's checks above, changed lines and the cap, bound it.
 | 4.4 Sticky comment | Section 5 (marker and author, duplicates, format, size, the clean case, stale runs) and section 6 (posting failures) |
 | 4.5 Built-in rule | Section 3 (mapping log lines to the head, dropping unmapped ones) and section 5 (escaping tool output) |
 | 4.6 `StewardTesting` | Section 8 (fixtures, the fake host) and section 1 (rules as values) |
-| 4.7 Template and quickstart | Section 8 (the package's layout), section 2 (the merge-tree caveat, `edited` and `ready_for_review` events), section 6 (`permissions:`), section 5 (several Dangerfiles per pull request are unsupported), section 3 (`safe.directory` in container jobs without the Action) |
+| 4.7 Template and quickstart | Section 8 (the package's layout), section 2 (the merge-tree caveat, `edited` and `ready_for_review` events), section 6 (`permissions:`), section 5 (several Dangerfiles per pull request are unsupported, until question 114), section 3 (`safe.directory` in container jobs without the Action) |
 | 4.8 Action | Section 8 (decision 3: a separate `steward-action` repository), section 3 (fetching history, `safe.directory` for the workspace), section 5 (the `concurrency` group) |
 | 4.9 Dogfood | Section 3 (`pr.yml`'s `filter` step worked in merge coordinates; `failingOn: .warning` replaces its gate on warnings, question 29) |
-| 4.10 Docs | Section 7 (the mapping table, the start of the migration guide), section 5 (several Dangerfiles per pull request are unsupported), and section 3 (`safe.directory` in container jobs without the Action) |
+| 4.10 Docs | Section 7 (the mapping table, the start of the migration guide), section 5 (several Dangerfiles per pull request are unsupported, until question 114), and section 3 (`safe.directory` in container jobs without the Action) |
 | Backlog: fork pull requests | Section 4 (the report and the rules for an untrusted one) |
 
 ## Answered questions
@@ -1665,7 +1687,7 @@ answer: each recommendation was checked independently by Fable 5.2
 (`claude-fable-5-2`), and the pull request that raised it lists both
 views, for the maintainer to overturn in review. Step 5.4's four
 (109–112) the maintainer answered on 2026-12-07, and 113 follows a
-remark of theirs that day.
+remark of theirs that day. They approved 114 on 2026-12-09.
 
 1. **Rule shape (S1). Answered 2026-10-26: pure closures** ("pure
    closures"). Rules are pure `(Context) async throws -> [Finding]`
@@ -1697,7 +1719,7 @@ remark of theirs that day.
    note of it that it's unsupported, in the docs"). One marker per pull
    request; the keyed syntax stays reserved, and the quickstart (4.7) and
    the docs (4.10) say that several Dangerfiles per pull request are
-   unsupported.
+   unsupported. Reversed on 2026-12-09 by question 114.
 8. **Where the Action lives (S8, plan decision 3). Answered 2026-10-26:
    a separate repository** ("separate repo indeed"), `steward-action`,
    with its own moving `v1` tag.
@@ -2369,6 +2391,14 @@ remark of theirs that day.
      has no annotation there either; it's still in the summary. So a
      different finding that later takes the line of a resolved comment,
      and is written into that thread, shows in the summary only.
+114. **Several Dangerfiles per pull request, again (S5). Decided
+     2026-12-09, reversing question 7.** Every run marked its summary
+     comment and review comments with the same first line, so two jobs
+     on one pull request overwrote each other's summary and deleted each
+     other's review comments as stale. The maintainer approved a run's
+     id: "Let's add this id quickly". `--id <id>` keys the marker,
+     `<!-- steward-summary:<id> -->`, and the headline names the id;
+     without one, nothing changes (section 5).
 
 ## Checks
 

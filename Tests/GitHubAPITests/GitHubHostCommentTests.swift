@@ -203,7 +203,10 @@ struct GitHubHostCommentTests {
     }
 
     @Test("the summary's size limit leaves room for the marker: text of that size posts as 65,536 bytes",
-          arguments: [SummaryMarker.steward, SummaryMarker(line: "<!-- steward-live-test ü -->")])
+          arguments: [
+              SummaryMarker.steward, SummaryMarker(line: "<!-- steward-live-test ü -->"),
+              SummaryMarker(id: "ios"), SummaryMarker(id: String(repeating: "x", count: 64)),
+          ])
     func maximumSummarySize(marker: SummaryMarker) async throws {
         let transport = ScriptedTransport([
             try RecordedResponse(status: 201, json: try RecordedResponse.comment(id: 7, body: "posted")),
@@ -214,6 +217,17 @@ struct GitHubHostCommentTests {
             body: String(repeating: "a", count: host.maximumSummarySize)
         )
         #expect(try #require(await transport.sent.first?.commentText).utf8.count == 65_536)
+    }
+
+    @Test("the public initializer keys the marker with an id, and takes the plain one without")
+    func publicMarker() throws {
+        let url = try #require(URL(string: "https://api.github.com"))
+        let plain = GitHubHost(owner: "o", repository: "r", token: nil, apiURL: url)
+        let keyed = GitHubHost(owner: "o", repository: "r", token: nil, apiURL: url, summaryID: "ios")
+        #expect(plain.marker.line == "<!-- steward-summary -->")
+        #expect(keyed.marker.line == "<!-- steward-summary:ios -->")
+        #expect(plain.maximumSummarySize == GitHubHost.stewardMaximumSummarySize)
+        #expect(keyed.maximumSummarySize == 65_536 - "<!-- steward-summary:ios -->\n".utf8.count)
     }
 
     @Test("a created comment whose text lost its marker keeps the text whole")
