@@ -118,9 +118,10 @@ struct Options: Sendable, Equatable {
           --summary-author <login> The account GITHUB_TOKEN posts as, whose summary comments and \
         review comments this run updates. Default: github-actions[bot], a workflow token's \
         account; for a personal access token or a GitHub App's token, that account's login.
-          --id <id>                The run's own summary comment and review comments, apart from \
-        those of runs with another id or none, for several jobs on one pull request: 1 to 64 \
-        ASCII letters, digits, '.', '_' and '-'. Default: none.
+          --id <id>                An id for this run, which keeps its summary comment and review \
+        comments apart from those of runs with another id or none, for several jobs on one pull \
+        request: 1 to 64 ASCII letters, digits, '.', '_' and '-'; one that starts with '-' as \
+        --id=<id>. Default: none.
           -h, --help               Show this help.
 
         EXIT STATUS:

@@ -407,9 +407,9 @@ summary, delete their review comments, and post its own again on every
 run, so at most one of the runs can go without one.
 
 Without the Action, `--id` goes after the Dangerfile's product name:
-`swift run --package-path Dangerfile Dangerfile --id ios`; with
-steward-action, in its `id` input, from the release of the Action that
-adds it. `--id` is in the release of Steward after 0.5.2. A run finds
+`swift run --package-path Dangerfile Dangerfile --id ios`, or
+`--id=<id>` for an id that starts with `-`; with steward-action, in its
+`id` input, from the release of the Action that adds it. `--id` is in the release of Steward after 0.5.2. A run finds
 only the comments with its own id, so after a job's id is added or
 changed, the comments it posted before stay on open pull requests until
 someone deletes them.

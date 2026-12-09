@@ -142,4 +142,20 @@ struct RunnerIDTests {
             "--id takes 1 to 64 ASCII letters, digits, '.', '_' and '-', not ios 17. Run PullRequestChecks --help"
         ))
     }
+
+    @Test("a dry run with an id names it in the headline it prints; one that starts with '-' takes the = form")
+    func dryRun() async throws {
+        let fixture = try DryRunTests.checkedOutFixture()
+        defer { fixture.remove() }
+        let recording = RecordingConsole()
+        let status = await Runner.testing(
+            ["--base", "main", "--id=-ios_2"],
+            environment: [:],
+            directory: fixture.repository.path,
+            recording: recording
+        ).run(Self.inline("iOS"))
+        let (output, _) = await recording.finishStreams()
+        #expect(status == .clean)
+        #expect(output.hasPrefix("`-ios_2`: **1 warning** on \(fixture.head.prefix(7))\n"))
+    }
 }

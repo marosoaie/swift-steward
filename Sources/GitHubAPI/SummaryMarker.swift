@@ -19,16 +19,6 @@ package struct SummaryMarker: Sendable, Hashable {
     /// One line, without its line ending.
     let line: String
 
-    init(line: String) {
-        self.line = line
-    }
-
-    /// The marker of a run with `id`, `<!-- steward-summary:<id> -->`, or
-    /// `steward` without one. `id` is one `isValid(id:)` accepts.
-    init(id: String?) {
-        self = id.map { SummaryMarker(line: "<!-- steward-summary:\($0) -->") } ?? .steward
-    }
-
     /// Whether `id` can key a marker: 1 to 64 of the ASCII letters and
     /// digits, `.`, `_` and `-`. None of them is `>`, so the HTML comment
     /// can't end before the marker does.
@@ -66,5 +56,18 @@ package struct SummaryMarker: Sendable, Hashable {
             return nil
         }
         return newline.map { String(text[bytes.index(after: $0)...]) } ?? ""
+    }
+}
+
+extension SummaryMarker {
+    /// The marker of a run with `id`, `<!-- steward-summary:<id> -->`, or
+    /// `steward` without one.
+    ///
+    /// - Precondition: `id` is nil or one `isValid(id:)` accepts, as
+    ///   `--id` checks before a run gets this far; any other could end the
+    ///   HTML comment early.
+    init(id: String?) {
+        assert(id.map(Self.isValid(id:)) ?? true, "An id SummaryMarker.isValid(id:) refuses")
+        self = id.map { SummaryMarker(line: "<!-- steward-summary:\($0) -->") } ?? .steward
     }
 }

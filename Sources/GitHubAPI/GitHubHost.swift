@@ -71,9 +71,10 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
     ///     `github-actions[bot]` in a workflow. Nil accepts any author.
     ///   - id: The run's id, `--id`, which keys the marker line, so that
     ///     several runs on one pull request each keep a summary comment
-    ///     and review comments of their own: 1 to 64 of the ASCII letters
-    ///     and digits, `.`, `_` and `-`, as `--id` checks. Nil keeps the
-    ///     plain marker, a run's without an id.
+    ///     and review comments of their own. Nil keeps the plain marker, a
+    ///     run's without an id. It must be 1 to 64 of the ASCII letters and
+    ///     digits, `.`, `_` and `-`, as `--id` checks before a run gets
+    ///     here: a debug build stops at any other.
     public init(
         owner: String,
         repository: String,
