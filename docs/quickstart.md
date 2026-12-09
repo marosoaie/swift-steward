@@ -178,18 +178,14 @@ its types, functions, members and imports, and keeps what a rule finds
 about the code the pull request changed. In `Dangerfile/Package.swift`,
 add it beside swift-steward. Its README's
 [Setting up](https://github.com/marosoaie/steward-lang-swift#setting-up)
-shows the requirement and the Steward minor release it goes with. Each
-steward-lang-swift release builds against one Steward minor release:
-its 0.6.x against Steward 0.5, and its 0.7.0, once it's out, against
-Steward 0.6. Until 0.7.0 is out, a Dangerfile with rules about Swift
-source stays on Steward 0.5, which has no `--id`: it changes its
-swift-steward requirement to `.upToNextMinor(from: "0.5.0")` and adds:
+shows the requirement and the Steward minor release it goes with; for
+the template's Steward 0.6, that's:
 
 ```swift
-.package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.6.0")),
+.package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.7.0")),
 ```
 
-and its library to the `Dangerfile` target's dependencies:
+Add its library to the `Dangerfile` target's dependencies:
 
 ```swift
 .product(name: "StewardSwift", package: "steward-lang-swift"),
@@ -223,8 +219,9 @@ template's rules build in about half a minute and rules that build
 swift-syntax in about two minutes
 ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
 The committed `Package.resolved` keeps every run on the same versions.
-Moving to Steward's next minor release waits for a steward-lang-swift
-release that builds against it. steward-lang-swift's
+Each steward-lang-swift release builds against one Steward minor
+release, so moving to Steward's next minor release waits for a
+steward-lang-swift release that builds against it. steward-lang-swift's
 [README](https://github.com/marosoaie/steward-lang-swift#readme) lists
 what a rule can read, has more worked rules, and shows how to test them.
 
@@ -401,16 +398,16 @@ newer run.
 
 A run finds and replaces the summary comment and review comments that
 runs before it posted. So when two workflows, two jobs, or the entries
-of a matrix each run Steward on one pull request, give each run an id
-of its own, with `--id <id>`: 1 to 64 ASCII letters, digits, `.`, `_`
-and `-`, such as `--id ios`, or `--id ${{ matrix.platform }}` in a
-matrix. A run with an id keeps a summary comment and review comments of
-its own, which runs with another id, or none, never touch, and its
-summary's headline starts with the id. Review comments don't name the
-id, so two jobs' comments on one line are told apart only by their
-text. Without ids, every run would overwrite the others' summary,
-delete their review comments, and post its own again on every run, so
-at most one of the runs can go without one.
+of a matrix each run Steward on one pull request, give each run an id of
+its own, with `--id <id>`: 1 to 64 ASCII letters, digits, `.`, `_` and
+`-`, such as `--id ios`, or each matrix entry's value (below). A run
+with an id keeps a summary comment and review comments of its own, which
+runs with another id, or none, never touch, and its summary's headline
+starts with the id. Review comments don't name the id, so two jobs'
+comments on one line are told apart only by their text. Without ids,
+every run would overwrite the others' summary, delete their review
+comments, and post its own again on every run, so at most one of the
+runs can go without one.
 
 Runs with different ids may run at once, as a matrix's entries do in
 one workflow run; the `concurrency` group still has to keep two runs
@@ -423,11 +420,23 @@ jobs can leave 25 each.
 
 Without the Action, `--id` goes after the Dangerfile's product name:
 `swift run --package-path Dangerfile Dangerfile --id ios`, or
-`--id=<id>` for an id that starts with `-`; with steward-action, in its
-`id` input, from the release of the Action that adds it. `--id` is in
-Steward 0.6.0 and later. A run finds only the comments with its own id,
-so after a job's id is added or changed, the comments it posted before
-stay on open pull requests until someone deletes them.
+`--id=<id>` for an id that starts with `-`. In a matrix, the value
+reaches the command through `env:` rather than `${{ }}` inside `run:`,
+so no matrix value can become part of the script:
+
+```yaml
+      - run: swift run --package-path Dangerfile Dangerfile --id="$STEWARD_ID"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STEWARD_ID: ${{ matrix.platform }}
+```
+
+Each value has to be a valid id: one such as `iOS Simulator`, with its
+space, stops the run before it posts anything. With steward-action, the
+id goes in its `id` input, from the release of the Action that adds it.
+`--id` is in Steward 0.6.0 and later. A run finds only the comments with
+its own id, so after a job's id is added or changed, the comments it
+posted before stay on open pull requests until someone deletes them.
 
 ## History
 
