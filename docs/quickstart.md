@@ -116,7 +116,7 @@ even when they fail, so it reports a broken build's errors:
   run: >-
     docker run --rm -v "$PWD:$PWD" -w "$PWD" ghcr.io/realm/swiftlint:0.65.1
     lint --quiet > swiftlint.log || [ $? -eq 2 ]
-- uses: marosoaie/steward-action@v0.2.1
+- uses: marosoaie/steward-action@v0.3.0
   if: ${{ !cancelled() }}
 ```
 
@@ -217,7 +217,7 @@ steward-action builds the Dangerfile from scratch on every run, so each
 run pays it, and more on a hosted runner: on an Ubuntu runner, the
 template's rules build in about half a minute and rules that build
 swift-syntax in about two minutes
-([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
+([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.3.0/README.md#building)).
 The committed `Package.resolved` keeps every run on the same versions.
 Each steward-lang-swift release builds against one Steward minor
 release, so moving to Steward's next minor release waits for a
@@ -255,7 +255,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: marosoaie/steward-action@v0.2.1
+      - uses: marosoaie/steward-action@v0.3.0
 ```
 
 **Pinning the Action.** Pin an exact tag, as above, or a full commit
@@ -432,11 +432,13 @@ so no matrix value can become part of the script:
 ```
 
 Each value has to be a valid id: one such as `iOS Simulator`, with its
-space, stops the run before it posts anything. With steward-action, the
-id goes in its `id` input, from the release of the Action that adds it.
-`--id` is in Steward 0.6.0 and later. A run finds only the comments with
-its own id, so after a job's id is added or changed, the comments it
-posted before stay on open pull requests until someone deletes them.
+space, stops the run before it posts anything. With steward-action
+v0.3.0 or later, the id goes in the Action's `id` input instead, as
+`id: ${{ matrix.platform }}` under `with:`; `${{ }}` is safe there,
+since an input isn't a script. `--id` is in Steward 0.6.0 and later. A
+run finds only the comments with its own id, so after a job's id is
+added or changed, the comments it posted before stay on open pull
+requests until someone deletes them.
 
 ## History
 
