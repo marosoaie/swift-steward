@@ -435,10 +435,12 @@ Each value has to be a valid id: one such as `iOS Simulator`, with its
 space, stops the run before it posts anything. With steward-action
 v0.3.0 or later, the id goes in the Action's `id` input instead, as
 `id: ${{ matrix.platform }}` under `with:`; `${{ }}` is safe there,
-since an input isn't a script. `--id` is in Steward 0.6.0 and later. A
-run finds only the comments with its own id, so after a job's id is
-added or changed, the comments it posted before stay on open pull
-requests until someone deletes them.
+since the Action passes it on through `env:`. Its README's
+[Several Steward jobs](https://github.com/marosoaie/steward-action/blob/v0.3.0/README.md#several-steward-jobs)
+has the rest, such as how an id renames the report's artifact.
+`--id` is in Steward 0.6.0 and later. A run finds only the comments with
+its own id, so after a job's id is added or changed, the comments it
+posted before stay on open pull requests until someone deletes them.
 
 ## History
 
