@@ -18,12 +18,31 @@ struct ContextEventTests {
     }
 
     @Test("every activity type Steward runs on builds a context", arguments: [
-        "opened", "synchronize", "reopened", "edited", "ready_for_review",
+        "opened", "synchronize", "reopened", "edited", "ready_for_review", "stacked",
     ])
     func supportedAction(action: String) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
         defer { repository.remove() }
         let environment = try repository.actionsEnvironment(action: action, base: commit, head: commit)
+        let context = try await Context.actions(environment: environment)
+        #expect(context.git.head == commit)
+    }
+
+    @Test("a stacked pull request's payload, with its stack, builds a context")
+    func stackedPayload() async throws {
+        let (repository, commit) = try TestRepository.singleCommit()
+        defer { repository.remove() }
+        let environment = try repository.actionsEnvironment(action: "stacked", base: commit, head: commit)
+        // The pull request's `stack` as GitHub's REST reference gives it; a
+        // `stacked` event's payload has a `stack` of its own as well.
+        let stack: [String: Any] = [
+            "id": 4_242, "number": 3, "size": 2, "position": 2,
+            "base": ["ref": "main", "sha": commit],
+        ]
+        var payload = try EventPayload.recorded("pull-request-event.opened")
+            .setting(action: "stacked", base: commit, head: commit, fields: ["stack": stack])
+        payload.object["stack"] = stack
+        try payload.write(to: repository.eventURL)
         let context = try await Context.actions(environment: environment)
         #expect(context.git.head == commit)
     }
