@@ -258,7 +258,8 @@ section has the rest.
 - GitLab and Bitbucket, and CI services other than GitHub Actions.
 - Events other than `pull_request`, such as `push` or
   `pull_request_target`, and its activity types beyond `opened`,
-  `synchronize`, `reopened`, `edited`, and `ready_for_review`.
+  `synchronize`, `reopened`, `edited`, `ready_for_review`, and `stacked`,
+  which GitHub sends when a pull request joins a stack.
 - A comment on a pull request from a fork: its token is read-only, so
   the rules run and the job summary has the findings, but nothing is
   posted.

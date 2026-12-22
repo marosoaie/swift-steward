@@ -549,7 +549,10 @@ Where each part comes from (step 4.2):
   in the context of the default branch, so its checkout isn't the pull
   request at all. **Decided 2026-10-26 (question 12):** `ready_for_review`
   joins the list; `labeled` and the other activity types stay refused
-  until someone needs them.
+  until someone needs them. **Decided 2026-12-22:** `stacked`, which
+  GitHub sends when a pull request joins a stack, joins the list and runs
+  as `synchronize` does ("Yes, accept stacked"), after a pull request
+  that joined one failed its Steward step with the refusal.
 - **`git`** from the local checkout: `git diff` from the merge base to
   the head commit, parsed by the library's full-model entry point (64 MiB
   line cap), and `git log` over the same range. Both run once, eagerly;

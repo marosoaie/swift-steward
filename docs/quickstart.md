@@ -325,6 +325,11 @@ them (`opened`, `synchronize`, `reopened`) and adds two:
 - **`ready_for_review`**: a draft was marked ready. Rules that treat drafts
   differently, as `description` does, run again.
 
+Steward also runs on `stacked`, which GitHub sends when a pull request
+joins a
+[stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs),
+as it does on `synchronize`.
+
 Steward refuses every other activity type (`labeled`, for one) and every
 other event, `push` and `pull_request_target` included, and exits with
 status 2. The pull request's data, labels included, comes from the event
