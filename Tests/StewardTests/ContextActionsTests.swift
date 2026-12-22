@@ -143,6 +143,45 @@ struct ContextActionsTests {
         try oracle.verify(context.run.lineMap, head: head, built: built)
     }
 
+    /// As Actions ran a stacked pull request: the payload's base is the
+    /// head of the layer below, and the built commit merges this layer into
+    /// the layer below's merge into the stack's base.
+    @Test("a stacked pull request's diff is its own layer, and the built lines map onto its head")
+    func stackedLayer() async throws {
+        let repository = try TestRepository()
+        defer { repository.remove() }
+        let time = PullRequestFixture.time
+        try repository.write("x\n", to: "lower.swift")
+        try repository.write("a\nb\nc\n", to: "upper.swift")
+        try repository.commit("Start", at: time)
+        try repository.git(["switch", "--quiet", "--create", "lower"])
+        try repository.write("x\ny\n", to: "lower.swift")
+        let lower = try repository.commit("The lower layer", at: time + 10)
+        try repository.git(["switch", "--quiet", "--create", "upper"])
+        try repository.write("a\nb\nc\nd\n", to: "upper.swift")
+        let head = try repository.commit("This layer", at: time + 20)
+        // main moves on, so the built upper.swift has two lines above the head's.
+        try repository.git(["switch", "--quiet", "main"])
+        try repository.write("0\n1\na\nb\nc\n", to: "upper.swift")
+        try repository.commit("Move main on", at: time + 30)
+        try repository.git(["switch", "--quiet", "--create", "built"])
+        try repository.merge("lower", at: time + 40)
+        let built = try repository.merge("upper", at: time + 50)
+
+        let context = try await Context.actions(
+            environment: repository.actionsEnvironment(action: "synchronize", base: lower, head: head, built: built)
+        )
+        #expect(context.git.mergeBase == lower)
+        #expect(context.git.modifiedFiles == ["upper.swift"])
+        #expect(context.git.createdFiles.isEmpty)
+        #expect(context.git.deletedFiles.isEmpty)
+        let mapped = context.run.lineMap.headLocation(ofLine: 6, inFile: "upper.swift")
+        #expect(mapped == Location(path: "upper.swift", line: 4))
+        let oracle = GitOracle(directory: repository.path)
+        try oracle.verify(context.git, base: lower)
+        try oracle.verify(context.run.lineMap, head: head, built: built)
+    }
+
     @Test("SHAs in capitals read as git prints them")
     func uppercaseSHAs() async throws {
         let (repository, commit) = try TestRepository.singleCommit()
