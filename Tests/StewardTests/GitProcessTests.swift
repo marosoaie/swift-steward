@@ -19,7 +19,7 @@ struct GitProcessTests {
         let repository = try TestRepository()
         defer { repository.remove() }
         let git = Git(directory: repository.path, environment: TestRepository.runEnvironment(adding: [:]))
-        let before = try Self.openDescriptors()
+        let before = try await Self.fewestOpenDescriptors(over: .milliseconds(250))
         // Imperative: rounds, so no more than `width` launches hold
         // descriptors at once.
         for _ in 0..<Self.rounds {
@@ -30,10 +30,12 @@ struct GitProcessTests {
                 try await group.waitForAll()
             }
         }
-        let after = try Self.openDescriptors()
-        // Other suites open files meanwhile, so some slack; a leak of even
-        // one descriptor a run is hundreds.
-        #expect(after - before < Self.rounds * Self.width / 4)
+        // Other suites open files meanwhile, so some slack, and counts until
+        // one is under it; a leak of even one descriptor a run is hundreds,
+        // open through every count.
+        let limit = before + Self.rounds * Self.width / 4
+        let after = try await Self.fewestOpenDescriptors(over: .seconds(5), stoppingUnder: limit)
+        #expect(after < limit, "\(after) open, from \(before)")
     }
 
     @Test("git's input is read from a file that's gone by the time git starts, or that's never left behind")
@@ -53,6 +55,21 @@ struct GitProcessTests {
             try Git.handle(reading: input, in: missing)
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).isEmpty)
+    }
+
+    /// The fewest descriptors the test process has open in counts 50 ms
+    /// apart over `period`, ending at the first under `limit`: other
+    /// suites open and close descriptors while this one runs, but one that
+    /// leaked stays open through every count.
+    static func fewestOpenDescriptors(over period: Duration, stoppingUnder limit: Int = 0) async throws -> Int {
+        let deadline = ContinuousClock.now + period
+        var fewest = try openDescriptors()
+        // Imperative: the counts are spaced in time.
+        while fewest >= limit, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+            fewest = min(fewest, try openDescriptors())
+        }
+        return fewest
     }
 
     /// The descriptors the test process has open, as the kernel lists them.
