@@ -55,10 +55,12 @@ jobs:
 
       - name: Key the fixture cache on its contents
         id: fixture-key
+        env:
+          OS_NAME: ${{ runner.os }}
         run: |
           cd ~/Library/Caches/git-diff-parser-tests || exit 0
           hash=$(find . -type f -exec stat -f '%N %z' {} + | LC_ALL=C sort | shasum -a 256 | cut -c1-16)
-          echo "key=fixtures-${{ runner.os }}-$hash" >> "$GITHUB_OUTPUT"
+          echo "key=fixtures-$OS_NAME-$hash" >> "$GITHUB_OUTPUT"
 
       - name: Save the fixture cache
         if: steps.fixture-key.outputs.key != '' && steps.fixture-key.outputs.key != steps.fixture-cache.outputs.cache-matched-key
@@ -141,10 +143,12 @@ jobs:
 
       - name: Key the fixture cache on its contents
         id: fixture-key
+        env:
+          OS_NAME: ${{ runner.os }}
         run: |
           cd ~/.cache/git-diff-parser-tests || exit 0
           hash=$(find . -type f -printf '%P %s\n' | LC_ALL=C sort | sha256sum | cut -c1-16)
-          echo "key=fixtures-${{ runner.os }}-$hash" >> "$GITHUB_OUTPUT"
+          echo "key=fixtures-$OS_NAME-$hash" >> "$GITHUB_OUTPUT"
 
       - name: Save the fixture cache
         if: steps.fixture-key.outputs.key != '' && steps.fixture-key.outputs.key != steps.fixture-cache.outputs.cache-matched-key

@@ -71,4 +71,16 @@ struct SummaryMarkerTests {
     func invalidID(id: String) {
         #expect(!SummaryMarker.isValid(id: id))
     }
+
+    @Test("of all 256 byte values, an id holds exactly the ASCII letters and digits, '.', '_' and '-'")
+    func idBytes() {
+        let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".utf8)
+        let misread = (UInt8.min...UInt8.max).filter { SummaryMarker.isAllowedInID($0) != allowed.contains($0) }
+        #expect(misread.isEmpty, "\(misread)")
+        // And as a whole id, each byte that is a character by itself.
+        let misjudged = (UInt8.min...0x7F).filter { byte in
+            SummaryMarker.isValid(id: String(UnicodeScalar(byte))) != allowed.contains(byte)
+        }
+        #expect(misjudged.isEmpty, "\(misjudged)")
+    }
 }

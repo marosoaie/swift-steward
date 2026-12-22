@@ -82,8 +82,9 @@ What already exists and this design builds on:
   floor to 26 (step 2.9).
 - **The host seam** (step 3.5, [`docs/github-api.md`](github-api.md#the-host-seam)):
   `PullRequestHost` reads a `PullRequest` and finds, creates, updates,
-  and deletes the summary comment, which `GitHubHost` recognizes by the
-  first line `<!-- steward-summary -->`. Errors are
+  and deletes the summary comment, which `GitHubHost` recognizes by its
+  first line, `<!-- steward-summary -->`, or, from 0.6.0, for a run with
+  an `--id`, `<!-- steward-summary:<id> -->`. Errors are
   `PullRequestHostError` values whose `kind` says what a caller can do.
   `PullRequest` maps from an Actions event payload as well as from
   `pulls/get`.
@@ -544,15 +545,16 @@ Where each part comes from (step 4.2):
   fired: labels added since then aren't in it. v1 accepts `pull_request`
   events only (`opened`, `synchronize`, `reopened`, plus `edited` and
   `ready_for_review` if the workflow lists them, for title and body rules
-  and for draft rules) and refuses any other event or activity type with
-  a clear message. That includes `pull_request_target`, which runs
-  in the context of the default branch, so its checkout isn't the pull
-  request at all. **Decided 2026-10-26 (question 12):** `ready_for_review`
-  joins the list; `labeled` and the other activity types stay refused
-  until someone needs them. **Decided 2026-12-22:** `stacked`, which
-  GitHub sends when a pull request joins a stack, joins the list and runs
-  as `synchronize` does ("Yes, accept stacked"), after a pull request
-  that joined one failed its Steward step with the refusal.
+  and for draft rules; and `stacked`, which runs as `synchronize`) and
+  refuses any other event or activity type with a clear message. That
+  includes `pull_request_target`, which runs in the context of the
+  default branch, so its checkout isn't the pull request at all.
+  **Decided 2026-10-26 (question 12):** `ready_for_review` joins the
+  list; `labeled` and the other activity types stay refused until
+  someone needs them. **Decided 2026-12-22:** `stacked`, which GitHub
+  sends when a pull request joins a stack, joins the list and runs as
+  `synchronize` does ("Yes, accept stacked"), after a pull request that
+  joined one failed its Steward step with the refusal.
 - **`git`** from the local checkout: `git diff` from the merge base to
   the head commit, parsed by the library's full-model entry point (64 MiB
   line cap), and `git log` over the same range. Both run once, eagerly;
@@ -2385,10 +2387,11 @@ remark of theirs that day. They approved 114 on 2026-12-09.
      finish, for a newer head, a summary comment by another account than
      `--summary-author`, a review GitHub refuses for a line or a file, or
      a failed request. A run that finds every comment already in place
-     writes nothing, so it doesn't check the head: a run for an older
-     head then leaves those annotations off its commit's check run, which
-     is harmless, since the comments are on the pull request. The
-     summary doesn't change (section 9). A comment left unchanged or
+     writes nothing, so it doesn't check the head there; the summary's
+     head check runs first, though, so only a run whose head is replaced
+     after that check leaves those annotations off its commit's check
+     run, which is harmless, since the comments are on the pull request.
+     The summary doesn't change (section 9). A comment left unchanged or
      edited in a thread someone resolved, or left unchanged after
      someone hid it, is collapsed in Files changed, and its finding then
      has no annotation there either; it's still in the summary. So a
