@@ -143,9 +143,10 @@ struct ContextActionsTests {
         try oracle.verify(context.run.lineMap, head: head, built: built)
     }
 
-    /// As Actions ran a stacked pull request: the payload's base is the
-    /// head of the layer below, and the built commit merges this layer into
-    /// the layer below's merge into the stack's base.
+    /// As Actions ran a stacked pull request in a probe of a two-layer
+    /// stack: the payload's base was the head of the layer below, and the
+    /// built commit merged this layer into the layer below's merge into the
+    /// stack's base.
     @Test("a stacked pull request's diff is its own layer, and the built lines map onto its head")
     func stackedLayer() async throws {
         let repository = try TestRepository()

@@ -58,9 +58,10 @@ struct GitProcessTests {
     }
 
     /// The fewest descriptors the test process has open in counts 50 ms
-    /// apart over `period`, ending at the first under `limit`: other
-    /// suites open and close descriptors while this one runs, but one that
-    /// leaked stays open through every count.
+    /// apart over `period`, ending at the first under `limit`, so all of
+    /// `period` with none given, since no count is under 0: other suites
+    /// open and close descriptors while this one runs, but one that leaked
+    /// stays open through every count.
     static func fewestOpenDescriptors(over period: Duration, stoppingUnder limit: Int = 0) async throws -> Int {
         let deadline = ContinuousClock.now + period
         var fewest = try openDescriptors()
