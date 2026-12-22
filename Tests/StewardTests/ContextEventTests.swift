@@ -33,8 +33,9 @@ struct ContextEventTests {
         let (repository, commit) = try TestRepository.singleCommit()
         defer { repository.remove() }
         let environment = try repository.actionsEnvironment(action: "stacked", base: commit, head: commit)
-        // The pull request's `stack` as GitHub's REST reference gives it; a
-        // `stacked` event's payload has a `stack` of its own as well.
+        // The pull request's `stack` as GitHub's REST reference gives it,
+        // and at the top level too, in case a `stacked` event carries one
+        // there, as GitHub's webhook reference lists for that action.
         let stack: [String: Any] = [
             "id": 4_242, "number": 3, "size": 2, "position": 2,
             "base": ["ref": "main", "sha": commit],

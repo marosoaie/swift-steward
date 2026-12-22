@@ -59,8 +59,8 @@ enum ContextError: Error, Equatable, CustomStringConvertible {
         case .unsupportedAction(let action):
             """
             Steward runs on pull_request events whose activity type is opened, synchronize, \
-            reopened, edited, ready_for_review, or stacked, not \(action). Leave the workflow's \
-            `types:` at its default, or list only those.
+            reopened, edited, ready_for_review, or stacked, not \(action). If the workflow's \
+            `types:` lists \(action), take it out.
             """
         case .unreadableEventPayload(let path, let reason):
             "Couldn't read the event payload at \(path): \(reason)"
