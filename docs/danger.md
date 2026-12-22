@@ -82,8 +82,9 @@ What already exists and this design builds on:
   floor to 26 (step 2.9).
 - **The host seam** (step 3.5, [`docs/github-api.md`](github-api.md#the-host-seam)):
   `PullRequestHost` reads a `PullRequest` and finds, creates, updates,
-  and deletes the summary comment, which `GitHubHost` recognizes by the
-  first line `<!-- steward-summary -->`. Errors are
+  and deletes the summary comment, which `GitHubHost` recognizes by its
+  first line, `<!-- steward-summary -->`, or, from 0.6.0, for a run with
+  an `--id`, `<!-- steward-summary:<id> -->`. Errors are
   `PullRequestHostError` values whose `kind` says what a caller can do.
   `PullRequest` maps from an Actions event payload as well as from
   `pulls/get`.

@@ -26,7 +26,9 @@ package struct SummaryMarker: Sendable, Hashable {
         (1...maximumIDLength).contains(id.utf8.count) && id.utf8.allSatisfy(isAllowedInID)
     }
 
-    private static func isAllowedInID(_ byte: UInt8) -> Bool {
+    /// Whether `byte` may be in an id. Internal, so a test can try every
+    /// byte, not only those that are characters by themselves.
+    static func isAllowedInID(_ byte: UInt8) -> Bool {
         switch byte {
         case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
              UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "."), UInt8(ascii: "_"), UInt8(ascii: "-"):
