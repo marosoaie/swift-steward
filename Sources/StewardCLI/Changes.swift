@@ -19,9 +19,10 @@ struct Changes: ParsableCommand {
             that it's whole. Damage that keeps every changed line, such as a \
             context line without its space, is read as it is. Give it git diff \
             output: a patch from git format-patch or git show --format=%B is \
-            refused when its commit message quotes a valid hunk header, and \
-            several such patches concatenated can be read wrongly; git show \
-            and git log -p indent the message, and are read.
+            refused when its commit message quotes part of a diff, a valid hunk \
+            header or a file's --- and +++ lines, and one that quotes a whole \
+            diff, or several such patches concatenated, can be read wrongly; \
+            git show and git log -p indent the message, and are read.
 
             Example:
               git diff origin/main...HEAD | steward changes -

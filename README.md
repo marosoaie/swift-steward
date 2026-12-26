@@ -460,23 +460,27 @@ let kept = DiagnosticMatcher.match(
   any file header, as a diff cut at its start shows; a file the parser
   leaves out, for a header too large or a combined diff against too many
   parents; an added line in a file without a new path, such as a deleted
-  one; and a file whose `---` or `+++` line no hunk follows, since git
-  writes those lines only before one. A diff cut anywhere else can't be
-  told from a whole one: after a `diff --git`, `index`, mode or rename
-  line, between files or hunks, or inside a hunk's last line, so exit
-  code 0 doesn't show that a diff is whole. Damage that keeps every
-  changed line, such as a context line without its space, a header value
-  that doesn't parse, or an `@@` line before any file that isn't a hunk
-  header, is read as it is, and a diff with no changed lines, such as an
-  empty one, a mode change or a pure rename, is no error. Nor is a
-  merge's combined diff, which `git show <merge>` writes, as `git diff`
-  does during a conflict: the commands read no changed lines in it, so
-  it matches nothing. Give them `git diff` output, and for a merge
-  `git diff <merge>^ <merge>`. A patch whose commit message isn't
-  indented, as `git format-patch` and `git show --format=%B` write, is
-  refused when the message quotes a valid hunk header, and several such
-  patches concatenated can be read wrongly; `git show` and `git log -p`
-  indent the message, and are read.
+  one, or a submodule itself in `git diff --relative=<submodule path>`;
+  and a file whose `---` or `+++` line no hunk follows, since git writes
+  those lines only before one. A diff cut anywhere else can't be told
+  from a whole one, so exit code 0 doesn't show that a diff is whole:
+  after a `diff --git`, `index`, mode or rename line, between files or
+  hunks, inside a hunk's last line, or in a hunk whose line counts the
+  text after the cut happens to fill, since a line without its marker is
+  read as context. Damage that keeps every changed line, such as a
+  context line without its space, a header value that doesn't parse, or
+  an `@@` line before any file that isn't a hunk header, is read as it
+  is, and a diff with no changed lines, such as an empty one, a mode
+  change or a pure rename, is no error. Nor is a merge's combined diff,
+  which `git show <merge>` writes, as `git diff` does during a conflict:
+  the commands read no changed lines in it, so it matches nothing. Give
+  them `git diff` output, and for a merge `git diff <merge>^ <merge>`. A
+  patch whose commit message isn't indented, as `git format-patch` and
+  `git show --format=%B` write, is refused when the message quotes part
+  of a diff, a valid hunk header or a file's `---` and `+++` lines, and
+  one that quotes a whole diff, or several such patches concatenated,
+  can be read wrongly; `git show` and `git log -p` indent the message,
+  and are read.
 - Inputs stream in constant memory, with two caveats: single lines are
   processed truncated to 1 MiB, and `filter`'s memory scales with the number
   of diagnostics in the log (not the log's size).
