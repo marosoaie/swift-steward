@@ -464,6 +464,11 @@ and head commits itself, with the credentials `actions/checkout` keeps.
 In a private repository checked out with `persist-credentials: false`,
 give the checkout `fetch-depth: 0` instead.
 
+Two branches that merge each other can have more than one merge base, and
+each can give a different diff. Steward doesn't pick one: the run, or the
+dry run, stops with exit code 2 and names them. Merge the latest base
+branch into the pull request's branch, which leaves one.
+
 ## The merge commit
 
 In a `pull_request` run, `actions/checkout` checks out the merge commit

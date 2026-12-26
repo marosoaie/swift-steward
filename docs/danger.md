@@ -901,6 +901,15 @@ Constraints this puts on the workflow:
   `base..head`, so Steward refuses a clone with one. For a branch that
   merged the base, that means back past the branch's fork point, not
   only the last merge.
+- **One merge base.** Branches that merged each other can have several
+  (`git merge-base --all`), and each can give a different diff: one
+  blames the pull request for a file the base changed, another doesn't.
+  Git's order is no reason to pick one, so Steward refuses more than one,
+  in Actions and in a dry run, as the README's CI recipe for
+  `steward filter` does. The remedy is the same for all three: merge the
+  latest base branch into the pull request's branch, which makes the
+  base's tip the only merge base. A shallow clone is checked for its cuts
+  first, since a cut can hide that one merge base is another's ancestor.
 - **Conflicts.** A pull request with conflicts has no test merge commit,
   so there's no merge tree to map from; GitHub doesn't run `pull_request`
   workflows for it then (see [Checks](#checks)).

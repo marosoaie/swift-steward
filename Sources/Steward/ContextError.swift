@@ -23,6 +23,9 @@ enum ContextError: Error, Equatable, CustomStringConvertible {
     /// with no parents in the shallow clone, so some are missing or some
     /// are the base's.
     case truncatedHistory(base: String, head: String, boundary: String)
+    /// Each merge base can give a different diff, and git's order isn't a
+    /// reason to pick one.
+    case multipleMergeBases([String], base: String, head: String)
     case gitFailed(arguments: [String], status: Int32, message: String)
     /// Git succeeded, but what it printed can't be used: the repository
     /// is damaged or lacks objects, or changed as git read it.
@@ -93,6 +96,13 @@ enum ContextError: Error, Equatable, CustomStringConvertible {
             """
         case .noMergeBase(let base, let head, isShallow: false):
             "The base commit \(base) and the head commit \(head) share no history."
+        case .multipleMergeBases(let mergeBases, let base, let head):
+            """
+            The base commit \(base) and the head commit \(head) have \(mergeBases.count) merge \
+            bases (\(mergeBases.joined(separator: ", "))), as when two branches merge each other, \
+            so Steward can't tell which changes are the pull request's. Merge the latest base \
+            branch into the pull request's branch, which leaves one.
+            """
         // Matched on the setting's name, which git's own hint spells out in
         // every language.
         case .gitFailed(let arguments, let status, let message) where message.contains("safe.directory"):

@@ -18,9 +18,10 @@ extension Context {
     ///
     /// Needs the base and head commits from the payload and their merge
     /// base in the checkout; a shallow one throws
-    /// `ContextError.missingCommit` or `ContextError.noMergeBase`. The
-    /// built commit is `GITHUB_SHA`, or the head when the checkout lacks
-    /// `GITHUB_SHA` and `HEAD` is the head (see `builtCommit(_:head:in:)`).
+    /// `ContextError.missingCommit`, `ContextError.noMergeBase` or
+    /// `ContextError.truncatedHistory`. The built commit is `GITHUB_SHA`,
+    /// or the head when the checkout lacks `GITHUB_SHA` and `HEAD` is the
+    /// head (see `builtCommit(_:head:in:)`).
     static func actions(environment: [String: String]) async throws -> Context {
         let variables = ActionsVariables(environment)
         let eventName = try variables.required("GITHUB_EVENT_NAME")
