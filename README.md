@@ -249,9 +249,11 @@ how it reads it:
   `fetch-depth: 0`. In a shallow checkout git can take an earlier commit
   for the merge base, and the diff then leaves out a line the pull
   request changes back to what that commit had, so the step refuses one.
-  It also refuses a pull request with more than one merge base: git
-  would diff against one of them, picked by its own order. `actions/checkout`'s default for a pull
-  request, its merge commit, has one, the base's tip at the time; a
+  It also refuses a pull request with more than one merge base, as
+  when two branches merge each other: git would diff against one of
+  them, picked by its own order. Merging the latest base branch into the
+  pull request's branch leaves one. `actions/checkout`'s default for a
+  pull request, its merge commit, has one, the base's tip at the time; a
   re-run after the base has moved can find two, and is refused until the
   pull request is pushed again.
 - `--attr-source` reads `.gitattributes` from the base branch (git 2.41 or

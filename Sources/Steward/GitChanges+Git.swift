@@ -7,13 +7,30 @@ extension GitChanges {
     ///
     /// `base` and `head` are full commit SHAs that the repository has.
     /// Throws `ContextError.noMergeBase` when the history the repository
-    /// has doesn't reach a common ancestor, and
+    /// has doesn't reach a common ancestor,
     /// `ContextError.truncatedHistory` when it does but a shallow clone
     /// cut the history short on either side, which makes `base..head` miss
-    /// commits or take in some of the base's.
+    /// commits or take in some of the base's, and
+    /// `ContextError.multipleMergeBases` when there's more than one, since
+    /// each can give a different diff.
     init(base: String, head: String, git: Git) async throws {
-        guard let mergeBase = try await git.mergeBase(of: base, and: head) else {
+        let mergeBases = try await git.mergeBases(of: base, and: head)
+        guard let mergeBase = mergeBases.first else {
             throw ContextError.noMergeBase(base: base, head: head, isShallow: try await git.isShallow())
+        }
+        // Oldest first, and a commit never before its parents.
+        let log = try await git.output([
+            "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--date-order", "--reverse",
+            "-z", "--format=\(Commit.logFormat)", "\(base)..\(head)", "--",
+        ])
+        let commits = Commit.commits(fromLog: log)
+        if try await git.isShallow() {
+            try await Self.requireUncut(commits, base: base, head: head, git: git)
+        }
+        // Only now: a shallow clone's cut can hide that one merge base is
+        // another's ancestor, and a deeper history is the remedy for that.
+        guard mergeBases.count == 1 else {
+            throw ContextError.multipleMergeBases(mergeBases, base: base, head: head)
         }
         // Three lines of context, as GitHub shows, whatever `diff.context` says.
         let binaryDiff = try await git.diff(
@@ -30,15 +47,6 @@ extension GitChanges {
             head: head,
             git: git
         )
-        // Oldest first, and a commit never before its parents.
-        let log = try await git.output([
-            "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--date-order", "--reverse",
-            "-z", "--format=\(Commit.logFormat)", "\(base)..\(head)", "--",
-        ])
-        let commits = Commit.commits(fromLog: log)
-        if try await git.isShallow() {
-            try await Self.requireUncut(commits, base: base, head: head, git: git)
-        }
         self.init(diff: diff, commits: commits, mergeBase: mergeBase, head: head)
         filesBinaryByAttributes = binaryByAttributes
         // A rename that leaves the contents alone has no mode line, so

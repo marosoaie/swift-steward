@@ -63,15 +63,16 @@ extension Git {
             .map(String.init)
     }
 
-    /// The best common ancestor of two commits, or nil when the history
-    /// the repository has holds none.
-    func mergeBase(of first: String, and second: String) async throws -> String? {
-        let arguments = ["merge-base", first, second]
+    /// The best common ancestors of two commits, none of them another's
+    /// ancestor: more than one when branches merged each other's earlier
+    /// commits, and none when the history the repository has holds none.
+    func mergeBases(of first: String, and second: String) async throws -> [String] {
+        let arguments = ["merge-base", "--all", first, second]
         let outcome = try await run(arguments, into: [UInt8]()) { $0.append(contentsOf: $1) }
         // Status 1 with no output: no common ancestor. Anything else is an error.
-        if outcome.status == 1, outcome.output.isEmpty { return nil }
+        if outcome.status == 1, outcome.output.isEmpty { return [] }
         try Self.requireSuccess(outcome, arguments)
-        return String(decoding: outcome.output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(decoding: outcome.output, as: UTF8.self).split(separator: "\n").map(String.init)
     }
 
     /// The paths among `paths` whose `diff` attribute the `.gitattributes`
