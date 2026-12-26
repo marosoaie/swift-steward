@@ -1824,10 +1824,12 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 31. **Unreadable reports (S3). Answered 2026-10-27: one failure each.**
     A report that can't be read, or whose `builtAt:` commit the checkout
     lacks, is one failure of the rule, and the other reports are still
-    read. Originally all malformed content gave no diagnostics.
-    Line-oriented logs still ignore unrecognized lines. A SonarQube
-    report now fails as a whole if the document or any issue fails to
-    decode. An empty issues array is valid.
+    read. Malformed content gives no diagnostics, and the log says how
+    many each report held.
+
+    **Amended 2026-12-26.** A SonarQube report fails as a whole if the
+    document or any issue fails to decode. An empty issues array is valid.
+    Line-oriented parsers still ignore unrecognized lines.
 32. **Resolving paths (S3). Answered 2026-10-27: exact paths before
     suffixes.** Once the workspace is stripped, a path naming a file in
     the checkout is that file, and is dropped if the pull request didn't

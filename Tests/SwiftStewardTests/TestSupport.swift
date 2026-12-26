@@ -32,6 +32,7 @@ enum CommandLineTool {
     static func outputs(
         arguments: [String],
         in directory: URL,
+        standardInput: URL? = nil,
         exitCode: Int32 = 0
     ) throws -> (output: String, error: String) {
         guard let tool = url else {
@@ -41,6 +42,11 @@ enum CommandLineTool {
         process.executableURL = tool
         process.arguments = arguments
         process.currentDirectoryURL = directory
+        let input = try standardInput.map { try FileHandle(forReadingFrom: $0) }
+        defer { try? input?.close() }
+        if let input {
+            process.standardInput = input
+        }
         let (stdout, stderr) = (Pipe(), Pipe())
         process.standardOutput = stdout
         process.standardError = stderr

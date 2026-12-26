@@ -144,6 +144,7 @@ struct Filter: ParsableCommand {
         case .success(let parsed): return parsed
         case .failure(let error):
             let source = logPath == "-" ? "stdin" : "'\(readable(logPath))'"
+            // Match the exit status for an unreadable input file.
             throw ValidationError("Cannot parse \(source). \(error)")
         }
     }

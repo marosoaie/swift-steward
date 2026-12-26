@@ -162,10 +162,13 @@ deliberately non-Sendable rather than lying.
 overflow-check arithmetic at parse boundaries
 (`multipliedReportingOverflow`), never subscript a `split` result without
 `omittingEmptySubsequences: false`, order comparisons so extreme values
-can't overflow, no force unwraps outside tests. Libraries do not throw on
-malformed input — they degrade locally (skip the damaged file, keep
-parsing). Only the CLI throws (`ValidationError`, `ExitCode`) and only the
-test support throws `FixtureError` (with a remediation hint).
+can't overflow, no force unwraps outside tests. Public parsers degrade
+locally on malformed input (skip the damaged file, keep parsing).
+For whole-document reports, keep `finalize()` forgiving and return a
+failure from the package-only `finalizeReport()` on decode errors.
+Steward handles that failure at the source boundary. The CLI uses
+`ValidationError` and `ExitCode`. Only test support throws `FixtureError`
+(with a remediation hint).
 
 **Streaming invariants.** Hot paths parse bytes (`ArraySlice<UInt8>`);
 `String` and `Regex` are only reached after a cheap byte-level gate. Results

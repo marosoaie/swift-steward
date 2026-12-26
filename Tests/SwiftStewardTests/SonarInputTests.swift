@@ -27,6 +27,23 @@ struct SonarInputTests {
         #expect(SonarReportParser.diagnostics(in: contents).isEmpty)
     }
 
+    @Test("an API error piped into filter identifies stdin without printing the response")
+    func malformedSonarStdin() throws {
+        let directory = try FilterPathTests.Directory()
+        defer { directory.remove() }
+        try directory.write(FilterPathTests.newFile("A.swift"), to: "pr.diff")
+        try directory.write(#"{"errors":[{"msg":"private details"}]}"#, to: "response.json")
+        let result = try CommandLineTool.outputs(
+            arguments: ["filter", "-", "--diff", "pr.diff", "--tool", "sonar"],
+            in: directory.url,
+            standardInput: directory.url.appendingPathComponent("response.json"),
+            exitCode: 64
+        )
+        #expect(result.output.isEmpty)
+        #expect(result.error.contains("Cannot parse stdin"))
+        #expect(!result.error.contains("private details"))
+    }
+
     @Test("empty reports and reports with only skipped issues are valid", arguments: [
         "[]", #"{"issues":[]}"#, #"[{"component":"p:A.swift"}]"#,
         #"{"issues":[{"component":"p:A.swift","line":1,"resolution":"FIXED"}]}"#,
