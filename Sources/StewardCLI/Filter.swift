@@ -94,7 +94,12 @@ struct Filter: ParsableCommand {
     @Argument(help: "Path to a build or lint log, or '-' for stdin.")
     var logPath: String
 
-    @Option(help: "Path to the unified diff to filter against, or '-' for stdin.")
+    @Option(help: """
+        Path to the unified diff to filter against, or '-' for stdin. One \
+        that may be missing changed lines, such as one cut short in a hunk, \
+        is an error, as an unreadable one is, with or without --fail-on: \
+        exit code 64, with where it's damaged on standard error.
+        """)
     var diff: String
 
     @Option(help: """

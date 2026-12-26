@@ -168,7 +168,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format text` | clang-style lines, for humans, escaped as below |
 | `--repo-root <path>` | The top level of the repository the diff is of, as `git rev-parse --show-toplevel` prints it: stripped, as given and with its symbolic links resolved, from absolute log paths, so each names its changed file exactly. A directory above it can send a file's diagnostics to another file, and one below it matches nothing under it. A path under it that then names no changed file is checked against every changed path what follows the root ends with; without it, or for a path that doesn't start with it, a log path is checked against every changed path it ends with, on component boundaries |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
-| `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only |
+| `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only. A diff that may be missing changed lines exits 64 with or without it, as below |
 
 Duplicate diagnostics (same file/line/message, common in multi-target
 `xcodebuild` runs) are collapsed. See `steward help <subcommand>` for
@@ -444,6 +444,17 @@ let kept = DiagnosticMatcher.match(
   API's do.
 - Duplicate diagnostics are collapsed on their complete value — same
   location but a different message or violated rule stays distinct.
+- A diff that may be missing changed lines is an error for both
+  commands, as a file they can't read is, with or without `--fail-on`:
+  they name where it's damaged on standard error, print nothing, and
+  exit with 64. That's a hunk that ends before its line counts are used
+  up, as in a diff cut short; an `@@` line that isn't a valid hunk
+  header; a hunk before any file header; and a file the parser leaves
+  out, for a header too large or a combined diff against too many
+  parents. Damage that keeps every changed line, such as a context line
+  without its space or a header value that doesn't parse, is read as it
+  is, and a diff with no changed lines, such as an empty one, a mode
+  change or a pure rename, is no error.
 - Inputs stream in constant memory, with two caveats: single lines are
   processed truncated to 1 MiB, and `filter`'s memory scales with the number
   of diagnostics in the log (not the log's size).

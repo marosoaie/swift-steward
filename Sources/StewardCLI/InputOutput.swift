@@ -53,12 +53,9 @@ func withAutoreleasePool<Result>(_ body: () throws -> Result) rethrows -> Result
 
 extension ChangedLineNumbers {
     /// Parses the diff at `pathArgument` ("-" for stdin) without loading it
-    /// into memory at once.
+    /// into memory at once, and throws as `StreamedChanges` does.
     init(streamingFrom pathArgument: String) throws {
-        var parser = DiffEventParser(consumer: ChangedLineNumbers.Collector())
-        // GitDiffKit doesn't import Foundation, so it takes bytes, not Data.
-        try forEachChunk(ofInput: pathArgument) { parser.consume([UInt8]($0)) }
-        self = parser.finalize().changedLineNumbers
+        self = try StreamedChanges(streamingFrom: pathArgument, readingLineBreaks: false).lineNumbers
     }
 }
 
@@ -76,10 +73,21 @@ struct StreamedChanges {
     /// the new side, by the new path of each file whose lines hold one.
     var lineBreaks: [String: LineBreaks]
 
-    init(streamingFrom pathArgument: String) throws {
-        var parser = DiffEventParser(consumer: Collector())
+    /// Reads the diff at `pathArgument` without loading it into memory at
+    /// once, and throws, as for input that can't be read, where it may be
+    /// missing changed lines, since what it shows then isn't the whole
+    /// change. `readingLineBreaks` false leaves `lineBreaks` empty and
+    /// spares a read of each line's bytes.
+    init(streamingFrom pathArgument: String, readingLineBreaks: Bool = true) throws {
+        var parser = DiffEventParser(consumer: Collector(readsLineBreaks: readingLineBreaks))
+        // GitDiffKit doesn't import Foundation, so it takes bytes, not Data.
         try forEachChunk(ofInput: pathArgument) { parser.consume([UInt8]($0)) }
         let collector = parser.finalize()
+        if let damage = collector.lostLines {
+            throw ValidationError(readable("""
+                \(damage.sentence) Changed lines may be missing from it, so it can't be used.
+                """))
+        }
         lineNumbers = collector.lineNumbers.changedLineNumbers
         binaryPaths = collector.binaryPaths.sorted()
         linkPaths = collector.linkPaths.sorted()
@@ -87,15 +95,18 @@ struct StreamedChanges {
         lineBreaks = collector.lineBreaks
     }
 
-    /// `ChangedLineNumbers.Collector`, given every event, and the new path
-    /// of each binary file, each symbolic link and each submodule.
+    /// `ChangedLineNumbers.Collector`, given every event, the new path of
+    /// each binary file, each symbolic link and each submodule, and the
+    /// first damage that may have lost changed lines.
     private struct Collector: DiffEventConsumer {
+        let readsLineBreaks: Bool
         var lineNumbers = ChangedLineNumbers.Collector()
+        var lostLines: DamageReport?
         var binaryPaths: Set<String> = []
         var linkPaths: Set<String> = []
         var submodulePaths: Set<String> = []
         var lineBreaks: [String: LineBreaks] = [:]
-        private var newPath: String?
+        var newPath: String?
 
         mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
             newPath = header.newPath?.string
@@ -112,7 +123,7 @@ struct StreamedChanges {
         }
 
         mutating func line(_ line: LineInfo, content: Span<UInt8>) {
-            if let newPath {
+            if readsLineBreaks, let newPath {
                 let found = LineBreaks(shownBy: line, content: content)
                 if !found.isEmpty { lineBreaks[newPath, default: []].formUnion(found) }
             }
@@ -136,6 +147,7 @@ struct StreamedChanges {
         }
 
         mutating func damage(_ report: DamageReport) {
+            if lostLines == nil, report.losesChangedLines { lostLines = report }
             lineNumbers.damage(report)
         }
 
