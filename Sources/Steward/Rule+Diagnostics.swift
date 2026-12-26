@@ -68,10 +68,9 @@ extension Rule {
     /// errors without one. A lint report's errors elsewhere are the norm,
     /// so they're left out.
     ///
-    /// A report that can't be read, or whose `builtAt:` commit the
-    /// checkout doesn't have, is one failure; the other reports are still
-    /// read. Content a report's parser doesn't recognize, a malformed
-    /// report included, gives no diagnostics.
+    /// Each unreadable report, malformed SonarQube report or missing
+    /// `builtAt:` commit produces one failure. The rule still checks the
+    /// other reports. Line-oriented logs ignore unrecognized lines.
     ///
     /// `name` names the rule in the report and the log; give each of two
     /// such rules its own.

@@ -846,13 +846,12 @@ at the edge:
   message. The default, `.error`, fails on errors alone, and `.warning`
   is what a workflow that gates on warnings wants (question 29). There's
   no cap on findings (question 30). The log says, for each report, how
-  many diagnostics it held, matched, and dropped. A report that can't
-  be read, or whose `builtAt:` commit the checkout lacks, is one failure
-  of the rule, and the other reports are still read; content the parser
-  doesn't recognize gives no diagnostics (question 31). A diff that may
-  be missing changed lines, where the diff parser found a hunk cut short
-  or left out a file, is one failure too, since a diagnostic on a lost
-  line would match nothing.
+  many diagnostics it held, matched, and dropped. An unreadable report,
+  a missing `builtAt:` commit or a malformed SonarQube report produces
+  one failure. The rule continues with the other reports (question 31).
+  A diff that may be missing changed lines, where the diff parser found
+  a hunk cut short or left out a file, is one failure too, since a
+  diagnostic on a lost line would match nothing.
 - **Line maps through the reader (step C7 of the steward-lang-swift
   plan, 2026-11-18, its D10 option B).** The rule resolves a `builtAt:`
   commit and reads its line map through `context.localRepository`, not
@@ -1833,6 +1832,10 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     lacks, is one failure of the rule, and the other reports are still
     read. Malformed content gives no diagnostics, and the log says how
     many each report held.
+
+    **Amended 2026-12-26.** A SonarQube report fails as a whole if the
+    document or any issue fails to decode. An empty issues array is valid.
+    Line-oriented parsers still ignore unrecognized lines.
 32. **Resolving paths (S3). Answered 2026-10-27: exact paths before
     suffixes.** Once the workspace is stripped, a path naming a file in
     the checkout is that file, and is dropped if the pull request didn't

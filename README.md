@@ -310,6 +310,13 @@ top-level `a:b.swift` is also reported on a changed top-level `b.swift`.
 Past 500 issues the API pages (`&p=2`, …) — merge pages with
 `jq -s '[.[].issues[]]' page*.json`, a shape the parser also accepts.
 
+Both `{"issues":[]}` and `[]` are valid empty reports. If the JSON is
+broken, the API returns an error body, or any issue fails to decode,
+`steward filter --tool sonar` exits with code 64 even without `--fail-on`.
+No partial results are emitted. The built-in rule reports one failure
+and continues checking other sources. For library callers,
+`SonarReportParser.finalize()` still returns an empty array on invalid input.
+
 **Steward, or your own bot.** In a Dangerfile, Steward's
 `Rule.diagnosticsOnChangedLines` does this filtering itself (see the
 [quickstart](docs/quickstart.md#2-write-the-rules)). For another bot, use

@@ -96,6 +96,10 @@ enum ChangedLineDiagnostics {
         let diagnostics: [Diagnostic]
         do {
             diagnostics = try await source.diagnostics(relativeTo: context.run.workspace)
+        } catch let error as ReportError {
+            return .failure(UnreadableSource(
+                text: "\(Markdown.codeSpan(source.path)): \(Markdown.escaped(error.description))"
+            ))
         } catch {
             let reason = Markdown.escaped(String(errorDescription: error))
             return .failure(UnreadableSource(

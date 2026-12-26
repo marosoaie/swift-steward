@@ -44,3 +44,37 @@ extension LogParsing {
         return parser.finalize()
     }
 }
+
+/// Checks need to distinguish a broken document from a valid empty report.
+package protocol ReportParsing: LogParsing {
+    mutating func finalizeReport() -> Result<[Diagnostic], ReportError>
+}
+
+package enum ReportError: Error, CustomStringConvertible {
+    case malformedSonar
+
+    package var description: String {
+        switch self {
+        case .malformedSonar:
+            """
+            Invalid SonarQube report. Expected a JSON array of issues or an object with an \
+            issues array. Each issue must have a string component and valid field types.
+            """
+        }
+    }
+}
+
+package protocol LineLogParsing: ReportParsing {}
+
+extension LineLogParsing {
+    // Line-oriented logs can contain arbitrary non-diagnostic text.
+    package mutating func finalizeReport() -> Result<[Diagnostic], ReportError> {
+        .success(finalize())
+    }
+}
+
+extension ClangStyleLogParser: LineLogParsing {}
+extension XcodeLogParser: LineLogParsing {}
+extension SwiftLintLogParser: LineLogParsing {}
+extension SwiftFormatLogParser: LineLogParsing {}
+extension SonarReportParser: ReportParsing {}

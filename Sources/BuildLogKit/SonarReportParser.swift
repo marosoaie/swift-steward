@@ -43,19 +43,24 @@ public struct SonarReportParser: LogParsing, Sendable {
     }
 
     /// Decodes the report and returns its issues' diagnostics, in its order.
+    /// If the document or any issue fails to decode, returns an empty array.
     public mutating func finalize() -> [Diagnostic] {
+        (try? finalizeReport().get()) ?? []
+    }
+
+    package mutating func finalizeReport() -> Result<[Diagnostic], ReportError> {
         defer { buffer.removeAll(keepingCapacity: false) }
         let data = Data(buffer)
         let decoder = JSONDecoder()
-        // Malformed input yields no diagnostics rather than an error, like
-        // the line-oriented parsers ignoring unrecognized lines.
-        let issues = (try? decoder.decode(Response.self, from: data).issues)
-            ?? (try? decoder.decode([Issue].self, from: data))
-            ?? []
+        guard let issues = (try? decoder.decode(Response.self, from: data).issues)
+            ?? (try? decoder.decode([Issue].self, from: data)) else {
+            return .failure(.malformedSonar)
+        }
         var seen = Set<Diagnostic>()
-        return issues
+        let diagnostics = issues
             .flatMap(\.diagnostics)
             .filter { seen.insert($0).inserted }
+        return .success(diagnostics)
     }
 
     private struct Response: Decodable {
