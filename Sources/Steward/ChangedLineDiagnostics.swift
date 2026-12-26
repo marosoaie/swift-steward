@@ -29,7 +29,7 @@ enum ChangedLineDiagnostics {
         let counted = sources.reduce(into: LineBreaks()) { $0.formUnion($1.tool.lineBreaks) }
         let changed = try await changedFiles(in: context, counting: counted, log: log)
         let checked = changed.lines.withEveryLine(of: changed.wholeFiles(counting: counted))
-        var findings = unreadableInLogs(checked, for: sources).map { [$0] } ?? []
+        var findings = [incomplete(context.git.diff), unreadableInLogs(checked, for: sources)].compactMap { $0 }
         var reported: Set<MatchedDiagnostic> = []
         var reportedElsewhere: [String: Set<Diagnostic>] = [:]
         var underSubmodules: [String: Set<Diagnostic>] = [:]
@@ -243,6 +243,18 @@ enum ChangedLineDiagnostics {
     /// is part of the message, not the finding's layout.
     static func escapedOnOneLine(_ message: String) -> String {
         Markdown.escaped(String(message.map { $0.isNewline ? " " : $0 }))
+    }
+
+    /// A failure for a diff that may be missing changed lines, naming the
+    /// first place it's damaged so, or nil: a diagnostic on a line it lost
+    /// would match nothing, and the rule would pass.
+    static func incomplete(_ diff: Diff) -> Finding? {
+        diff.damage.first(where: \.losesChangedLines).map { damage in
+            .failure("""
+                \(escapedOnOneLine(damage.sentence)) Changed lines may be missing there, so Steward can't tell \
+                whether a diagnostic is on one.
+                """)
+        }
     }
 
     /// A failure naming the files the pull request adds lines to whose paths

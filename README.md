@@ -454,7 +454,8 @@ let kept = DiagnosticMatcher.match(
   parents. Damage that keeps every changed line, such as a context line
   without its space or a header value that doesn't parse, is read as it
   is, and a diff with no changed lines, such as an empty one, a mode
-  change or a pure rename, is no error.
+  change or a pure rename, is no error. The diagnostics rule fails on
+  such a diff too.
 - Inputs stream in constant memory, with two caveats: single lines are
   processed truncated to 1 MiB, and `filter`'s memory scales with the number
   of diagnostics in the log (not the log's size).

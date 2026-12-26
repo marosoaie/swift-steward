@@ -559,9 +559,11 @@ Where each part comes from (step 4.2):
   the head commit, parsed by the library's full-model entry point (64 MiB
   line cap), and `git log` over the same range. Both run once, eagerly;
   memory grows with the pull request's diff, which is fine at pull
-  request sizes. Damage reports are logged to standard error, never shown
-  in the summary. Steward pins every git option that changes the output's
-  shape rather than trusting the user's configuration:
+  request sizes. Damage reports are logged to standard error, and shown
+  in the summary only as the diagnostics rule's failure for a diff that
+  may be missing changed lines. Steward pins every git option that
+  changes the output's shape rather than trusting the user's
+  configuration:
   `--no-color --no-ext-diff --no-textconv --no-relative
   --src-prefix=a/ --dst-prefix=b/ -M`, so `diff.noprefix`,
   `color.ui=always`, or an external diff tool can't break parsing.
@@ -847,7 +849,10 @@ at the edge:
   many diagnostics it held, matched, and dropped. A report that can't
   be read, or whose `builtAt:` commit the checkout lacks, is one failure
   of the rule, and the other reports are still read; content the parser
-  doesn't recognize gives no diagnostics (question 31).
+  doesn't recognize gives no diagnostics (question 31). A diff that may
+  be missing changed lines, where the diff parser found a hunk cut short
+  or left out a file, is one failure too, since a diagnostic on a lost
+  line would match nothing.
 - **Line maps through the reader (step C7 of the steward-lang-swift
   plan, 2026-11-18, its D10 option B).** The rule resolves a `builtAt:`
   commit and reads its line map through `context.localRepository`, not

@@ -41,7 +41,10 @@ extension Rule {
     /// A submodule the pull request adds or changes is one finding, since
     /// no diff shows its files' lines: of the kind its most severe
     /// diagnostic would have, as one in a file kept whole, or a message
-    /// when none is under it.
+    /// when none is under it. A diff that may be missing changed lines, one
+    /// with a hunk cut short or a file the parser left out, is one failure,
+    /// naming where it's damaged: a diagnostic on a lost line would match
+    /// nothing.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a
