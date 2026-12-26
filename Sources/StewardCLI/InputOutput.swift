@@ -102,7 +102,7 @@ struct StreamedChanges {
     /// path, which has nowhere to go; or a file whose header has a `---` or
     /// `+++` line but no hunk follows, as git writes those lines only before
     /// a hunk, so the diff was cut short there.
-    private struct Collector: DiffEventConsumer {
+    struct Collector: DiffEventConsumer {
         let readsLineBreaks: Bool
         var lineNumbers = ChangedLineNumbers.Collector()
         var lostLines: String?

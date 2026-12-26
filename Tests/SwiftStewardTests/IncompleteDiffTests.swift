@@ -1,6 +1,7 @@
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
+@testable import StewardCLI
 import Testing
 
 /// What `steward changes` and `steward filter` do with a diff that may be
@@ -105,5 +106,30 @@ struct IncompleteDiffTests {
         #expect(damage.map(\.reason) == diff.reasons)
         let foundByReader = (Self.pathless + Self.hunkless).contains(diff)
         #expect(damage.contains(where: \.losesChangedLines) == (diff.error != nil && !foundByReader))
+    }
+
+    /// The commands' own reader, which takes its input in chunks of a size
+    /// of its own, fed here in small ones: where a chunk ends doesn't move
+    /// the first place it finds lines missing, or what it reads.
+    @Test("the commands' reader finds the same changes, and the same first loss, however the diff is cut into chunks",
+          arguments: incomplete + pathless + hunkless + complete, [1, 3, 17])
+    func readerChunking(_ diff: Case, chunkSize: Int) {
+        let bytes = Array(diff.diff.utf8)
+        let read = { (size: Int) in
+            var parser = DiffEventParser(consumer: StreamedChanges.Collector(readsLineBreaks: true))
+            stride(from: 0, to: bytes.count, by: size).forEach { start in
+                parser.consume(bytes[start..<min(start + size, bytes.count)])
+            }
+            return parser.finalize()
+        }
+        let whole = read(max(bytes.count, 1))
+        let chunked = read(chunkSize)
+        // The commands print the sentence through `readable`, as the
+        // cases give it.
+        #expect(whole.lostLines.map(readable) == diff.error)
+        #expect(chunked.lostLines == whole.lostLines)
+        #expect(chunked.lineNumbers.changedLineNumbers == whole.lineNumbers.changedLineNumbers)
+        #expect(chunked.binaryPaths == whole.binaryPaths)
+        #expect(chunked.lineBreaks == whole.lineBreaks)
     }
 }
