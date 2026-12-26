@@ -80,7 +80,7 @@ struct Filter: ParsableCommand {
             }
         }
 
-        func makeParser() -> any LogParsing {
+        func makeParser() -> any ReportParsing {
             switch self {
             case .generic: ClangStyleLogParser()
             case .xcodebuild: XcodeLogParser()
@@ -100,7 +100,8 @@ struct Filter: ParsableCommand {
     @Option(help: """
         The tool that produced the log. Tool-specific parsers also extract \
         the violated rule; generic handles any clang-style log, and sonar \
-        reads a SonarQube /api/issues/search JSON report.
+        reads a SonarQube /api/issues/search JSON report or issue array. \
+        Invalid SonarQube input exits with code 64 even without --fail-on.
         """)
     var tool: Tool = .generic
 
@@ -136,14 +137,24 @@ struct Filter: ParsableCommand {
         }
     }
 
+    private func readDiagnostics() throws -> [Diagnostic] {
+        var logParser = tool.makeParser()
+        try forEachChunk(ofInput: logPath) { logParser.consume($0) }
+        switch logParser.finalizeReport() {
+        case .success(let parsed): return parsed
+        case .failure(let error):
+            let source = logPath == "-" ? "stdin" : "'\(readable(logPath))'"
+            // Match the exit status for an unreadable input file.
+            throw ValidationError("Cannot parse \(source). \(error)")
+        }
+    }
+
     func run() throws {
         let streamed = try StreamedChanges(streamingFrom: diff)
         // A binary file's changed lines aren't known, and a link the pull
         // request adds or changes put all of its target's code there, so
         // all of their diagnostics are kept.
-        var logParser = tool.makeParser()
-        try forEachChunk(ofInput: logPath) { logParser.consume($0) }
-        let diagnostics = logParser.finalize()
+        let diagnostics = try readDiagnostics()
         let linked = Self.paths(of: diagnostics, under: streamed.linkPaths, repoRoots: repoRoots)
         // A file with no added line has no diagnostic on a changed line,
         // however a tool numbers its lines.

@@ -16,8 +16,8 @@ extension DiagnosticSource {
     /// cooperative pool, so a log of any size takes only the diagnostics'
     /// memory. A relative path starts from `workspace`.
     ///
-    /// Throws when the file can't be read; content the parser doesn't
-    /// recognize, a malformed report included, gives no diagnostics.
+    /// Throws when the file can't be read or a SonarQube report fails to decode.
+    /// Line-oriented parsers ignore unrecognized lines.
     func diagnostics(relativeTo workspace: String) async throws -> [Diagnostic] {
         let url = URL(fileURLWithPath: path, relativeTo: URL(fileURLWithPath: workspace, isDirectory: true))
         let tool = tool
@@ -34,11 +34,11 @@ extension DiagnosticSource.Tool {
         while let chunk = try Self.nextChunk(of: handle) {
             parser.consume(chunk)
         }
-        return parser.finalize()
+        return try parser.finalizeReport().get()
     }
 
     /// The parser `steward filter --tool` uses for this tool's output.
-    private func makeParser() -> any LogParsing {
+    private func makeParser() -> any ReportParsing {
         switch self {
         case .xcodebuild: XcodeLogParser()
         case .swiftLint: SwiftLintLogParser()

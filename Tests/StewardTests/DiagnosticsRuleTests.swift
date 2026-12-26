@@ -214,7 +214,11 @@ struct DiagnosticsRuleTests {
         let (findings, _) = try await run([.xcodebuild("build.log")], in: context)
         #expect(findings.map(\.location) == [Location(path: "Sources/A.swift", line: 2)])
     }
+}
 
+// MARK: - Report handling and rule evaluation
+
+extension DiagnosticsRuleTests {
     @Test("a report that can't be read is one failure, and the reports after it are still read")
     func missingReport() async throws {
         let reports = try Reports()
@@ -238,14 +242,14 @@ struct DiagnosticsRuleTests {
         #expect(findings.map(\.kind) == [.failure])
     }
 
-    @Test("a report its parser doesn't recognize gives no diagnostics, and says so in the log", arguments: [
+    @Test("unrecognized log lines are ignored and a valid empty Sonar report logs zero diagnostics", arguments: [
         Data("{\"issues\": [".utf8), Data([0xFF, 0xFE, 0x00, 0x89, 0x50, 0x4E, 0x47, 0x0A]), Data(),
         Data("Sources/A.swift:99999999999999999999:1: warning: huge\n".utf8),
     ])
     func unrecognizedReport(contents: Data) async throws {
         let reports = try Reports()
         defer { reports.remove() }
-        let sonar = try reports.write(contents, to: "sonar.json")
+        let sonar = try reports.write(#"{"issues":[]}"#, to: "sonar.json")
         let build = try reports.write(contents, to: "build.log")
 
         let (findings, log) = try await run([.sonar(sonar), .xcodebuild(build)])
@@ -255,6 +259,28 @@ struct DiagnosticsRuleTests {
             doesn't have
             """
         #expect(log.prefix(2) == ["SonarQube report \(sonar): \(counts)", "xcodebuild log \(build): \(counts)"])
+    }
+
+    @Test("a malformed Sonar report fails once and later reports are still checked", arguments: [
+        Data(), Data([0xFF, 0xFE, 0x00, 0x89]), Data(#"{"issues":["#.utf8),
+        Data(#"{"errors":[{"msg":"private details"}]}"#.utf8),
+        Data(#"[{"component":"p:Sources/A.swift","line":2},{}]"#.utf8),
+        Data(#"{"issues":[{"component":"p:Sources/A.swift","line":2},null]}"#.utf8),
+    ])
+    func malformedSonar(_ contents: Data) async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let sonar = try reports.write(contents, to: "sonar.json")
+        let build = try reports.write("Sources/A.swift:2:1: warning: later\n", to: "build.log")
+
+        let (findings, _) = try await run([.sonar(sonar), .xcodebuild(build)])
+        #expect(findings.map(\.kind) == [.failure, .warning])
+        let failure = try #require(findings.first)
+        #expect(failure.location == nil)
+        #expect(failure.text.contains("Invalid SonarQube report"))
+        #expect(failure.text.contains("sonar.json"))
+        #expect(!failure.text.contains("private details"))
+        #expect(findings.last?.text == "later")
     }
 
     @Test("no reports, no findings")

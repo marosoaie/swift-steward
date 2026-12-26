@@ -233,6 +233,28 @@ struct SonarReportParserTests {
         #expect(SonarReportParser.diagnostics(in: report).map(\.path) == [component])
     }
 
+    @Test("a failed decode clears the buffer before the next report", arguments: [1, 7, 4096])
+    func recoverAfterMalformedReport(chunkSize: Int) throws {
+        var parser = SonarReportParser()
+        func feed(_ text: String) {
+            let bytes = Array(text.utf8)
+            stride(from: 0, to: bytes.count, by: chunkSize).forEach { start in
+                parser.consume(bytes[start..<min(start + chunkSize, bytes.count)])
+            }
+        }
+
+        feed(#"{"issues":[{"component":"p:A.swift","line":1},{}]}"#)
+        guard case .failure(.malformedSonar) = parser.finalizeReport() else {
+            Issue.record("Expected a decoding failure for a missing component")
+            return
+        }
+        feed(#"{"issues":[]}"#)
+        let empty = try parser.finalizeReport().get()
+        #expect(empty.isEmpty)
+        feed(Self.report)
+        #expect(parser.finalize() == SonarReportParser.diagnostics(in: Self.report))
+    }
+
     @Test("chunked input parses identically", arguments: [1, 7, 4096])
     func chunkedEquivalence(chunkSize: Int) {
         let bytes = Array(Self.report.utf8)
