@@ -64,15 +64,17 @@ package enum ReportError: Error, CustomStringConvertible {
     }
 }
 
-extension ReportParsing {
+package protocol LineLogParsing: ReportParsing {}
+
+extension LineLogParsing {
     // Line-oriented logs can contain arbitrary non-diagnostic text.
     package mutating func finalizeReport() -> Result<[Diagnostic], ReportError> {
         .success(finalize())
     }
 }
 
-extension ClangStyleLogParser: ReportParsing {}
-extension XcodeLogParser: ReportParsing {}
-extension SwiftLintLogParser: ReportParsing {}
-extension SwiftFormatLogParser: ReportParsing {}
+extension ClangStyleLogParser: LineLogParsing {}
+extension XcodeLogParser: LineLogParsing {}
+extension SwiftLintLogParser: LineLogParsing {}
+extension SwiftFormatLogParser: LineLogParsing {}
 extension SonarReportParser: ReportParsing {}

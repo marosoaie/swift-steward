@@ -216,6 +216,8 @@ struct DiagnosticsRuleTests {
     }
 }
 
+// MARK: - Report handling and rule evaluation
+
 extension DiagnosticsRuleTests {
     @Test("a report that can't be read is one failure, and the reports after it are still read")
     func missingReport() async throws {
@@ -275,7 +277,7 @@ extension DiagnosticsRuleTests {
         #expect(findings.map(\.kind) == [.failure, .warning])
         let failure = try #require(findings.first)
         #expect(failure.location == nil)
-        #expect(failure.text.contains("SonarQube report"))
+        #expect(failure.text.contains("Invalid SonarQube report"))
         #expect(failure.text.contains("sonar.json"))
         #expect(!failure.text.contains("private details"))
         #expect(findings.last?.text == "later")
