@@ -98,8 +98,10 @@ struct StreamedChanges {
     /// `ChangedLineNumbers.Collector`, given every event, the new path of
     /// each binary file, each symbolic link and each submodule, and, in a
     /// sentence, the first place the diff may have lost changed lines:
-    /// damage that may lose them, or an added line in a file without a new
-    /// path, which has nowhere to go.
+    /// damage that may lose them; an added line in a file without a new
+    /// path, which has nowhere to go; or a file whose header has a `---` or
+    /// `+++` line but no hunk follows, as git writes those lines only before
+    /// a hunk, so the diff was cut short there.
     private struct Collector: DiffEventConsumer {
         let readsLineBreaks: Bool
         var lineNumbers = ChangedLineNumbers.Collector()
@@ -112,10 +114,18 @@ struct StreamedChanges {
         // `readsLineBreaks` needs, private with them.
         var newPath: String?
         var oldPath: String?
+        /// The open file's path while its header promises a hunk that
+        /// hasn't come.
+        var hunklessPath: String?
 
         mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
             newPath = header.newPath?.string
             oldPath = header.oldPath?.string
+            let isCombined = if case .combined = header.format { true } else { false }
+            // A binary file's patch and a combined file's hunks send no
+            // `beginHunk`.
+            hunklessPath = header.isBinary || isCombined || !Self.hasSideLine(rawHeader)
+                ? nil : newPath ?? oldPath ?? ""
             if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
             if header.newMode == .symlink, let path = header.newPath?.string { linkPaths.insert(path) }
             if header.newMode == .gitlink, header.change != .deleted, let path = header.newPath?.string {
@@ -125,6 +135,7 @@ struct StreamedChanges {
         }
 
         mutating func beginHunk(_ header: HunkHeader, heading: Span<UInt8>) {
+            hunklessPath = nil
             lineNumbers.beginHunk(header, heading: heading)
         }
 
@@ -149,6 +160,11 @@ struct StreamedChanges {
         }
 
         mutating func endFile() {
+            if let path = hunklessPath, lostLines == nil {
+                let shown = path.isEmpty ? "" : " (\(path))"
+                lostLines = "The diff has a --- or +++ line for a file but no hunk after it\(shown)."
+            }
+            hunklessPath = nil
             lineNumbers.endFile()
         }
 
@@ -163,6 +179,26 @@ struct StreamedChanges {
 
         mutating func noNewlineAtEndOfInput() {
             lineNumbers.noNewlineAtEndOfInput()
+        }
+
+        /// Whether a line of `header`, a file's header as the diff gives
+        /// it, starts with `--- ` or `+++ `.
+        private static func hasSideLine(_ header: Span<UInt8>) -> Bool {
+            // Imperative: one pass over the header's bytes, which the
+            // parser bounds, stopping at the first such line.
+            var lineStart = 0
+            while lineStart + 4 <= header.count {
+                let marker = header[lineStart]
+                if marker == UInt8(ascii: "-") || marker == UInt8(ascii: "+"),
+                   header[lineStart + 1] == marker, header[lineStart + 2] == marker,
+                   header[lineStart + 3] == UInt8(ascii: " ") {
+                    return true
+                }
+                var index = lineStart
+                while index < header.count, header[index] != UInt8(ascii: "\n") { index += 1 }
+                lineStart = index + 1
+            }
+            return false
         }
     }
 }

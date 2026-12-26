@@ -29,7 +29,7 @@ struct IncompleteDiffTests {
     private static let log = "F.swift:2:1: warning: on a changed line\n"
 
     @Test("changes and filter fail on a diff that may be missing changed lines, as on one they can't read",
-          arguments: incomplete + pathless)
+          arguments: incomplete + pathless + hunkless)
     func refused(_ diff: Case) throws {
         let directory = try FilterPathTests.Directory()
         defer { directory.remove() }
@@ -93,7 +93,7 @@ struct IncompleteDiffTests {
     /// The library's collector, not the commands' reader, which takes its
     /// input in chunks of a size of its own.
     @Test("the parser reports the same damage on each diff however it's cut into chunks, classified as the case says",
-          arguments: incomplete + pathless + complete, [1, 3, 17, 4096])
+          arguments: incomplete + pathless + hunkless + complete, [1, 3, 17, 4096])
     func parserChunking(_ diff: Case, chunkSize: Int) {
         let bytes = Array(diff.diff.utf8)
         var parser = DiffEventParser(consumer: DiffSummary.Collector())
@@ -103,6 +103,7 @@ struct IncompleteDiffTests {
         let damage = parser.finalize().summary.damage
         #expect(damage == DiffSummary(diff: diff.diff).damage)
         #expect(damage.map(\.reason) == diff.reasons)
-        #expect(damage.contains(where: \.losesChangedLines) == (diff.error != nil && !Self.pathless.contains(diff)))
+        let foundByReader = (Self.pathless + Self.hunkless).contains(diff)
+        #expect(damage.contains(where: \.losesChangedLines) == (diff.error != nil && !foundByReader))
     }
 }

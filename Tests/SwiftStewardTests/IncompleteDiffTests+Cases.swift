@@ -3,12 +3,12 @@ import GitDiffKit
 /// The diffs the commands are run on: ones that may be missing changed
 /// lines, and ones that aren't.
 extension IncompleteDiffTests {
-    private static let header = """
+    static let header = """
         diff --git a/F.swift b/F.swift
         --- a/F.swift
         +++ b/F.swift
         """
-    private static let index = "index 1111111..2222222 100644"
+    static let index = "index 1111111..2222222 100644"
 
     static let incomplete = [
         Case(
@@ -123,6 +123,22 @@ extension IncompleteDiffTests {
             reasons: [.hunkCutShort],
             error: #"The diff is damaged at line 5 (F\u{1B}.swift): a hunk ends before its line counts are used up."#
         ),
+        Case(
+            // The first place changed lines may be missing is the one named.
+            name: "a hunk cut short, then a file cut after its +++ line",
+            diff: """
+                \(header)
+                @@ -1,2 +1,3 @@
+                 one
+                +two
+                diff --git a/G.swift b/G.swift
+                --- a/G.swift
+                +++ b/G.swift
+
+                """,
+            reasons: [.hunkCutShort],
+            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up."
+        ),
     ]
 
     /// Diffs whose added line has nowhere to go, as its file has no new
@@ -159,142 +175,66 @@ extension IncompleteDiffTests {
         ),
     ]
 
-    static let complete = [
-        Case(name: "empty", diff: "", reasons: []),
+    /// Diffs cut after a file's `---` or `+++` line, which the parser
+    /// doesn't report as damage: git writes those lines only before a hunk.
+    static let hunkless = [
         Case(
-            name: "a mode change",
-            diff: """
-                diff --git a/run.sh b/run.sh
-                old mode 100644
-                new mode 100755
-
-                """,
-            reasons: []
-        ),
-        Case(
-            name: "a pure rename",
-            diff: """
-                diff --git a/E.swift b/F.swift
-                similarity index 100%
-                rename from E.swift
-                rename to F.swift
-
-                """,
-            reasons: []
-        ),
-        Case(
-            name: "an empty new file",
+            name: "cut after the --- line",
             diff: """
                 diff --git a/F.swift b/F.swift
-                new file mode 100644
-                index 0000000..e69de29
-
-                """,
-            reasons: []
-        ),
-        Case(
-            name: "a binary file",
-            diff: """
-                diff --git a/x.png b/x.png
                 \(index)
-                Binary files a/x.png and b/x.png differ
+                --- a/F.swift
 
                 """,
             reasons: [],
-            isBinary: true
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
         ),
         Case(
-            name: "a context line without its space",
-            diff: """
-                \(header)
-                @@ -1,2 +1,3 @@
-                one
-                +two
-                 three
-
-                """,
-            reasons: [.missingLineMarker],
-            changes: "F.swift:2\n"
-        ),
-        Case(
-            name: "a repeated no-newline marker",
-            diff: """
-                \(header)
-                @@ -1 +1,2 @@
-                 one
-                +two
-                \\ No newline at end of file
-                \\ No newline at end of file
-
-                """,
-            reasons: [.misplacedNoNewlineMarker],
-            changes: "F.swift:2\n"
-        ),
-        Case(
-            name: "a header value that doesn't parse",
+            name: "cut after the +++ line",
             diff: """
                 diff --git a/F.swift b/F.swift
-                index 1111111..2222222 10064x
-                --- a/F.swift
-                +++ b/F.swift
-                @@ -1 +1,2 @@
-                 one
-                +two
-
-                """,
-            reasons: [.ignoredHeaderValue],
-            changes: "F.swift:2\n"
-        ),
-        Case(
-            name: "a binary patch that ends early",
-            diff: """
-                diff --git a/x.png b/x.png
                 \(index)
-                GIT binary patch
-                literal 5
-                \(header)
-                @@ -1 +1,2 @@
-                 one
-                +two
-
-                """,
-            reasons: [.malformedBinaryPatch],
-            changes: "F.swift:2\n",
-            isBinary: true
-        ),
-        Case(
-            // The message's `@@` lines are text: they come before any file.
-            name: "a format-patch mail whose message quotes a Coccinelle rule",
-            diff: """
-                From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001
-                From: A <a@example.com>
-                Date: Thu, 1 Jan 2026 00:00:00 +0000
-                Subject: [PATCH] Use the new call
-
-                Made with this rule:
-
-                @@
-                expression e;
-                @@
-                - old(e)
-                + new(e)
-                ---
-                 F.swift | 1 +
-                 1 file changed, 1 insertion(+)
-
-                diff --git a/F.swift b/F.swift
-                index 5626abf..814f4a4 100644
                 --- a/F.swift
                 +++ b/F.swift
+
+                """,
+            reasons: [],
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
+        ),
+        Case(
+            name: "cut after the --- line, before the next file",
+            diff: """
+                diff --git a/F.swift b/F.swift
+                \(index)
+                --- a/F.swift
+                diff --git a/G.swift b/G.swift
+                --- a/G.swift
+                +++ b/G.swift
                 @@ -1 +1,2 @@
                  one
                 +two
-                --\u{20}
-                2.54.0
 
                 """,
-            reasons: [.malformedHunkHeader, .malformedHunkHeader],
-            changes: "F.swift:2\n"
+            reasons: [],
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
+        ),
+        Case(
+            name: "cut after the +++ line, before the next file",
+            diff: """
+                diff --git a/F.swift b/F.swift
+                \(index)
+                --- a/F.swift
+                +++ b/F.swift
+                diff --git a/G.swift b/G.swift
+                --- a/G.swift
+                +++ b/G.swift
+                @@ -1 +1,2 @@
+                 one
+                +two
+
+                """,
+            reasons: [],
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
         ),
     ]
 }
