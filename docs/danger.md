@@ -1864,8 +1864,10 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     `Context.fixture` throws the typed `Context.FixtureError`, which lists
     where the parser found damage: a diff git couldn't have written is a
     typo in the test, and a real run's recovery (dropping the file) would
-    test a diff its author didn't mean. The error is nested in `Context`
-    so it can't clash with a test's own `FixtureError`. If a rule about
+    test a diff its author didn't mean. In a real run, the diagnostics
+    rule fails on damage that may lose changed lines. The error is
+    nested in `Context` so it can't clash with a test's own
+    `FixtureError`. If a rule about
     diff damage ever needs a test, a defaulted option that allows damage
     can come later without breaking anything.
 39. **Missing fixtures (S8). Answered 2026-10-27: sized from the diff.**
