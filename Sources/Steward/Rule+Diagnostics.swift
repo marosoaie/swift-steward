@@ -41,10 +41,7 @@ extension Rule {
     /// A submodule the pull request adds or changes is one finding, since
     /// no diff shows its files' lines: of the kind its most severe
     /// diagnostic would have, as one in a file kept whole, or a message
-    /// when none is under it. A diff that may be missing changed lines, one
-    /// with a hunk cut short or a file the parser left out, is one failure,
-    /// naming where it's damaged: a diagnostic on a lost line would match
-    /// nothing.
+    /// when none is under it.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a
@@ -69,8 +66,11 @@ extension Rule {
     /// so they're left out.
     ///
     /// Each unreadable report, malformed SonarQube report or missing
-    /// `builtAt:` commit produces one failure. The rule still checks the
-    /// other reports. Line-oriented logs ignore unrecognized lines.
+    /// `builtAt:` commit produces one failure, and so does a diff that may
+    /// be missing changed lines, one with a hunk cut short or a file the
+    /// parser left out, naming where it's damaged: a diagnostic on a lost
+    /// line would match nothing. The rule still checks the other reports.
+    /// Line-oriented logs ignore unrecognized lines.
     ///
     /// `name` names the rule in the report and the log; give each of two
     /// such rules its own.

@@ -168,7 +168,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format text` | clang-style lines, for humans, escaped as below |
 | `--repo-root <path>` | The top level of the repository the diff is of, as `git rev-parse --show-toplevel` prints it: stripped, as given and with its symbolic links resolved, from absolute log paths, so each names its changed file exactly. A directory above it can send a file's diagnostics to another file, and one below it matches nothing under it. A path under it that then names no changed file is checked against every changed path what follows the root ends with; without it, or for a path that doesn't start with it, a log path is checked against every changed path it ends with, on component boundaries |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
-| `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only. A diff that may be missing changed lines exits 64 with or without it, as below |
+| `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only. A diff that may be missing changed lines exits 64 with or without it, as below, as does SonarQube input that isn't valid |
 
 Duplicate diagnostics (same file/line/message, common in multi-target
 `xcodebuild` runs) are collapsed. See `steward help <subcommand>` for

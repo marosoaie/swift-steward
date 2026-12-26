@@ -94,4 +94,27 @@ extension DiagnosticsRuleTests {
             ),
         ])
     }
+
+    @Test("a diff that may be missing changed lines and a report that doesn't parse are a failure each")
+    func incompleteDiffAndMalformedReport() async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let sonar = try reports.write(#"{"issues":["#, to: "sonar.json")
+        let build = try reports.write("/workspace/Sources/A.swift:2:1: warning: before the cut\n", to: "build.log")
+        let diff = """
+            diff --git a/Sources/A.swift b/Sources/A.swift
+            --- a/Sources/A.swift
+            +++ b/Sources/A.swift
+            @@ -1 +1,3 @@
+             one
+            +two
+
+            """
+
+        let (findings, _) = try await run([.sonar(sonar), .xcodebuild(build)], in: .stub(diff: diff))
+        #expect(findings.map(\.kind) == [.failure, .failure, .warning])
+        #expect(findings.first?.text.hasPrefix("The diff is damaged at line 7 (Sources/A.swift):") == true)
+        #expect(findings.dropFirst().first?.text.contains("Invalid SonarQube report") == true)
+        #expect(findings.last?.text == "before the cut")
+    }
 }
