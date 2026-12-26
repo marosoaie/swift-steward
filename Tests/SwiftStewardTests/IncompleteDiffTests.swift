@@ -132,6 +132,40 @@ struct IncompleteDiffTests {
             changes: "F.swift:2\n",
             isBinary: true
         ),
+        Case(
+            // The message's `@@` lines are text: they come before any file.
+            name: "a format-patch mail whose message quotes a Coccinelle rule",
+            diff: """
+                From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001
+                From: A <a@example.com>
+                Date: Thu, 1 Jan 2026 00:00:00 +0000
+                Subject: [PATCH] Use the new call
+
+                Made with this rule:
+
+                @@
+                expression e;
+                @@
+                - old(e)
+                + new(e)
+                ---
+                 F.swift | 1 +
+                 1 file changed, 1 insertion(+)
+
+                diff --git a/F.swift b/F.swift
+                index 5626abf..814f4a4 100644
+                --- a/F.swift
+                +++ b/F.swift
+                @@ -1 +1,2 @@
+                 one
+                +two
+                --\u{20}
+                2.54.0
+
+                """,
+            reasons: [.malformedHunkHeader, .malformedHunkHeader],
+            changes: "F.swift:2\n"
+        ),
     ]
 
     /// A warning on line 2 of F.swift, which most of the cases add.

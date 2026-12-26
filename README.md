@@ -448,14 +448,18 @@ let kept = DiagnosticMatcher.match(
   commands, as a file they can't read is, with or without `--fail-on`:
   they name where it's damaged on standard error, print nothing, and
   exit with 64. That's a hunk that ends before its line counts are used
-  up, as in a diff cut short; an `@@` line that isn't a valid hunk
-  header; a hunk before any file header; and a file the parser leaves
-  out, for a header too large or a combined diff against too many
-  parents. Damage that keeps every changed line, such as a context line
-  without its space or a header value that doesn't parse, is read as it
-  is, and a diff with no changed lines, such as an empty one, a mode
-  change or a pure rename, is no error. The diagnostics rule fails on
-  such a diff too.
+  up, as in a diff cut short; an `@@` line in a file that isn't a valid
+  hunk header; a hunk before any file header, as a diff cut at its start
+  shows; and a file the parser leaves out, for a header too large or a
+  combined diff against too many parents. Damage that keeps every
+  changed line, such as a context line without its space, a header
+  value that doesn't parse, or an `@@` line before any file that isn't
+  a hunk header, is read as it is, and a diff with no changed lines,
+  such as an empty one, a mode change or a pure rename, is no error.
+  The diagnostics rule fails on such a diff too. Give the commands
+  `git diff` output: a patch with a commit message, as `git format-patch`
+  or `git show` writes, is refused when the message quotes a valid hunk
+  header, and several patches concatenated can be read wrongly.
 - Inputs stream in constant memory, with two caveats: single lines are
   processed truncated to 1 MiB, and `filter`'s memory scales with the number
   of diagnostics in the log (not the log's size).

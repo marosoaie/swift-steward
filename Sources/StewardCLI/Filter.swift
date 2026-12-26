@@ -98,7 +98,9 @@ struct Filter: ParsableCommand {
         Path to the unified diff to filter against, or '-' for stdin. One \
         that may be missing changed lines, such as one cut short in a hunk, \
         is an error, as an unreadable one is, with or without --fail-on: \
-        exit code 64, with where it's damaged on standard error.
+        exit code 64, with where it's damaged on standard error. Give it \
+        git diff output: a patch whose commit message quotes a hunk header \
+        is refused, and several concatenated can be read wrongly.
         """)
     var diff: String
 

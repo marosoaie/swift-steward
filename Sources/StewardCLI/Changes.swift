@@ -14,7 +14,10 @@ struct Changes: ParsableCommand {
             a hunk, is an error, as an unreadable one is: the command names \
             where it's damaged on standard error, prints nothing, and exits \
             with 64. Damage that keeps every changed line, such as a context \
-            line without its space, is read as it is.
+            line without its space, is read as it is. Give it git diff output: \
+            a patch with a commit message, as git format-patch writes, is \
+            refused when the message quotes a hunk header, and several \
+            patches concatenated can be read wrongly.
 
             Example:
               git diff origin/main...HEAD | steward changes -

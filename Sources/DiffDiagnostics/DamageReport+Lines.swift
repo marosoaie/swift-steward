@@ -4,18 +4,21 @@ extension DamageReport {
     /// Whether the diff may be missing changed lines where it's damaged,
     /// so that what it shows can't stand for the whole change: a hunk that
     /// ends before its line counts are used up, as in a diff cut short; an
-    /// `@@` line that isn't a valid hunk header, whose lines are then read
-    /// as text; a hunk before any file header, whose lines belong to no
-    /// file; a file the parser leaves out; and a reason this version
-    /// doesn't know. A line without its marker, which is read as context,
-    /// a misplaced `\ No newline at end of file`, a header value that
-    /// doesn't parse, and a binary patch that ends early leave every
-    /// changed line in place. `severity` says whether a file was left out,
-    /// not whether lines were.
+    /// `@@` line in a file that isn't a valid hunk header, whose lines are
+    /// then read as text; a hunk before any file header, whose lines belong
+    /// to no file and which a diff cut at its start would show; a file the
+    /// parser leaves out; and a reason this version doesn't know. An `@@`
+    /// line before any file that isn't a hunk header is text, such as a
+    /// commit message's in `git format-patch` output. A line without its
+    /// marker, which is read as context, a misplaced `\ No newline at end
+    /// of file`, a header value that doesn't parse, and a binary patch that
+    /// ends early leave every changed line in place. `severity` says
+    /// whether a file was left out, not whether lines were.
     package var losesChangedLines: Bool {
         switch reason {
         case .missingLineMarker, .misplacedNoNewlineMarker, .ignoredHeaderValue, .malformedBinaryPatch: false
-        case .hunkCutShort, .malformedHunkHeader, .hunkWithoutFile, .headerTooLarge, .tooManyParents: true
+        case .malformedHunkHeader: file != nil
+        case .hunkCutShort, .hunkWithoutFile, .headerTooLarge, .tooManyParents: true
         @unknown default: true
         }
     }
