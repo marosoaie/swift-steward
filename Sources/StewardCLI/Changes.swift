@@ -11,13 +11,17 @@ struct Changes: ParsableCommand {
             because git represents a modification as a removal plus an addition.
 
             A diff that may be missing changed lines, such as one cut short in \
-            a hunk, is an error, as an unreadable one is: the command names \
-            where it's damaged on standard error, prints nothing, and exits \
-            with 64. Damage that keeps every changed line, such as a context \
-            line without its space, is read as it is. Give it git diff output: \
-            a patch with a commit message, as git format-patch writes, is \
-            refused when the message quotes a hunk header, and several \
-            patches concatenated can be read wrongly.
+            a hunk or after a file's +++ line, is an error, as an unreadable \
+            one is: the command names where it's damaged on standard error, \
+            prints nothing, and exits with 64. A diff cut between files or \
+            hunks, inside a hunk's last line, or in a file's header before its \
+            --- line can't be told from a whole one, so success doesn't show \
+            that it's whole. Damage that keeps every changed line, such as a \
+            context line without its space, is read as it is. Give it git diff \
+            output: a patch from git format-patch or git show --format=%B is \
+            refused when its commit message quotes a valid hunk header, and \
+            several such patches concatenated can be read wrongly; git show \
+            and git log -p indent the message, and are read.
 
             Example:
               git diff origin/main...HEAD | steward changes -
