@@ -450,8 +450,9 @@ let kept = DiagnosticMatcher.match(
   exit with 64. That's a hunk that ends before its line counts are used
   up, as in a diff cut short; an `@@` line in a file that isn't a valid
   hunk header; a hunk before any file header, as a diff cut at its start
-  shows; and a file the parser leaves out, for a header too large or a
-  combined diff against too many parents. Damage that keeps every
+  shows; a file the parser leaves out, for a header too large or a
+  combined diff against too many parents; and an added line in a file
+  without a new path, such as a deleted one. Damage that keeps every
   changed line, such as a context line without its space, a header
   value that doesn't parse, or an `@@` line before any file that isn't
   a hunk header, is read as it is, and a diff with no changed lines,

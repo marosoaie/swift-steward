@@ -83,9 +83,9 @@ struct StreamedChanges {
         // GitDiffKit doesn't import Foundation, so it takes bytes, not Data.
         try forEachChunk(ofInput: pathArgument) { parser.consume([UInt8]($0)) }
         let collector = parser.finalize()
-        if let damage = collector.lostLines {
+        if let sentence = collector.lostLines {
             throw ValidationError(readable("""
-                \(damage.sentence) Changed lines may be missing from it, so it can't be used.
+                \(sentence) Changed lines may be missing from it, so it can't be used.
                 """))
         }
         lineNumbers = collector.lineNumbers.changedLineNumbers
@@ -96,20 +96,26 @@ struct StreamedChanges {
     }
 
     /// `ChangedLineNumbers.Collector`, given every event, the new path of
-    /// each binary file, each symbolic link and each submodule, and the
-    /// first damage that may have lost changed lines.
+    /// each binary file, each symbolic link and each submodule, and, in a
+    /// sentence, the first place the diff may have lost changed lines:
+    /// damage that may lose them, or an added line in a file without a new
+    /// path, which has nowhere to go.
     private struct Collector: DiffEventConsumer {
         let readsLineBreaks: Bool
         var lineNumbers = ChangedLineNumbers.Collector()
-        var lostLines: DamageReport?
+        var lostLines: String?
         var binaryPaths: Set<String> = []
         var linkPaths: Set<String> = []
         var submodulePaths: Set<String> = []
         var lineBreaks: [String: LineBreaks] = [:]
+        // Not private: Swift 6.2 makes the memberwise initializer, which
+        // `readsLineBreaks` needs, private with them.
         var newPath: String?
+        var oldPath: String?
 
         mutating func beginFile(_ header: FileHeader, rawHeader: Span<UInt8>) {
             newPath = header.newPath?.string
+            oldPath = header.oldPath?.string
             if header.isBinary, let path = header.newPath?.string { binaryPaths.insert(path) }
             if header.newMode == .symlink, let path = header.newPath?.string { linkPaths.insert(path) }
             if header.newMode == .gitlink, header.change != .deleted, let path = header.newPath?.string {
@@ -123,6 +129,10 @@ struct StreamedChanges {
         }
 
         mutating func line(_ line: LineInfo, content: Span<UInt8>) {
+            if line.kind == .addition, newPath == nil, lostLines == nil {
+                let path = oldPath.map { " (\($0))" } ?? ""
+                lostLines = "The diff adds a line to a file without a new path\(path)."
+            }
             if readsLineBreaks, let newPath {
                 let found = LineBreaks(shownBy: line, content: content)
                 if !found.isEmpty { lineBreaks[newPath, default: []].formUnion(found) }
@@ -147,7 +157,7 @@ struct StreamedChanges {
         }
 
         mutating func damage(_ report: DamageReport) {
-            if lostLines == nil, report.losesChangedLines { lostLines = report }
+            if lostLines == nil, report.losesChangedLines { lostLines = report.sentence }
             lineNumbers.damage(report)
         }
 

@@ -12,8 +12,10 @@ extension DamageReport {
     /// commit message's in `git format-patch` output. A line without its
     /// marker, which is read as context, a misplaced `\ No newline at end
     /// of file`, a header value that doesn't parse, and a binary patch that
-    /// ends early leave every changed line in place. `severity` says
-    /// whether a file was left out, not whether lines were.
+    /// ends early leave every changed line in place, but for an added line
+    /// in a file without a new path, which the command-line tool refuses
+    /// on its own. `severity` says whether a file was left out, not whether
+    /// lines were.
     package var losesChangedLines: Bool {
         switch reason {
         case .missingLineMarker, .misplacedNoNewlineMarker, .ignoredHeaderValue, .malformedBinaryPatch: false

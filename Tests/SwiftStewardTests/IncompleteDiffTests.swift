@@ -9,7 +9,7 @@ import Testing
 @Suite("Commands on a diff that may be missing changed lines")
 struct IncompleteDiffTests {
     /// A diff, and the reasons the parser gives for its damage.
-    struct Case: Sendable, CustomTestStringConvertible {
+    struct Case: Sendable, Equatable, CustomTestStringConvertible {
         var name: String
         var diff: String
         var reasons: [DamageReport.Reason]
@@ -79,6 +79,40 @@ struct IncompleteDiffTests {
                 """#,
             reasons: [.hunkCutShort],
             error: #"The diff is damaged at line 5 (F\u{1B}.swift): a hunk ends before its line counts are used up."#
+        ),
+    ]
+
+    /// Diffs whose added line has nowhere to go, as its file has no new
+    /// path, which the parser doesn't report as a loss.
+    static let pathless = [
+        Case(
+            name: "an added line under an empty +++ line",
+            diff: """
+                --- a/F.swift
+                +++\u{20}
+                @@ -1 +1,2 @@
+                 one
+                +two
+
+                """,
+            reasons: [.ignoredHeaderValue],
+            error: "The diff adds a line to a file without a new path (a/F.swift)."
+        ),
+        Case(
+            name: "an added line in a deleted file",
+            diff: """
+                diff --git a/F.swift b/F.swift
+                deleted file mode 100644
+                index 1111111..0000000
+                --- a/F.swift
+                +++ /dev/null
+                @@ -1 +1,2 @@
+                 one
+                +two
+
+                """,
+            reasons: [],
+            error: "The diff adds a line to a file without a new path (F.swift)."
         ),
     ]
 
@@ -172,7 +206,7 @@ struct IncompleteDiffTests {
     private static let log = "F.swift:2:1: warning: on a changed line\n"
 
     @Test("changes and filter fail on a diff that may be missing changed lines, as on one they can't read",
-          arguments: incomplete)
+          arguments: incomplete + pathless)
     func refused(_ diff: Case) throws {
         let directory = try FilterPathTests.Directory()
         defer { directory.remove() }
@@ -234,7 +268,7 @@ struct IncompleteDiffTests {
     }
 
     @Test("whether a diff may be missing changed lines doesn't depend on how it's cut into chunks",
-          arguments: incomplete + complete, [1, 3, 17, 4096])
+          arguments: incomplete + pathless + complete, [1, 3, 17, 4096])
     func chunking(_ diff: Case, chunkSize: Int) {
         let bytes = Array(diff.diff.utf8)
         var parser = DiffEventParser(consumer: DiffSummary.Collector())
@@ -244,6 +278,6 @@ struct IncompleteDiffTests {
         let damage = parser.finalize().summary.damage
         #expect(damage == DiffSummary(diff: diff.diff).damage)
         #expect(damage.map(\.reason) == diff.reasons)
-        #expect(damage.contains(where: \.losesChangedLines) == (diff.error != nil))
+        #expect(damage.contains(where: \.losesChangedLines) == (diff.error != nil && !Self.pathless.contains(diff)))
     }
 }
