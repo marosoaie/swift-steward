@@ -68,9 +68,16 @@ extension DiagnosticsRuleTests {
         defer { reports.remove() }
         let path = try reports.write("/workspace/Sources/A.swift:2:1: warning: unseen (rule)\n", to: "lint.log")
         // Its 65th header line is one past the parser's bound.
-        let diff = "diff --git a/Sources/A.swift b/Sources/A.swift\n"
-            + String(repeating: "index 1111111..2222222 100644\n", count: 64)
-            + "--- a/Sources/A.swift\n+++ b/Sources/A.swift\n@@ -1 +1,2 @@\n one\n+two\n"
+        let diff = """
+            diff --git a/Sources/A.swift b/Sources/A.swift
+            \(Array(repeating: "index 1111111..2222222 100644", count: 64).joined(separator: "\n"))
+            --- a/Sources/A.swift
+            +++ b/Sources/A.swift
+            @@ -1 +1,2 @@
+             one
+            +two
+
+            """
         let context = Context.stub(diff: diff)
         #expect(context.git.diff.damage.map(\.reason) == [.headerTooLarge])
         #expect(context.git.diff.files.isEmpty)
