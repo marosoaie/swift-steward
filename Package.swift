@@ -139,6 +139,8 @@ let package = Package(
             name: "StewardTesting",
             dependencies: [
                 "Steward",
+                // The sentence that says where a diff is damaged.
+                "DiffDiagnostics",
                 // The size GitHub takes, for the fake host's default.
                 "GitHubAPI",
             ],

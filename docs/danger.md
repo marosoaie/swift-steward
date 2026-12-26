@@ -1235,9 +1235,10 @@ command, such as a finding's, is logged with commands paused
 writes its log and summary as a terminal should show them: control
 characters other than line breaks and tabs as Swift escapes (`\u{1B}`),
 `##[` as `#\u{23}[`, and a `::` that starts a line as `\u{3A}:`
-(question 86). The library's damage reports go there too; an
-abandoned file (`.error`) becomes a `::warning::` annotation, since the
-rules then saw an incomplete diff.
+(question 86). The library's damage reports go there too; damage that
+may have lost changed lines, such as an abandoned file (`.error`) or a
+hunk cut short, becomes a `::warning::` annotation, since the rules then
+saw an incomplete diff.
 
 A dry run takes its repository, which the summary's links and
 `--pull-request` need, from `GITHUB_REPOSITORY`, or else from the `origin`
