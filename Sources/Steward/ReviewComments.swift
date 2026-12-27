@@ -57,8 +57,10 @@ struct ReviewComments: PullRequestPosting {
         /// pull request: posting brought every comment in step, and one of
         /// them is the finding's.
         func hasComment(for finding: Finding) -> Bool {
-            guard case .posted(let changes) = self, finding.postsReviewComment,
-                  let draft = ReviewComments.draft(of: finding)
+            guard
+                case .posted(let changes) = self,
+                finding.postsReviewComment,
+                let draft = ReviewComments.draft(of: finding)
             else { return false }
             return changes.inPlace.contains(draft)
         }
@@ -104,7 +106,7 @@ struct ReviewComments: PullRequestPosting {
     /// comment, since it walks the whole diff.
     func post(
         _ findings: [Finding],
-        on changedLineNumbers: @autoclosure () -> ChangedLineNumbers
+        on changedLineNumbers: @autoclosure () -> ChangedLineNumbers,
     ) async throws(CancellationError) -> Outcome {
         let asking = findings.contains(where: \.postsReviewComment)
         let outcome: Outcome
@@ -129,7 +131,7 @@ struct ReviewComments: PullRequestPosting {
     func drafts(
         for findings: [Finding],
         on changedLineNumbers: ChangedLineNumbers,
-        keeping comments: [ReviewComment]
+        keeping comments: [ReviewComment],
     ) -> [ReviewComment.Draft] {
         let asking = findings.filter(\.postsReviewComment)
         // Without text, its comment would say nothing.
@@ -159,19 +161,6 @@ struct ReviewComments: PullRequestPosting {
         return drafts
     }
 
-    /// The review comment `finding` would get, at its line, or nil when its
-    /// location has none.
-    static func draft(of finding: Finding) -> ReviewComment.Draft? {
-        guard let path = finding.location?.path, let line = finding.location?.line else { return nil }
-        return ReviewComment.Draft(path: path, line: line, body: body(of: finding))
-    }
-
-    /// The comment's text: the finding's, after the icon of its table in
-    /// the summary, if it has one.
-    static func body(of finding: Finding) -> String {
-        Summary.tables.first { $0.kind == finding.kind }.map { "\($0.icon) \(finding.text)" } ?? finding.text
-    }
-
     /// What posting changes, from the comments posted and the ones wanted.
     struct Plan {
         var kept: [(draft: ReviewComment.Draft, comment: ReviewComment)] = []
@@ -194,7 +183,7 @@ struct ReviewComments: PullRequestPosting {
         /// first comment left in `deletions` that `matches` it, and
         /// returns the pairs.
         private mutating func takePairs(
-            where matches: (ReviewComment.Draft, ReviewComment) -> Bool
+            where matches: (ReviewComment.Draft, ReviewComment) -> Bool,
         ) -> [(draft: ReviewComment.Draft, comment: ReviewComment)] {
             var pairs: [(draft: ReviewComment.Draft, comment: ReviewComment)] = []
             var unpaired: [ReviewComment.Draft] = []
@@ -256,7 +245,7 @@ struct ReviewComments: PullRequestPosting {
     /// unless every file's review went in.
     private func postReviews(
         _ drafts: [ReviewComment.Draft],
-        into changes: inout Changes
+        into changes: inout Changes,
     ) async throws -> PullRequestHostError? {
         guard let refusal = try await postReview(drafts, into: &changes) else { return nil }
         let paths = drafts.map(\.path).reduce(into: [String]()) { paths, path in
@@ -316,7 +305,7 @@ struct ReviewComments: PullRequestPosting {
     /// GitHub's refusal, once the head is checked again.
     private func postReview(
         _ drafts: [ReviewComment.Draft],
-        into changes: inout Changes
+        into changes: inout Changes,
     ) async throws -> PullRequestHostError? {
         guard !drafts.isEmpty else { return nil }
         do {
@@ -326,8 +315,10 @@ struct ReviewComments: PullRequestPosting {
             changes.reviews.append(review.webURL)
             changes.created += drafts.count
             // Once a run, at its first review.
-            if changes.reviews.count == 1, let author = review.author,
-               author.lowercased() != summaryAuthor.lowercased() {
+            if
+                changes.reviews.count == 1,
+                let author = review.author,
+                author.lowercased() != summaryAuthor.lowercased() {
                 log.warning("""
                     GitHub says \(author) posted the review comments, but --summary-author is \(summaryAuthor), \
                     so Steward can't recognize them as its own: later runs won't edit or delete them, and post \
@@ -383,7 +374,7 @@ struct ReviewComments: PullRequestPosting {
                     GitHub's diff doesn't show the line of a finding that asks for a review comment, as for a \
                     file git takes for binary: that finding's file gets none of its new review comments, which \
                     still count toward the \(Self.limit) a run posts. \(rest)
-                    """ : rest
+                    """ : rest,
             ))
         }
     }

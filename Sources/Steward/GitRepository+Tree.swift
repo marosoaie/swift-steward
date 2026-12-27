@@ -27,8 +27,10 @@ extension GitRepository {
         init?(record: ArraySlice<UInt8>) {
             guard let tab = record.firstIndex(of: UInt8(ascii: "\t")) else { return nil }
             let fields = record[..<tab].split(separator: UInt8(ascii: " "))
-            guard fields.count == 4, fields[2].count == 40 || fields[2].count == 64,
-                  fields[2].allSatisfy(Self.isHexDigit)
+            guard
+                fields.count == 4,
+                fields[2].count == 40 || fields[2].count == 64,
+                fields[2].allSatisfy(Self.isHexDigit)
             else { return nil }
             mode = String(decoding: fields[0], as: UTF8.self)
             type = String(decoding: fields[1], as: UTF8.self)
@@ -73,33 +75,42 @@ extension GitRepository {
     func entries(
         named names: Set<[UInt8]>,
         in commit: String,
-        pathBytesPerCall: Int
+        pathBytesPerCall: Int,
     ) async throws -> [[UInt8]: TreeEntry] {
         var entries: [[UInt8]: TreeEntry] = [:]
         // Imperative: each call awaits git, which the combinators can't.
         for paths in Self.calls(for: names.sorted { $0.lexicographicallyPrecedes($1) }, upTo: pathBytesPerCall) {
             let output = try await git.output(
                 [
-                    "--literal-pathspecs", "-c", "core.precomposeUnicode=false",
-                    "ls-tree", "-z", "-t", "--long", "--full-tree", "--end-of-options", "\(commit)^{commit}", "--",
+                    "--literal-pathspecs",
+                    "-c",
+                    "core.precomposeUnicode=false",
+                    "ls-tree",
+                    "-z",
+                    "-t",
+                    "--long",
+                    "--full-tree",
+                    "--end-of-options",
+                    "\(commit)^{commit}",
+                    "--",
                 ],
-                appending: paths
+                appending: paths,
             )
             // Check for conflicting entries across calls before inserting.
-            for entry in try TreeEntry.entries(in: output) where names.contains(entry.path) {
-                    // The same entry twice is only `-t` listing a directory
-                    // again, for a path inside it in a later call.
-                    if let earlier = entries[entry.path], earlier != entry {
-                        throw ContextError.unexpectedGitOutput(
-                            arguments: ["ls-tree"],
-                            reason: """
-                                it listed \(String(decoding: entry.path, as: UTF8.self)) twice, as different \
-                                entries: the tree is damaged (git fsck reports duplicateEntries)
-                                """
-                        )
-                    }
-                    entries[entry.path] = entry
+            for entry in TreeEntry.entries(in: output) where names.contains(entry.path) {
+                // The same entry twice is only `-t` listing a directory
+                // again, for a path inside it in a later call.
+                if let earlier = entries[entry.path], earlier != entry {
+                    throw ContextError.unexpectedGitOutput(
+                        arguments: ["ls-tree"],
+                        reason: """
+                            it listed \(String(decoding: entry.path, as: UTF8.self)) twice, as different \
+                            entries: the tree is damaged (git fsck reports duplicateEntries)
+                            """,
+                    )
                 }
+                entries[entry.path] = entry
+            }
         }
         return entries
     }

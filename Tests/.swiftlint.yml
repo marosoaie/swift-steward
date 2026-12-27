@@ -4,3 +4,12 @@ disabled_rules:
   # AGENTS.md permits force unwraps in tests; fixtures also build URLs from
   # known-good literals.
   - force_unwrapping
+
+# A fixture and its expected values belong together. With one argument
+# per line, allow extra room only for tests. Production limits stay intact.
+function_body_length:
+  warning: 80
+type_body_length:
+  warning: 300
+file_length:
+  warning: 450
