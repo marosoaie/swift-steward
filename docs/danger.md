@@ -559,9 +559,11 @@ Where each part comes from (step 4.2):
   the head commit, parsed by the library's full-model entry point (64 MiB
   line cap), and `git log` over the same range. Both run once, eagerly;
   memory grows with the pull request's diff, which is fine at pull
-  request sizes. Damage reports are logged to standard error, never shown
-  in the summary. Steward pins every git option that changes the output's
-  shape rather than trusting the user's configuration:
+  request sizes. Damage reports are logged to standard error, and shown
+  in the summary only as the diagnostics rule's failure for a diff that
+  may be missing changed lines. Steward pins every git option that
+  changes the output's shape rather than trusting the user's
+  configuration:
   `--no-color --no-ext-diff --no-textconv --no-relative
   --src-prefix=a/ --dst-prefix=b/ -M`, so `diff.noprefix`,
   `color.ui=always`, or an external diff tool can't break parsing.
@@ -847,6 +849,9 @@ at the edge:
   many diagnostics it held, matched, and dropped. An unreadable report,
   a missing `builtAt:` commit or a malformed SonarQube report produces
   one failure. The rule continues with the other reports (question 31).
+  A diff that may be missing changed lines, where the diff parser found
+  a hunk cut short or left out a file, is one failure too, since a
+  diagnostic on a lost line would match nothing.
 - **Line maps through the reader (step C7 of the steward-lang-swift
   plan, 2026-11-18, its D10 option B).** The rule resolves a `builtAt:`
   commit and reads its line map through `context.localRepository`, not
@@ -1243,9 +1248,10 @@ command, such as a finding's, is logged with commands paused
 writes its log and summary as a terminal should show them: control
 characters other than line breaks and tabs as Swift escapes (`\u{1B}`),
 `##[` as `#\u{23}[`, and a `::` that starts a line as `\u{3A}:`
-(question 86). The library's damage reports go there too; an
-abandoned file (`.error`) becomes a `::warning::` annotation, since the
-rules then saw an incomplete diff.
+(question 86). The library's damage reports go there too; damage that
+may have lost changed lines, such as an abandoned file (`.error`) or a
+hunk cut short, becomes a `::warning::` annotation, since the rules then
+saw an incomplete diff.
 
 A dry run takes its repository, which the summary's links and
 `--pull-request` need, from `GITHUB_REPOSITORY`, or else from the `origin`
@@ -1870,8 +1876,10 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     `Context.fixture` throws the typed `Context.FixtureError`, which lists
     where the parser found damage: a diff git couldn't have written is a
     typo in the test, and a real run's recovery (dropping the file) would
-    test a diff its author didn't mean. The error is nested in `Context`
-    so it can't clash with a test's own `FixtureError`. If a rule about
+    test a diff its author didn't mean. In a real run, the diagnostics
+    rule fails on damage that may lose changed lines. The error is
+    nested in `Context` so it can't clash with a test's own
+    `FixtureError`. If a rule about
     diff damage ever needs a test, a defaulted option that allows damage
     can come later without breaking anything.
 39. **Missing fixtures (S8). Answered 2026-10-27: sized from the diff.**

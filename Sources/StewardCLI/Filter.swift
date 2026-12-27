@@ -94,7 +94,15 @@ struct Filter: ParsableCommand {
     @Argument(help: "Path to a build or lint log, or '-' for stdin.")
     var logPath: String
 
-    @Option(help: "Path to the unified diff to filter against, or '-' for stdin.")
+    @Option(help: """
+        Path to the unified diff to filter against, or '-' for stdin. One that may be missing changed lines, \
+        such as one cut short in a hunk, is an error, as an unreadable one is: it exits with code 64 even \
+        without --fail-on, with where it's damaged on standard error. A diff cut between files or hunks, \
+        inside a hunk's last line, or in a file's header before its --- line can't be told from a whole one. \
+        Give it git diff output: a patch from git format-patch or git show --format=%B is refused if its \
+        message quotes part of a diff, a valid hunk header or a file's --- and +++ lines; one quoting a whole \
+        diff, or several concatenated, can be read wrongly.
+        """)
     var diff: String
 
     @Option(help: """

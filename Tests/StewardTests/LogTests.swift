@@ -107,7 +107,7 @@ struct LogTests {
         ])
     }
 
-    @Test("an abandoned file in the diff is a warning, a local recovery a line of the log")
+    @Test("damage that may lose changed lines in the diff is a warning, a recovery that keeps them a line of the log")
     func damage() async throws {
         let diff = Diff(diff: """
             diff --git a/a.swift b/a.swift
@@ -121,10 +121,11 @@ struct LogTests {
         let recovery = try #require(diff.damage.first)
         let header = try #require(diff.files.first?.header)
         let abandoned = DamageReport(reason: .headerTooLarge, lineNumber: 9, file: header)
+        let cut = DamageReport(reason: .hunkCutShort, lineNumber: 12, file: header)
         let outside = DamageReport(reason: .hunkWithoutFile, lineNumber: 1, file: nil)
 
         let recording = RecordingConsole()
-        Log(mode: .actions, console: recording.console).record([recovery, abandoned, outside])
+        Log(mode: .actions, console: recording.console).record([recovery, abandoned, cut, outside])
         #expect(await recording.finish() == [
             .error("The diff is damaged at line 6 (a.swift): a hunk line has no +, -, or space marker.\n"),
             .error("""
@@ -132,7 +133,16 @@ struct LogTests {
                 large. Steward left the file out, so the rules didn't see it.
 
                 """),
-            .error("The diff is damaged at line 1: a hunk comes before any file header.\n"),
+            .error("""
+                ::warning title=Steward::The diff is damaged at line 12 (a.swift): a hunk ends before its line \
+                counts are used up. Changed lines may be missing there, so the rules didn't see them.
+
+                """),
+            .error("""
+                ::warning title=Steward::The diff is damaged at line 1: a hunk comes before any file header. \
+                Changed lines may be missing there, so the rules didn't see them.
+
+                """),
         ])
     }
 }

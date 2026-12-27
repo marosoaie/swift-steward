@@ -1,3 +1,5 @@
+import DiffDiagnostics
+
 extension Context {
     /// A fixture that a real run couldn't have: its diff isn't one git
     /// writes, or a file given with it isn't the head's.

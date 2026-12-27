@@ -241,7 +241,8 @@ context a GitHub Actions run builds for a pull request with that diff:
   editors trim them; anything else git wouldn't write, such as a hunk
   header whose line counts don't match its lines, throws
   `Context.FixtureError`, which lists where the parser found damage. (A
-  real run works around damage, dropping a file it can't read; a test
+  real run works around damage, dropping a file it can't read, and the
+  diagnostics rule fails on damage that may lose changed lines; a test
   would then check a diff its author didn't mean.)
 - **The pull request** is `PullRequest.fixture()` when you give none: an
   open pull request #1 in `octocat/hello-world` from `feature` into

@@ -139,6 +139,8 @@ let package = Package(
             name: "StewardTesting",
             dependencies: [
                 "Steward",
+                // The sentence that says where a diff is damaged.
+                "DiffDiagnostics",
                 // The size GitHub takes, for the fake host's default.
                 "GitHubAPI",
             ],
@@ -211,6 +213,8 @@ let package = Package(
                 // Steward's diagnostics rule, checked against `steward
                 // filter` on the real logs here.
                 "Steward",
+                // The commands' diff reader, fed in chunks of a test's size.
+                "StewardCLI",
             ],
             resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings

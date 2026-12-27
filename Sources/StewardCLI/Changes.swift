@@ -10,6 +10,20 @@ struct Changes: ParsableCommand {
             pure renames produce no entries; modified lines count as added \
             because git represents a modification as a removal plus an addition.
 
+            A diff that may be missing changed lines, such as one cut short in \
+            a hunk or after a file's +++ line, is an error, as an unreadable \
+            one is: the command names where it's damaged on standard error, \
+            prints nothing, and exits with 64. A diff cut between files or \
+            hunks, inside a hunk's last line, or in a file's header before its \
+            --- line can't be told from a whole one, so success doesn't show \
+            that it's whole. Damage that keeps every changed line, such as a \
+            context line without its space, is read as it is. Give it git diff \
+            output: a patch from git format-patch or git show --format=%B is \
+            refused when its commit message quotes part of a diff, a valid hunk \
+            header or a file's --- and +++ lines, and one that quotes a whole \
+            diff, or several such patches concatenated, can be read wrongly; \
+            git show and git log -p indent the message, and are read.
+
             Example:
               git diff origin/main...HEAD | steward changes -
             """

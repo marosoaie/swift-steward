@@ -168,7 +168,7 @@ terminal escape codes are removed before matching, and Swift 6.4's
 | `--format text` | clang-style lines, for humans, escaped as below |
 | `--repo-root <path>` | The top level of the repository the diff is of, as `git rev-parse --show-toplevel` prints it: stripped, as given and with its symbolic links resolved, from absolute log paths, so each names its changed file exactly. A directory above it can send a file's diagnostics to another file, and one below it matches nothing under it. A path under it that then names no changed file is checked against every changed path what follows the root ends with; without it, or for a path that doesn't start with it, a log path is checked against every changed path it ends with, on component boundaries |
 | `--tolerance <n>` | Also keep diagnostics within *n* lines of a change. `0` (default) is right for compiler warnings; `1`–`2` helps with lints that anchor on a declaration a line or two above the edit |
-| `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only |
+| `--fail-on <severity>` | Exit 1 if anything at/above `note`/`warning`/`error` matched — lets CI blocking be scoped to *new* problems only. A diff that may be missing changed lines exits 64 with or without it, as below, as does SonarQube input that isn't valid |
 
 Duplicate diagnostics (same file/line/message, common in multi-target
 `xcodebuild` runs) are collapsed. See `steward help <subcommand>` for
@@ -453,6 +453,36 @@ let kept = DiagnosticMatcher.match(
   API's do.
 - Duplicate diagnostics are collapsed on their complete value — same
   location but a different message or violated rule stays distinct.
+- A diff that may be missing changed lines is an error for both
+  commands, as a file they can't read is, with or without `--fail-on`:
+  they name where it's damaged on standard error, print nothing, and
+  exit with 64. The diagnostics rule fails on one too. That's a hunk
+  that ends before its line counts are used up, as in a diff cut short;
+  an `@@` line in a file that isn't a valid hunk header; a hunk before
+  any file header, as a diff cut at its start shows; a file the parser
+  leaves out, for a header too large or a combined diff against too many
+  parents; an added line in a file without a new path, such as a deleted
+  one, or a submodule itself in `git diff --relative=<submodule path>`;
+  and a file whose `---` or `+++` line no hunk follows, since git writes
+  those lines only before one. A diff cut anywhere else can't be told
+  from a whole one, so exit code 0 doesn't show that a diff is whole:
+  after a `diff --git`, `index`, mode or rename line, between files or
+  hunks, inside a hunk's last line, or in a hunk whose line counts the
+  text after the cut happens to fill, since a line without its marker is
+  read as context. Damage that keeps every changed line, such as a
+  context line without its space, a header value that doesn't parse, or
+  an `@@` line before any file that isn't a hunk header, is read as it
+  is, and a diff with no changed lines, such as an empty one, a mode
+  change or a pure rename, is no error. Nor is a merge's combined diff,
+  which `git show <merge>` writes, as `git diff` does during a conflict:
+  the commands read no changed lines in it, so it matches nothing. Give
+  them `git diff` output, and for a merge `git diff <merge>^ <merge>`. A
+  patch whose commit message isn't indented, as `git format-patch` and
+  `git show --format=%B` write, is refused when the message quotes part
+  of a diff, a valid hunk header or a file's `---` and `+++` lines, and
+  one that quotes a whole diff, or several such patches concatenated,
+  can be read wrongly; `git show` and `git log -p` indent the message,
+  and are read.
 - Inputs stream in constant memory, with two caveats: single lines are
   processed truncated to 1 MiB, and `filter`'s memory scales with the number
   of diagnostics in the log (not the log's size).
