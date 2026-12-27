@@ -46,7 +46,6 @@ public struct ClangStyleLogParser: LogParsing, ByteLineConsumer {
     // or U+2029, so a line whose message held one wouldn't match. Lines are
     // split at line feeds, and a CR LF line's CR is dropped before this.
     private let diagnosticRegex =
-        // Regex literals cannot wrap across lines.
         /^(?<path>[^:\n][^\n]*?):(?<line>\d+)(?::(?<column>\d+))?:\s*(?<severity>fatal error|error|warning|note|remark):\s*(?<message>[^\n]*)$/
 
     // [tool:] error : message, where the tool is one word, so prose such

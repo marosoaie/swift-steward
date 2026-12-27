@@ -5,7 +5,10 @@ import StewardTesting
 /// command.
 struct Logging: Dangerfile {
     static let created = Rule("Created") { context, log in
-        context.git.createdFiles.forEach { log.write("Created: read \($0)") }
+        // Append to the shared log in file order.
+        for path in context.git.createdFiles {
+            log.write("Created: read \(path)")
+        }
         log.write("::error::forged")
         return context.git.createdFiles.map { .message("A new file.", at: Location(path: $0)) }
     }

@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import BuildLogKit
 import DiffDiagnostics
 import Foundation
@@ -357,6 +356,7 @@ private struct FailingLocalRepository: LocalRepository {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A reader of a repository that answers a batch read for none of its
 /// paths.
 private struct UnansweringLocalRepository: LocalRepository { // swiftlint:disable:this one_declaration_per_file

@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import Foundation
 import Testing
 @testable import GitHubAPI
@@ -22,6 +21,7 @@ private struct RawPullRequestEvent: Decodable {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// Payloads Actions wrote to `GITHUB_EVENT_PATH` on swift-steward#21 on
 /// 2026-10-24, when the 3.2 spike opened it and then pushed to it.
 @Suite("GITHUB_EVENT_PATH payloads decode with the REST schemas")

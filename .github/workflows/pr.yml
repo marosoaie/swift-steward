@@ -90,6 +90,7 @@ jobs:
       # reads the two logs above, maps them from the merge commit to the
       # head, and fails on warnings on changed lines, as the `steward filter`
       # step it replaced did.
+      # An install failure already fails the job. Skip the report without a real lint log.
       - name: Steward
         if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
         uses: marosoaie/steward-action@v0.3.0

@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import ArgumentParser
 import Foundation
 import GitDiffKit
@@ -76,11 +75,13 @@ struct Changes: ParsableCommand {
     }
 }
 
+// Private helpers must remain with their consumers.
 private struct RangeEntry: Encodable { // swiftlint:disable:this one_declaration_per_file
     var start: Int
     var end: Int
 }
 
+// Private helpers must remain with their consumers.
 private struct FileEntry: Encodable { // swiftlint:disable:this one_declaration_per_file
     var path: String
     var lineCount: Int

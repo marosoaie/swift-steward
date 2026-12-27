@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
@@ -268,6 +267,7 @@ private enum Entry {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A batch read that gave another number of answers than it had paths.
 private struct AnswerCount: Error, CustomStringConvertible { // swiftlint:disable:this one_declaration_per_file
     let answers: Int

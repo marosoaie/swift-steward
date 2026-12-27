@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import GitDiffKit
 import Steward
 import Testing
@@ -58,6 +57,7 @@ struct LineRangeSetOverlapsTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A seeded generator, so a failing seed reruns as it failed.
 private struct SplitMix: RandomNumberGenerator { // swiftlint:disable:this one_declaration_per_file
     var state: UInt64

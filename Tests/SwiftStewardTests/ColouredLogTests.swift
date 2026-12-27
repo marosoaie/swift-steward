@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import Foundation
 import Testing
 @testable import BuildLogKit
@@ -279,6 +278,7 @@ struct ColouredLogTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// SplitMix64: a fixed sequence per seed, so a failure names its case.
 private struct SeededGenerator: RandomNumberGenerator { // swiftlint:disable:this one_declaration_per_file
     var state: UInt64

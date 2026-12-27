@@ -1,4 +1,3 @@
-// Both parsers depend on the same file-private splittingTrailingGroup function.
 import Foundation
 
 /// Parses `xcodebuild` / `swiftc` / clang build output.
@@ -47,6 +46,7 @@ public struct XcodeLogParser: LogParsing {
     }
 }
 
+// Both parsers depend on the same file-private splittingTrailingGroup function.
 /// Parses SwiftLint's default (Xcode-style) reporter output:
 ///
 ///     /path/File.swift:10:5: warning: Line Length Violation: … (line_length)
