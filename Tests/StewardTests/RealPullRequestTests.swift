@@ -167,7 +167,8 @@ struct RealPullRequestTests {
     func parallelRefreshes() async {
         let absent = String(repeating: "0", count: 39) + "1"
         let errors = await withTaskGroup(of: String.self) { group in
-            (0..<3).forEach { _ in
+            // Add concurrent probes to the same inout group.
+            for _ in 0..<3 {
                 group.addTask {
                     do {
                         _ = try RepositoryMirror.local("git-diff-parser", having: [absent])

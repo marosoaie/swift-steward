@@ -107,12 +107,13 @@ swift test --package-path Tooling # the spec-fix engine and the fix list
 swift test --package-path Dangerfile   # this repository's PR checks' rules
 ```
 
-Run `scripts/style` before committing and in CI. Use `scripts/style fix` to
+Run `scripts/style` on macOS before committing and in CI. Use `scripts/style fix` to
 apply formatting and check lint. Run `scripts/test-style` to verify the rules.
 Use SwiftFormat 0.64.8 and SwiftLint 0.65.1. On macOS, install the pinned
 binaries locally with `scripts/install-style-tools`
 and prepend the printed directory to PATH. Upgrade the installer, version
 checks and configuration together. Keep formatting separate from logic changes.
+Formatting failures appear in the job log. Steward reads SwiftLint diagnostics.
 
 Use four spaces and at most 200 columns. Wrap lists before the first item,
 one per line with trailing commas and balanced closing delimiters. Group
