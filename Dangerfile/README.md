@@ -17,9 +17,11 @@ From the repository's root:
 swift test --package-path Dangerfile   # the rules' tests
 (
   directory=$(mktemp -d) || exit 1
+  trap 'rm -f "$directory/build.log" "$directory/swiftlint.log" && rmdir "$directory"' EXIT
+  set -o pipefail
   status=0
-  swift build --build-tests > "$directory/build.log" 2>&1 || status=$?
-  scripts/style > "$directory/swiftlint.log" || status=$?
+  swift build --build-tests 2>&1 | tee "$directory/build.log" || status=$?
+  scripts/style | tee "$directory/swiftlint.log" || status=$?
   STEWARD_LOG_DIR="$directory" swift run --package-path Dangerfile Dangerfile --base origin/main || status=$?
   exit "$status"
 )

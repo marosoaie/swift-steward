@@ -141,12 +141,52 @@ runner has, but a `container:` job and a macOS runner don't. On macOS,
 run `brew install swiftlint`, then
 `swiftlint lint --quiet > "${STEWARD_LOG_DIR:?}/swiftlint.log" || [ $? -eq 2 ]`.
 
-Uncomment `diagnostics` in the template. The template reads `STEWARD_LOG_DIR`
-from the environment, so no Action input is needed. GitHub Actions runs
-fail when it is missing or relative. A local run without it
-reads both files from the checkout root. To use a separate directory locally,
-set the variable to its absolute path for the run. A missing file fails the
-rule, even when a file of the same name exists in the checkout.
+In `Dangerfile/Sources/Dangerfile/Checks.swift`, look for `// diagnostics`
+inside `rules`. If present, uncomment it. **The v0.6.1 template from step 1**
+instead has a commented call to `Rule.diagnosticsOnChangedLines` with
+checkout-relative paths. Replace that commented call and its instructions
+with the single line `diagnostics`. Then add these members inside `Checks`,
+outside `rules` (the template already imports Foundation).
+
+```swift
+static let diagnostics: Rule = diagnosticsRule(environment: ProcessInfo.processInfo.environment)
+
+/// Local runs may omit the directory. Actions must supply it.
+static func diagnosticsRule(environment: [String: String]) -> Rule {
+    let directory = environment["STEWARD_LOG_DIR"]
+    let local = environment["GITHUB_ACTIONS"] != "true"
+    guard directory?.hasPrefix("/") ?? local else {
+        return Rule("Diagnostic log directory") { _ in
+            [.failure("Set STEWARD_LOG_DIR to an absolute directory. Only local runs may omit it.")]
+        }
+    }
+    // Local runs without an override resolve both logs from the checkout.
+    let prefix = directory.map { "\($0)/" } ?? ""
+    return Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
+}
+```
+
+The Action passes the environment through. GitHub Actions runs fail if
+`STEWARD_LOG_DIR` is missing or relative. Without it a local run reads both
+files from the checkout root. To use a separate directory locally, pass its
+absolute path to the command. A missing file fails the rule, even when a
+file of the same name exists in the checkout.
+
+The two whole-run tests in `ChecksTests.swift` have no log files. To keep
+testing the original three rules independently of the runner environment,
+add this nested type inside `ChecksTests` and replace both `Checks.run`
+calls with `FixtureChecks.run`. Test the diagnostic rule separately with
+fixture logs and `Checks.diagnosticsRule(environment:)`.
+
+```swift
+private struct FixtureChecks: Dangerfile {
+    static var rules: [Rule] {
+        Checks.description
+        Checks.changelog
+        Checks.conflictMarkers
+    }
+}
+```
 
 Use one source per log. `.xcodebuild` reads the
 output of `xcodebuild`, `swift build`, or `swiftc`; `.swiftLint` the

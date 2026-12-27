@@ -39,13 +39,18 @@ struct Checks: Dangerfile {
         }
     }
 
-    static var diagnostics: Rule {
-        let env = ProcessInfo.processInfo.environment
-        let directory = env["STEWARD_LOG_DIR"]
-        let local = env["GITHUB_ACTIONS"] != "true"
+    static let diagnostics: Rule = diagnosticsRule(environment: ProcessInfo.processInfo.environment)
+
+    /// Local runs may omit the directory. Actions must supply it.
+    static func diagnosticsRule(environment: [String: String]) -> Rule {
+        let directory = environment["STEWARD_LOG_DIR"]
+        let local = environment["GITHUB_ACTIONS"] != "true"
         guard directory?.hasPrefix("/") ?? local else {
-            return Rule("Diagnostic logs") { _ in [.failure("Set STEWARD_LOG_DIR to an absolute directory.")] }
+            return Rule("Diagnostic log directory") { _ in
+                [.failure("Set STEWARD_LOG_DIR to an absolute directory. Only local runs may omit it.")]
+            }
         }
+        // Local runs without an override resolve both logs from the checkout.
         let prefix = directory.map { "\($0)/" } ?? ""
         return Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
     }
@@ -53,7 +58,7 @@ struct Checks: Dangerfile {
 ```
 
 The [quickstart](docs/quickstart.md) shows how to write both logs under
-the runner’s temporary directory and pass `STEWARD_LOG_DIR` to the Action.
+the runner's temporary directory and pass `STEWARD_LOG_DIR` to the Action.
 Without it, a local run of this example reads the logs from the checkout root.
 
 A group runs its rules only when the pull request changes a file its
