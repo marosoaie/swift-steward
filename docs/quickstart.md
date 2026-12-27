@@ -142,8 +142,8 @@ run `brew install swiftlint`, then
 `swiftlint lint --quiet > "${STEWARD_LOG_DIR:?}/swiftlint.log" || [ $? -eq 2 ]`.
 
 In `Dangerfile/Sources/Dangerfile/Checks.swift`, look for `// diagnostics`
-inside `rules`. If present, uncomment it. **The v0.6.1 template from step 1**
-instead has a commented call to `Rule.diagnosticsOnChangedLines` with
+inside `rules`. If present, uncomment it. **Templates from v0.6.1 and earlier**
+instead have a commented call to `Rule.diagnosticsOnChangedLines` with
 checkout-relative paths. Replace that commented call and its instructions
 with the single line `diagnostics`. Then add these members inside `Checks`,
 outside `rules` (the template already imports Foundation).
