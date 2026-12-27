@@ -45,10 +45,19 @@ jobs:
           key: fixtures-${{ runner.os }}-newest
           restore-keys: fixtures-${{ runner.os }}-
 
+      - name: Create diagnostic directory outside the checkout
+        id: logs
+        shell: bash
+        run: |
+          directory=$(mktemp -d "${RUNNER_TEMP:?}/steward-logs.XXXXXX")
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+
       - name: Build (capture compiler diagnostics)
+        env:
+          STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
         run: |
           set -o pipefail
-          swift build --build-tests 2>&1 | tee build.log
+          swift build --build-tests 2>&1 | tee "${STEWARD_LOG_DIR:?}/build.log"
 
       - name: Run tests
         run: swift test --skip-build
@@ -75,11 +84,13 @@ jobs:
         run: scripts/install-style-tools
 
       - name: Check formatting and lint
-        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
+        env:
+          STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
+        if: ${{ !cancelled() && steps.logs.outcome == 'success' && steps.style-tools.outcome == 'success' }}
         run: |
           set -o pipefail
           # Keep the plain diagnostics for Steward even if the build failed.
-          if ! scripts/style | tee swiftlint.log; then
+          if ! scripts/style | tee "${STEWARD_LOG_DIR:?}/swiftlint.log"; then
             swiftlint lint --quiet --strict --reporter github-actions-logging
             exit 1
           fi
@@ -92,7 +103,9 @@ jobs:
       # step it replaced did.
       # An install failure already fails the job. Skip the report without a real lint log.
       - name: Steward
-        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
+        env:
+          STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
+        if: ${{ !cancelled() && steps.logs.outcome == 'success' && steps.style-tools.outcome == 'success' }}
         uses: marosoaie/steward-action@v0.3.0
 
       - name: Test the Dangerfile's rules

@@ -15,9 +15,13 @@ From the repository's root:
 
 ```sh
 swift test --package-path Dangerfile   # the rules' tests
-swift build 2>&1 | tee build.log && swiftlint lint --quiet | tee swiftlint.log
-swift run --package-path Dangerfile    # a dry run on this branch: prints the summary, posts nothing
+directory=$(mktemp -d) || exit 1
+swift build > "$directory/build.log" 2>&1
+swiftlint lint --quiet --strict > "$directory/swiftlint.log"
+STEWARD_LOG_DIR="$directory" swift run --package-path Dangerfile Dangerfile --base origin/main
 ```
 
-The diagnostics rule reads `build.log` and `swiftlint.log` at the
-repository's root, as the job writes them, and a missing one is a failure.
+Check the build and lint exit codes separately. Run Steward even after a
+failed build to see diagnostics on changed lines. CI passes a fresh directory
+under `RUNNER_TEMP` to all three steps. Without `STEWARD_LOG_DIR`, local runs
+read both files from the repository root. A missing log fails the rule.

@@ -20,10 +20,21 @@ struct Checks: Dangerfile {
     /// changes, from the logs the job writes before it runs Steward. Warnings
     /// fail too, as `steward filter --fail-on warning` did: the build has
     /// none, and scripts/style requires a clean lint run.
-    static let diagnostics = Rule.diagnosticsOnChangedLines(
-        in: [.xcodebuild("build.log"), .swiftLint("swiftlint.log")],
-        failingOn: .warning,
-    )
+    static let diagnostics = diagnostics(in: ProcessInfo.processInfo.environment["STEWARD_LOG_DIR"])
+
+    static func diagnostics(in directory: String?) -> Rule {
+        // With no override, local runs still resolve both logs from the checkout.
+        if let directory, !directory.hasPrefix("/") {
+            return Rule("Diagnostic log directory") { _ in
+                [.failure("Set STEWARD_LOG_DIR to an absolute directory or unset it for local logs.")]
+            }
+        }
+        let prefix = directory.map { "\($0)/" } ?? ""
+        return Rule.diagnosticsOnChangedLines(
+            in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")],
+            failingOn: .warning,
+        )
+    }
 
     /// The file that holds `Release.version`, which only the release
     /// procedure changes (AGENTS.md).
