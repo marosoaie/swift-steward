@@ -61,13 +61,16 @@ extension Summary {
         let kept = parts.indices.last { $0 <= cutsBefore && fits($0) } ?? 0
         // A first note that fits, but can't be cut after, isn't cut short:
         // there's nothing of it to leave out.
-        guard kept == 0, let first = findings.first, !fits(1),
-              let cut = cutShort(first, toFit: budget - base - cutSize(parts.count - 1, true))
+        guard
+            kept == 0,
+            let first = findings.first,
+            !fits(1),
+            let cut = cutShort(first, toFit: budget - base - cutSize(parts.count - 1, true))
         else {
             return rendered(Array(parts.prefix(kept)), cutLine: cutLine(
                 dropped: parts.count - kept,
                 isTextCut: false,
-                elsewhere: elsewhere
+                elsewhere: elsewhere,
             ))
         }
         return rendered([cut], cutLine: cutLine(dropped: parts.count - 1, isTextCut: true, elsewhere: elsewhere))

@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// `LineMap(diff:)`, as a test of a rule writes one: which way its diff
 /// runs, and how context lines read.
@@ -85,8 +85,10 @@ struct LineMapDiffTests {
         #expect(headToBuilt != builtToHead)
     }
 
-    @Test("a hunk cut short, by the next file or by the end of the diff, maps none of its file's lines",
-          arguments: [true, false])
+    @Test(
+        "a hunk cut short, by the next file or by the end of the diff, maps none of its file's lines",
+        arguments: [true, false],
+    )
     func cutShort(byNextFile: Bool) {
         let map = LineMap(diff: """
             diff --git a/a.swift b/a.swift

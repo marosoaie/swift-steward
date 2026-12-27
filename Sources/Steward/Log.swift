@@ -61,7 +61,7 @@ public struct Log: Sendable {
     /// doesn't nest groups, so neither may callers.
     func group<Result, Failure: Error>(
         _ title: String,
-        _ body: () async throws(Failure) -> Result
+        _ body: () async throws(Failure) -> Result,
     ) async throws(Failure) -> Result {
         guard mode == .actions else { return try await body() }
         console.writeError("::group::\(RunnerOutput.escapedData(title))\n")

@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import PullRequestHosting
-@testable import Steward
 import Testing
+@testable import GitHubAPI
+@testable import Steward
 
 /// Posting the summary comment through `GitHubHost`, against `FakeGitHub`.
 @Suite("The sticky summary comment")
@@ -43,7 +43,7 @@ struct StickyCommentTests {
         to github: FakeGitHub,
         perPage: Int = 100,
         elsewhere: Summary.Elsewhere = .jobSummary,
-        whilePausing: @escaping @Sendable () async -> Void = {}
+        whilePausing: @escaping @Sendable () async -> Void = {},
     ) async throws -> Posting {
         let recording = RecordingConsole()
         let pauses = Pauses()
@@ -54,7 +54,7 @@ struct StickyCommentTests {
             apiURL: URL(string: "https://api.github.com")!,
             summaryAuthor: bot,
             commentsPerPage: perPage,
-            transport: github
+            transport: github,
         )
         let sticky = StickyComment(
             host: host,
@@ -64,7 +64,7 @@ struct StickyCommentTests {
             sleep: {
                 await pauses.take($0)
                 await whilePausing()
-            }
+            },
         )
         let outcome = try await sticky.post(summary, elsewhere: elsewhere)
         let (_, log) = await recording.finishStreams()
@@ -74,7 +74,7 @@ struct StickyCommentTests {
             comments: await github.comments,
             log: log,
             pauses: await pauses.taken,
-            github: github
+            github: github,
         )
     }
 
@@ -116,8 +116,10 @@ struct StickyCommentTests {
         #expect(posting.log.contains("nothing to post"))
     }
 
-    @Test("an existing summary comment is updated in place, to the findings or, when clean, to all clear",
-          arguments: [false, true])
+    @Test(
+        "an existing summary comment is updated in place, to the findings or, when clean, to all clear",
+        arguments: [false, true],
+    )
     func update(isClean: Bool) async throws {
         let github = FakeGitHub(head: Self.head)
         let id = await github.addComment(Self.marker + "Old findings", by: Self.bot)

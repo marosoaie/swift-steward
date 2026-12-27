@@ -13,7 +13,7 @@ struct FilterSubmoduleTests {
         isAdded: Bool,
         repoRoot: String? = "/ci",
         log: String = "/ci/Sources/vendor/s.swift:2:6: warning: in the submodule\n",
-        exitCode: Int32
+        exitCode: Int32,
     ) throws -> (output: String, error: String) {
         let directory = try FilterPathTests.Directory()
         defer { directory.remove() }
@@ -45,13 +45,14 @@ struct FilterSubmoduleTests {
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text", "--fail-on", "warning"]
                 + (repoRoot.map { ["--repo-root", $0] } ?? []),
             in: directory.url,
-            exitCode: exitCode
+            exitCode: exitCode,
         )
         return (result.output, result.error)
     }
 
     @Test("a submodule the diff adds or changes is named on standard error, and its diagnostics fail", arguments: [
-        true, false,
+        true,
+        false,
     ])
     func submodule(isAdded: Bool) throws {
         let result = try filter(isAdded: isAdded, exitCode: 1)
@@ -75,7 +76,7 @@ struct FilterSubmoduleTests {
             isAdded: false,
             repoRoot: "/ci/Sources/vendor/app",
             log: "/ci/Sources/vendor/app/Other.swift:2:6: warning: elsewhere\n",
-            exitCode: 0
+            exitCode: 0,
         )
         #expect(result.error == """
             steward: the diff adds or changes 'Sources/vendor' as a submodule, so its changed lines aren't known; \
@@ -94,7 +95,7 @@ struct FilterSubmoduleTests {
                 + "/ci/Sources/vendor/../App/x.h:2:6: warning: out of it\n"
                 + "ci/Sources/vendor/t.swift:2:6: warning: in the submodule, from above the checkout\n"
                 + "ci/Sources/vendor/u.swift:2:6: warning: in the submodule, from above the checkout\n",
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.error.hasSuffix("3 diagnostics under it can't be matched\n"), "\(result.error)")
     }

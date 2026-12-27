@@ -1,8 +1,8 @@
-@testable import DangerfileFixture
 import Foundation
 import PullRequestHosting
-@testable import Steward
 import Testing
+@testable import DangerfileFixture
+@testable import Steward
 
 /// The context of the pull request whose checks run these tests, from the
 /// environment, payload and checkout Actions set up for real.
@@ -14,14 +14,14 @@ import Testing
 @Suite(
     "This pull request's own Actions run",
     .enabled(if: ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"),
-    .enabled(if: ProcessInfo.processInfo.environment["GITHUB_EVENT_NAME"] == "pull_request")
+    .enabled(if: ProcessInfo.processInfo.environment["GITHUB_EVENT_NAME"] == "pull_request"),
 )
 struct ActionsRunTests {
     static let environment = ProcessInfo.processInfo.environment
     // Not asked of git: the oracle's git reads no global configuration, so
     // in the Linux container it would refuse a checkout the runner owns.
     static let isShallow = FileManager.default.fileExists(
-        atPath: "\(environment["GITHUB_WORKSPACE"] ?? "")/.git/shallow"
+        atPath: "\(environment["GITHUB_WORKSPACE"] ?? "")/.git/shallow",
     )
 
     @Test("a full checkout's context matches git, the payload, and GitHub's counts", .enabled(if: !isShallow))
@@ -61,7 +61,7 @@ struct ActionsRunTests {
             head: head,
             counts: FixtureExpectation.Counts(payload: payload),
             commits: commits,
-            asksToThrow: title.contains(FixtureChecks.throwMarker)
+            asksToThrow: title.contains(FixtureChecks.throwMarker),
         )
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("steward-tests-\(UUID().uuidString)", isDirectory: true)
@@ -83,7 +83,7 @@ struct ActionsRunTests {
         #expect(outcome.status == expectation.status, "\(outcome.log)")
         let report = try JSONDecoder().decode(
             Report.self,
-            from: Data(contentsOf: directory.appendingPathComponent("report.json"))
+            from: Data(contentsOf: directory.appendingPathComponent("report.json")),
         )
         #expect(report == expected)
         let serverURL = try #require(URL(string: Self.environment["GITHUB_SERVER_URL"] ?? ""))
@@ -92,14 +92,16 @@ struct ActionsRunTests {
             report: expected,
             serverURL: serverURL,
             origin: .workflowRun(serverURL.appendingPathComponent("\(repository)/actions/runs/\(runID)")),
-            unlinkedPaths: expectation.unlinkedPaths
+            unlinkedPaths: expectation.unlinkedPaths,
         )
         #expect(String(decoding: try Data(contentsOf: summaryURL), as: UTF8.self) == summary.text)
         // A fork's pull request is skipped before the token is looked at.
         let isFromFork = payload.repository(of: "head") != payload.repository(of: "base")
-        #expect(outcome.log.contains(isFromFork
-            ? "::notice title=Steward::The pull request comes from \(payload.repository(of: "head") ?? ""), a fork"
-            : "::warning title=Steward::GITHUB_TOKEN isn't set"))
+        #expect(outcome.log.contains(
+            isFromFork
+                ? "::notice title=Steward::The pull request comes from \(payload.repository(of: "head") ?? ""), a fork"
+                : "::warning title=Steward::GITHUB_TOKEN isn't set",
+        ))
     }
 
     @Test("a depth-1 checkout is refused with the history it lacks", .enabled(if: isShallow))

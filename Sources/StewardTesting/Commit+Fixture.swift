@@ -11,7 +11,7 @@ extension Commit {
         author: Signature = .fixture(),
         committer: Signature = .fixture(),
         subject: String = "Add a feature",
-        body: String = ""
+        body: String = "",
     ) -> Commit {
         Commit(sha: sha, parents: parents, author: author, committer: committer, subject: subject, body: body)
     }
@@ -23,7 +23,7 @@ extension Commit.Signature {
     public static func fixture(
         name: String = "Octocat",
         email: String = "octocat@example.com",
-        date: Date = FixtureDefaults.date
+        date: Date = FixtureDefaults.date,
     ) -> Commit.Signature {
         Commit.Signature(name: name, email: email, date: date)
     }

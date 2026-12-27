@@ -24,7 +24,7 @@ extension Context {
         options: Options,
         environment: [String: String],
         directory: String,
-        makeHost: Runner.HostFactory
+        makeHost: Runner.HostFactory,
     ) async throws -> Context {
         let variables = ActionsVariables(environment)
         let apiURL = try variables.url("GITHUB_API_URL", default: "https://api.github.com")
@@ -53,9 +53,9 @@ extension Context {
                 builtCommit: head,
                 lineMap: .identity,
                 apiURL: apiURL,
-                serverURL: serverURL
+                serverURL: serverURL,
             ),
-            localRepository: GitRepository(git: git)
+            localRepository: GitRepository(git: git),
         )
     }
 
@@ -63,7 +63,7 @@ extension Context {
         _ number: Int,
         from repository: RepositoryName?,
         environment: [String: String],
-        makeHost: Runner.HostFactory
+        makeHost: Runner.HostFactory,
     ) async throws -> PullRequest {
         let variables = ActionsVariables(environment)
         let apiURL = try variables.url("GITHUB_API_URL", default: "https://api.github.com")
@@ -85,7 +85,7 @@ extension Context {
         base: String,
         named baseReference: String,
         repository: RepositoryName?,
-        git: Git
+        git: Git,
     ) async throws -> PullRequest {
         let repositoryName = repository?.description ?? ""
         let headCommit = try await commit(changes.head, in: git)
@@ -97,20 +97,20 @@ extension Context {
             base: PullRequest.Branch(
                 name: branchName(from: try await git.fullName(of: baseReference), typed: baseReference),
                 commit: base,
-                repository: repositoryName
+                repository: repositoryName,
             ),
             head: PullRequest.Branch(
                 name: branchName(from: try await git.fullName(of: "HEAD"), typed: "HEAD"),
                 commit: changes.head,
-                repository: repositoryName
-            )
+                repository: repositoryName,
+            ),
         )
     }
 
     private static func repository(
         environment: [String: String],
         serverURL: URL,
-        git: Git
+        git: Git,
     ) async throws -> RepositoryName? {
         if let value = environment["GITHUB_REPOSITORY"], !value.isEmpty {
             guard let repository = RepositoryName(value) else { throw ContextError.invalidRepository(value) }
@@ -122,8 +122,15 @@ extension Context {
 
     private static func commit(_ sha: String, in git: Git) async throws -> Commit {
         let log = try await git.output([
-            "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "-1", "-z",
-            "--format=\(Commit.logFormat)", sha, "--",
+            "log",
+            "--no-color",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "-1",
+            "-z",
+            "--format=\(Commit.logFormat)",
+            sha,
+            "--",
         ])
         guard let commit = Commit.commits(fromLog: log).first else {
             throw ContextError.gitFailed(arguments: ["log", "-1", sha], status: 0, message: "printed no commit")

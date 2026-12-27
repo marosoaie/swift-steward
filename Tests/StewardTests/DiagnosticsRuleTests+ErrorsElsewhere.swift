@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// A build log's errors that aren't on lines the pull request adds.
 extension DiagnosticsRuleTests {
@@ -23,7 +23,7 @@ extension DiagnosticsRuleTests {
                 kind: .failure,
                 text: "on a changed line",
                 location: Location(path: "Sources/A.swift", line: 2),
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
             Finding(
                 kind: .failure,
@@ -32,7 +32,7 @@ extension DiagnosticsRuleTests {
                     `Sources/A.swift:3`: on an unchanged line
                     `/elsewhere/Sources/C.swift:1`: \(Markdown.escaped("in an unchanged *file*"))
                     """,
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
         ])
     }

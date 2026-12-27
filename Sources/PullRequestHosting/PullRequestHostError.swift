@@ -56,7 +56,7 @@ public struct PullRequestHostError: Error, Sendable, Hashable, CustomStringConve
         operation: String,
         status: Int? = nil,
         message: String? = nil,
-        retryAfter: Duration? = nil
+        retryAfter: Duration? = nil,
     ) {
         self.kind = kind
         self.operation = operation

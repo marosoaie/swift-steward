@@ -24,7 +24,7 @@ extension ChangedLineDiagnostics {
         workspace: String,
         wholeFiles: Set<String> = [],
         lineBroken: Set<String> = [],
-        links: Set<String> = []
+        links: Set<String> = [],
     ) -> Matches {
         // Kept files are known paths even with no changed line, as a
         // binary one has.
@@ -65,8 +65,10 @@ extension ChangedLineDiagnostics {
                 // Only the pull request's own paths, which then resolve
                 // exactly: a suffix match on a head path could pick another
                 // file.
-                guard let location, let line = location.line,
-                      changes.files[location.path] != nil || isKept(location.path)
+                guard
+                    let location,
+                    let line = location.line,
+                    changes.files[location.path] != nil || isKept(location.path)
                 else { return nil }
                 var atHead = diagnostic
                 atHead.path = location.path
@@ -85,7 +87,7 @@ extension ChangedLineDiagnostics {
             dropped: located.count { $0.1.allSatisfy { $0 == nil } },
             errorsElsewhere: errors.filter { error in
                 error.path == nil ? !hasLocatedErrors : !onChangedLines.contains(error)
-            }
+            },
         )
     }
 
@@ -96,7 +98,7 @@ extension ChangedLineDiagnostics {
         of built: String,
         lineMap: LineMap,
         unmapped: Set<String>,
-        lineBroken: Set<String>
+        lineBroken: Set<String>,
     ) -> Location? {
         let head = lineMap.files[built]?.headPath ?? built
         if lineBroken.contains(head) { return Location(path: head, line: line) }
@@ -109,7 +111,7 @@ extension ChangedLineDiagnostics {
     /// path already, so it's matched as it is, not resolved again.
     private static func onChangedLines(
         _ mapped: [(original: Diagnostic, atHead: Diagnostic)],
-        counted: ChangedLineNumbers
+        counted: ChangedLineNumbers,
     ) -> [(Diagnostic, MatchedDiagnostic)] {
         mapped.compactMap { original, atHead in
             guard let path = atHead.path, let line = atHead.line, counted.contains(line: line, in: path) else {
@@ -121,7 +123,7 @@ extension ChangedLineDiagnostics {
                 column: atHead.column,
                 severity: atHead.severity,
                 message: atHead.message,
-                rule: atHead.rule
+                rule: atHead.rule,
             ))
         }
     }
@@ -142,7 +144,7 @@ extension ChangedLineDiagnostics {
             exactPaths: renamedAway,
             repoRoots: DiagnosticPathResolver.spellings(of: workspace),
             existsInCheckout: existsInCheckout(at: workspace),
-            realPathInCheckout: realPathInCheckout(at: workspace)
+            realPathInCheckout: realPathInCheckout(at: workspace),
         )
     }
 
@@ -152,7 +154,7 @@ extension ChangedLineDiagnostics {
         of diagnostics: [Diagnostic],
         links: Set<String>,
         resolver: DiagnosticPathResolver,
-        workspace: String
+        workspace: String,
     ) -> [String: String] {
         guard !links.isEmpty else { return [:] }
         let checkout = Checkout(workspace: workspace, links: links)
@@ -160,7 +162,7 @@ extension ChangedLineDiagnostics {
             Set(diagnostics.compactMap(\.path)).compactMap { path in
                 placeThroughLink(path, in: checkout, resolver: resolver).map { (path, $0) }
             },
-            uniquingKeysWith: { first, _ in first }
+            uniquingKeysWith: { first, _ in first },
         )
     }
 
@@ -198,8 +200,10 @@ extension ChangedLineDiagnostics {
             let components = DiagnosticPathResolver.components(of: path)
             let climb = components.prefix { $0 == ".." }.count
             let rootComponents = DiagnosticPathResolver.components(of: root)
-            guard climb > 0, climb <= rootComponents.count,
-                  components.dropFirst(climb).prefix(climb).elementsEqual(rootComponents.suffix(climb))
+            guard
+                climb > 0,
+                climb <= rootComponents.count,
+                components.dropFirst(climb).prefix(climb).elementsEqual(rootComponents.suffix(climb))
             else { return path }
             return components.dropFirst(2 * climb).joined(separator: "/")
         }
@@ -238,7 +242,7 @@ extension ChangedLineDiagnostics {
     private static func placeThroughLink(
         _ logPath: String,
         in checkout: Checkout,
-        resolver: DiagnosticPathResolver
+        resolver: DiagnosticPathResolver,
     ) -> String? {
         if let path = resolver.pathFromRoot(of: logPath).map(checkout.returned) {
             switch walk(path, in: checkout) {
@@ -324,18 +328,6 @@ extension ChangedLineDiagnostics {
         return .notThroughLink
     }
 
-    /// The device and the file number of the entry at `path` itself, a link
-    /// not followed, or nil when there's none.
-    static func identity(at path: String) -> [Int]? {
-        Blocking.withAutoreleasePool {
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
-                  let device = (attributes[.systemNumber] as? NSNumber)?.intValue,
-                  let file = (attributes[.systemFileNumber] as? NSNumber)?.intValue
-            else { return nil }
-            return [device, file]
-        }
-    }
-
     /// The path, from the checkout at `workspace`, of the file a log path
     /// names, absolute or from the workspace, as the system reads it: its
     /// symbolic links followed and each `..` taken after the link before
@@ -352,8 +344,10 @@ extension ChangedLineDiagnostics {
             // Joined as text: a URL relative to the directory takes each
             // `..` before it follows a link.
             let joined = logPath.hasPrefix("/") ? logPath : directory.path + "/" + logPath
-            guard let real = systemRealPath(joined) ?? systemRealPath(DiagnosticPathResolver.normalized(joined)),
-                  real.hasPrefix(root), real.count > root.count
+            guard
+                let real = systemRealPath(joined) ?? systemRealPath(DiagnosticPathResolver.normalized(joined)),
+                real.hasPrefix(root),
+                real.count > root.count
             else { return nil }
             return String(real.dropFirst(root.count))
         }

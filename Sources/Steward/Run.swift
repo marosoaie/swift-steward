@@ -48,7 +48,7 @@ public struct Run: Sendable, Hashable {
         builtCommit: String,
         lineMap: LineMap,
         apiURL: URL,
-        serverURL: URL
+        serverURL: URL,
     ) {
         self.mode = mode
         self.workspace = workspace

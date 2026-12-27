@@ -1,6 +1,6 @@
 import Foundation
-@testable import GitHubAPI
 import Testing
+@testable import GitHubAPI
 
 /// An Actions `pull_request` event: the trigger, and the pull request and
 /// repository with the REST API's schemas. The filter keeps no webhook
@@ -21,10 +21,11 @@ private struct RawPullRequestEvent: Decodable {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// Payloads Actions wrote to `GITHUB_EVENT_PATH` on swift-steward#21 on
 /// 2026-10-24, when the 3.2 spike opened it and then pushed to it.
 @Suite("GITHUB_EVENT_PATH payloads decode with the REST schemas")
-struct EventPayloadTests {
+struct EventPayloadTests { // swiftlint:disable:this one_declaration_per_file
     /// Matches the runtime's default ISO 8601 date transcoder.
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -35,7 +36,7 @@ struct EventPayloadTests {
     private func event(_ name: String) throws -> RawPullRequestEvent {
         let url = try #require(
             Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"),
-            "no fixture \(name).json"
+            "no fixture \(name).json",
         )
         return try decoder.decode(RawPullRequestEvent.self, from: Data(contentsOf: url))
     }

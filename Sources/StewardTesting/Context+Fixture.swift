@@ -45,7 +45,7 @@ extension Context {
         files: [String: String] = [:],
         pullRequest: PullRequest? = nil,
         commits: [Commit]? = nil,
-        workspace: String = "/workspace"
+        workspace: String = "/workspace",
     ) throws(FixtureError) -> Context {
         let parsed = Diff(diff: diff)
         guard parsed.damage.isEmpty else { throw FixtureError(damage: parsed.damage) }
@@ -60,11 +60,11 @@ extension Context {
                     sha: request.head.commit,
                     parents: [request.base.commit],
                     subject: request.title,
-                    body: request.body
+                    body: request.body,
                 ),
             ],
             mergeBase: request.base.commit,
-            head: request.head.commit
+            head: request.head.commit,
         )
         return Context(
             pullRequest: pullRequest ?? request.sized(for: changes),
@@ -75,9 +75,9 @@ extension Context {
                 builtCommit: request.head.commit,
                 lineMap: .identity,
                 apiURL: FixtureDefaults.apiURL,
-                serverURL: FixtureDefaults.serverURL
+                serverURL: FixtureDefaults.serverURL,
             ),
-            localRepository: FakeLocalRepository([request.head.commit: contents])
+            localRepository: FakeLocalRepository([request.head.commit: contents]),
         )
     }
 }

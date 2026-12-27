@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The summary cut to a size")
 struct SummaryBudgetTests {
@@ -13,10 +13,10 @@ struct SummaryBudgetTests {
                 pullRequestNumber: 7,
                 headCommit: SummaryTests.head,
                 findings: findings,
-                generator: "Steward"
+                generator: "Steward",
             ),
             serverURL: SummaryTests.server,
-            origin: origin
+            origin: origin,
         )
     }
 
@@ -57,7 +57,7 @@ struct SummaryBudgetTests {
                 Array(parts.prefix(kept)),
                 cutLine: kept == parts.count
                     ? nil
-                    : summary.cutLine(dropped: parts.count - kept, isTextCut: false, elsewhere: .log)
+                    : summary.cutLine(dropped: parts.count - kept, isTextCut: false, elsewhere: .log),
             )
         }
         let smallest = rendering(0).utf8.count
@@ -68,7 +68,7 @@ struct SummaryBudgetTests {
             #expect(cut.hasSuffix("<sub>Steward · [workflow run](\(Self.runURL)) · 4c95447</sub>\n"))
             let kept = try #require(
                 (0..<parts.count).first { rendering($0) == cut },
-                "budget \(budget): not a prefix of the shown findings"
+                "budget \(budget): not a prefix of the shown findings",
             )
             #expect(rendering(kept + 1).utf8.count > budget, "budget \(budget): \(kept + 1) findings fit")
         }
@@ -126,12 +126,14 @@ struct SummaryBudgetTests {
         #expect(summary.cutLine(dropped: 0, isTextCut: true, elsewhere: .log)
             == "…and the rest of the finding above. Everything is in the log of [the workflow run](\(Self.runURL)).")
         #expect(summary.cutLine(dropped: 2, isTextCut: true, elsewhere: .log).hasPrefix(
-            "…and the rest of the finding above, and 2 more findings. Everything is in the log"
+            "…and the rest of the finding above, and 2 more findings. Everything is in the log",
         ))
     }
 
     @Test("a first failure too long to fit shows as much of its text as fits, as code, with its link", arguments: [
-        "plain words ", "a | pipe `tick` ``run`` <br> \\", "ünïcödé 🇷🇴 e\u{301} ",
+        "plain words ",
+        "a | pipe `tick` ``run`` <br> \\",
+        "ünïcödé 🇷🇴 e\u{301} ",
     ])
     func firstRowCut(piece: String) throws {
         let text = String(repeating: piece, count: 5_000)

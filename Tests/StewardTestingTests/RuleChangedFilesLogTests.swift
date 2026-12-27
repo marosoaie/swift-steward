@@ -31,8 +31,10 @@ struct RuleChangedFilesLogTests {
         #expect(try await anonymous.evaluate(context) == expected)
     }
 
-    @Test("a line the check writes for a file shows in the run's log, in diff order with the files it skipped",
-          arguments: [Run.Mode.actions, .dryRun])
+    @Test(
+        "a line the check writes for a file shows in the run's log, in diff order with the files it skipped",
+        arguments: [Run.Mode.actions, .dryRun],
+    )
     func lines(mode: Run.Mode) async throws {
         var context = try Context.fixture(diff: SampleDiff.created, files: Self.files)
         context.run.mode = mode

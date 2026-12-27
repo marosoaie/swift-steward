@@ -16,7 +16,7 @@ extension Runner {
         in context: Context,
         options: Options,
         fallback: Summary.Elsewhere,
-        log: Log
+        log: Log,
     ) async -> (status: ExitStatus, commented: Set<Finding>) {
         let text = summary.text
         switch context.run.mode {
@@ -26,8 +26,13 @@ extension Runner {
         case .actions:
             await log.group("Summary") { log.write(text) }
             let isJobSummaryWhole = appendToJobSummary(summary, whole: text, fallback: fallback, log: log)
-            return await post(summary, in: context, options: options,
-                              elsewhere: isJobSummaryWhole ? .jobSummary : fallback, log: log)
+            return await post(
+                summary,
+                in: context,
+                options: options,
+                elsewhere: isJobSummaryWhole ? .jobSummary : fallback,
+                log: log,
+            )
         }
     }
 
@@ -40,7 +45,7 @@ extension Runner {
         _ summary: Summary,
         whole: String,
         fallback: Summary.Elsewhere,
-        log: Log
+        log: Log,
     ) -> Bool {
         guard let path = environment["GITHUB_STEP_SUMMARY"], !path.isEmpty else {
             log.warning("GITHUB_STEP_SUMMARY isn't set, so the findings are in this log only.")
@@ -86,7 +91,7 @@ extension Runner {
         in context: Context,
         options: Options,
         elsewhere: Summary.Elsewhere,
-        log: Log
+        log: Log,
     ) async -> (status: ExitStatus, commented: Set<Finding>) {
         let pullRequest = context.pullRequest
         guard !pullRequest.isFromFork else {
@@ -101,26 +106,15 @@ extension Runner {
             return (.clean, [])
         }
         let failed: ExitStatus = options.failsOnPostError ? .broken : .clean
-        guard let token = environment["GITHUB_TOKEN"], !token.isEmpty else {
-            log.warning("""
-                GITHUB_TOKEN isn't set, so Steward can't post the summary comment: give the step \
-                `env: GITHUB_TOKEN: ${{ github.token }}`, or, with steward-action, a `token` input that \
-                isn't empty. \(elsewhere.findingsSentence)
-                """)
+        guard let host = postingHost(in: context, options: options, elsewhere: elsewhere, log: log) else {
             return (failed, [])
         }
-        guard let repository = RepositoryName(pullRequest.base.repository) else {
-            log.warning("""
-                The event names the repository "\(pullRequest.base.repository)", which isn't owner/name, \
-                so Steward can't post the summary comment. \(elsewhere.findingsSentence)
-                """)
-            return (failed, [])
-        }
-        let host = makeHost(
-            context.run.apiURL, repository.owner, repository.name, token, options.summaryAuthor, options.id
-        )
         let comment = StickyComment(
-            host: host, pullRequest: pullRequest.number, headCommit: context.git.head, log: log, sleep: sleep
+            host: host,
+            pullRequest: pullRequest.number,
+            headCommit: context.git.head,
+            log: log,
+            sleep: sleep,
         )
         do {
             let outcome = try await log.group("Summary comment") { () async throws(CancellationError) in
@@ -139,12 +133,48 @@ extension Runner {
                 guard isBySummaryAuthor(posted, of: summary, options: options, log: log) else { return (failed, []) }
             }
             return try await postReviewComments(
-                summary.report.findings, through: host, in: context, options: options, log: log
+                summary.report.findings,
+                through: host,
+                in: context,
+                options: options,
+                log: log,
             )
         } catch {
             log.error("The run was cancelled while posting the summary comment or the review comments.")
             return (.broken, [])
         }
+    }
+
+    private func postingHost(
+        in context: Context,
+        options: Options,
+        elsewhere: Summary.Elsewhere,
+        log: Log,
+    ) -> (any PullRequestHost)? {
+        let pullRequest = context.pullRequest
+        guard let token = environment["GITHUB_TOKEN"], !token.isEmpty else {
+            log.warning("""
+                GITHUB_TOKEN isn't set, so Steward can't post the summary comment: give the step \
+                `env: GITHUB_TOKEN: ${{ github.token }}`, or, with steward-action, a `token` input that \
+                isn't empty. \(elsewhere.findingsSentence)
+                """)
+            return nil
+        }
+        guard let repository = RepositoryName(pullRequest.base.repository) else {
+            log.warning("""
+                The event names the repository "\(pullRequest.base.repository)", which isn't owner/name, \
+                so Steward can't post the summary comment. \(elsewhere.findingsSentence)
+                """)
+            return nil
+        }
+        return makeHost(
+            context.run.apiURL,
+            repository.owner,
+            repository.name,
+            token,
+            options.summaryAuthor,
+            options.id,
+        )
     }
 
     /// Whether GitHub says `--summary-author` posted `comment`, the summary
@@ -156,7 +186,7 @@ extension Runner {
         _ comment: SummaryComment,
         of summary: Summary,
         options: Options,
-        log: Log
+        log: Log,
     ) -> Bool {
         guard let author = comment.author, author.lowercased() != options.summaryAuthor.lowercased() else {
             return true
@@ -181,7 +211,7 @@ extension Runner {
         through host: any PullRequestHost,
         in context: Context,
         options: Options,
-        log: Log
+        log: Log,
     ) async throws(CancellationError) -> (status: ExitStatus, commented: Set<Finding>) {
         let reviewComments = ReviewComments(
             host: host,
@@ -189,7 +219,7 @@ extension Runner {
             headCommit: context.git.head,
             summaryAuthor: options.summaryAuthor,
             log: log,
-            sleep: sleep
+            sleep: sleep,
         )
         let post = { () async throws(CancellationError) in
             try await reviewComments.post(findings, on: context.git.changedLineNumbers)

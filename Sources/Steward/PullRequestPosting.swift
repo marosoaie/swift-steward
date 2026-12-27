@@ -13,11 +13,6 @@ protocol PullRequestPosting: Sendable {
     var sleep: @Sendable (Duration) async throws -> Void { get }
 }
 
-/// The head the pull request moved on to, which stops a posting.
-struct MovedHead: Error {
-    let head: String
-}
-
 extension PullRequestPosting {
     /// The longest pause Steward makes before a retry. A host asking for a
     /// longer wait gets no retry.
@@ -36,7 +31,7 @@ extension PullRequestPosting {
     /// waiting can fix, once `check` has passed after the pause.
     func retrying<Value>(
         checking check: () async throws -> Void = {},
-        _ request: () async throws -> Value
+        _ request: () async throws -> Value,
     ) async throws -> Value {
         do {
             return try await request()

@@ -12,7 +12,7 @@ extension PullRequest {
         headCommit: Commit,
         author: String,
         base: Branch,
-        head: Branch
+        head: Branch,
     ) -> PullRequest {
         PullRequest(
             number: 0,
@@ -28,7 +28,7 @@ extension PullRequest {
             additions: 0,
             deletions: 0,
             changedFiles: 0,
-            commits: 0
+            commits: 0,
         ).sized(for: changes)
     }
 

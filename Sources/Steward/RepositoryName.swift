@@ -13,8 +13,9 @@ struct RepositoryName: Sendable, Hashable, CustomStringConvertible {
     /// two parts that are neither empty nor `.` or `..`.
     init?(_ text: some StringProtocol) {
         let parts = text.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 2,
-              parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains(where: \.isWhitespace) })
+        guard
+            parts.count == 2,
+            parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains(where: \.isWhitespace) })
         else { return nil }
         owner = String(parts[0])
         name = String(parts[1])
@@ -33,8 +34,9 @@ struct RepositoryName: Sendable, Hashable, CustomStringConvertible {
             address = URLComponents(string: remoteURL).flatMap { components in
                 components.host.map { ($0, Substring(components.path)) }
             }
-        } else if let colon = remoteURL.firstIndex(of: ":"),
-                  !remoteURL[..<colon].contains("/") {
+        } else if
+            let colon = remoteURL.firstIndex(of: ":"),
+            !remoteURL[..<colon].contains("/") {
             // scp-style: an optional user, the host, a colon, and the path.
             let authority = remoteURL[..<colon]
             let hostStart = authority.lastIndex(of: "@").map(authority.index(after:)) ?? authority.startIndex

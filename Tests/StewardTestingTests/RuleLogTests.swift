@@ -6,7 +6,8 @@ import Testing
 @Suite("A rule's log")
 struct RuleLogTests {
     @Test("a rule's lines show in the run's log, before the line counting its findings", arguments: [
-        Run.Mode.actions, .dryRun,
+        Run.Mode.actions,
+        .dryRun,
     ])
     func lines(mode: Run.Mode) async throws {
         var context = try Context.fixture(diff: SampleDiff.mixed)

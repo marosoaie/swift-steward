@@ -1,6 +1,6 @@
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Rule groups")
 struct RuleGroupTests {
@@ -80,7 +80,7 @@ struct RuleGroupTests {
     private static func run(
         _ rules: [Rule],
         on diff: String,
-        mode: Run.Mode = .dryRun
+        mode: Run.Mode = .dryRun,
     ) async throws -> (findings: [Finding], log: [RecordingConsole.Entry]) {
         let recording = RecordingConsole()
         let findings = try await rules.findings(in: .stub(diff: diff), log: Log(mode: mode, console: recording.console))
@@ -95,7 +95,8 @@ struct RuleGroupTests {
     }
 
     @Test("a group's rules are skipped, on the log's standard error, when no changed file matches", arguments: [
-        Run.Mode.dryRun, .actions,
+        Run.Mode.dryRun,
+        .actions,
     ])
     func skipped(mode: Run.Mode) async throws {
         let (findings, log) = try await Self.run(GroupedChecks.rules, on: Self.edit("docs/Sources.md"), mode: mode)
@@ -129,7 +130,8 @@ struct RuleGroupTests {
         #expect(ready.map(\.text) == ["ready"])
         #expect(skipped.isEmpty)
         #expect(await recording.finish() == [
-            .error("Review readiness: 1 finding\n"), .error("Review readiness: skipped, the pull request is a draft\n"),
+            .error("Review readiness: 1 finding\n"),
+            .error("Review readiness: skipped, the pull request is a draft\n"),
         ])
     }
 
@@ -179,9 +181,12 @@ struct RuleGroupTests {
         #expect(neither.isEmpty)
         #expect(both.map(\.rule) == ["Outer only", "Both"])
         #expect(await recording.finish() == [
-            .error("Outer only: 1 finding\n"), .error("Both: skipped, no inner label\n"),
-            .error("Outer only: skipped, no outer label\n"), .error("Both: skipped, no outer label\n"),
-            .error("Outer only: 1 finding\n"), .error("Both: 1 finding\n"),
+            .error("Outer only: 1 finding\n"),
+            .error("Both: skipped, no inner label\n"),
+            .error("Outer only: skipped, no outer label\n"),
+            .error("Both: skipped, no outer label\n"),
+            .error("Outer only: 1 finding\n"),
+            .error("Both: 1 finding\n"),
         ])
     }
 

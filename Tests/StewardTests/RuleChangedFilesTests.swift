@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// `Rule.changedFiles`: which files it checks, what it gives the check,
 /// what it skips and fails, and how it reads.
@@ -14,7 +14,7 @@ struct RuleChangedFilesTests {
         "Described",
         in: "Sources/**",
         excluding: "Sources/Generated/**",
-        limit: 40
+        limit: 40,
     ) { [.message(describe($0), at: Location(path: $0.path))] }
 
     static func describe(_ file: ChangedFile) -> String {
@@ -27,7 +27,7 @@ struct RuleChangedFilesTests {
         _ path: String,
         _ reason: String,
         by rule: String = "Described",
-        as kind: Finding.Kind = .warning
+        as kind: Finding.Kind = .warning,
     ) -> Finding {
         let raising = reason.contains(", over the limit of ")
             ? "Raising the rule's `limit:` has it checked; a file" : "A file"
@@ -70,7 +70,11 @@ struct RuleChangedFilesTests {
         let findings = try await Self.described.evaluate(context)
         #expect(findings.map(\.kind) == [.failure, .failure, .message, .warning, .warning, .failure])
         #expect(findings.map(\.location?.path) == [
-            "Sources/A.swift", "Sources/New.swift", "Sources/Moved.swift", "Sources/Link.swift", "Sources/Vendor",
+            "Sources/A.swift",
+            "Sources/New.swift",
+            "Sources/Moved.swift",
+            "Sources/Link.swift",
+            "Sources/Vendor",
             "Sources/Big.swift",
         ])
         #expect(findings[0].text.hasSuffix("the head has something else there."))
@@ -110,7 +114,10 @@ struct RuleChangedFilesTests {
     }
 
     @Test("files are read in batches of 64 MiB at the limit per file, through the reader's batch read", arguments: [
-        (FileContents.defaultLimit, [5]), (32 << 20, [2, 2, 1]), (Int.max, [1, 1, 1, 1, 1]), (0, [5]),
+        (FileContents.defaultLimit, [5]),
+        (32 << 20, [2, 2, 1]),
+        (Int.max, [1, 1, 1, 1, 1]),
+        (0, [5]),
     ])
     func batches(limit: Int, batches: [Int]) async throws {
         let diff = (1...5).map { number in
@@ -128,7 +135,7 @@ struct RuleChangedFilesTests {
         var context = try Context.fixture(diff: diff)
         let reads = Reads()
         context.localRepository = CountingFiles(reads: reads, files: FakeLocalRepository([context.git.head: Dictionary(
-            uniqueKeysWithValues: (1...5).map { ("F\($0).swift", Array("let f = \($0)\n".utf8)) }
+            uniqueKeysWithValues: (1...5).map { ("F\($0).swift", Array("let f = \($0)\n".utf8)) },
         )]))
         let findings = try await Rule.changedFiles("Any", in: "*.swift", limit: limit) { file in
             [.message(String(decoding: file.contents, as: UTF8.self), at: Location(path: file.path))]
@@ -157,7 +164,8 @@ struct RuleChangedFilesTests {
         var context = try Context.fixture(diff: diff)
         let reads = Reads()
         context.localRepository = CountingFiles(reads: reads, files: FakeLocalRepository([context.git.head: [
-            "F1.swift": Array("let f = 1\n".utf8), "F3.swift": Array("let f = 3\n".utf8),
+            "F1.swift": Array("let f = 1\n".utf8),
+            "F3.swift": Array("let f = 3\n".utf8),
         ]]))
         // 64 MiB a file: each file is a batch of its own.
         let findings = try await Rule.changedFiles("Any", in: "*.swift", limit: 64 << 20) { file in
@@ -179,7 +187,7 @@ struct RuleChangedFilesTests {
         defer { try? FileManager.default.removeItem(at: trace) }
         let reader: any LocalRepository = GitRepository(git: Git(
             directory: fixture.repository.path,
-            environment: TestRepository.runEnvironment(adding: ["GIT_TRACE": trace.path])
+            environment: TestRepository.runEnvironment(adding: ["GIT_TRACE": trace.path]),
         ))
         let paths = FilesFixture.names + FilesFixture.contents.keys.sorted()
         let read = try await reader.contents(ofFilesAt: paths, in: fixture.head, limit: .max)
@@ -231,7 +239,7 @@ struct RuleChangedFilesTests {
         try repository.write("struct Moved {}\n", to: "Sources/Moved.swift")
         try FileManager.default.createSymbolicLink(
             atPath: repository.url.appendingPathComponent("Sources/Link.swift").path,
-            withDestinationPath: "Moved.swift"
+            withDestinationPath: "Moved.swift",
         )
         let first = try repository.commit("Files", at: 0)
         try repository.git(["update-index", "--add", "--cacheinfo", "160000,\(first),Sources/Vendor"])

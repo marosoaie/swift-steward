@@ -1,6 +1,6 @@
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The lines a pull request adds or rewrites, read from its diff")
 struct GitChangesChangedLineNumbersTests {
@@ -69,8 +69,17 @@ struct GitChangesChangedLineNumbersTests {
     }
 
     @Test("a file's lines are its lines in the whole set, and none for a file without added lines", arguments: [
-        "Added.swift", "Modified.swift", "Renamed.swift", "Old.swift", "Deleted.swift", "Moved2.swift",
-        "image.png", "run.sh", "Missing.swift", "", "added.swift",
+        "Added.swift",
+        "Modified.swift",
+        "Renamed.swift",
+        "Old.swift",
+        "Deleted.swift",
+        "Moved2.swift",
+        "image.png",
+        "run.sh",
+        "Missing.swift",
+        "",
+        "added.swift",
     ])
     func oneFile(path: String) {
         let changes = GitChanges(diff: Diff(diff: Self.diff), commits: [], mergeBase: "a", head: "b")

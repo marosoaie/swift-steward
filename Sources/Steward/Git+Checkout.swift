@@ -9,7 +9,7 @@ extension Git {
         guard outcome.status == 0 else {
             throw ContextError.notACheckout(
                 directory: directory,
-                message: outcome.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
+                message: outcome.standardError.trimmingCharacters(in: .whitespacesAndNewlines),
             )
         }
         return Self.text(of: outcome.output)

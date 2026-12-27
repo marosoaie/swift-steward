@@ -20,8 +20,16 @@ extension GitChanges {
         }
         // Oldest first, and a commit never before its parents.
         let log = try await git.output([
-            "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--date-order", "--reverse",
-            "-z", "--format=\(Commit.logFormat)", "\(base)..\(head)", "--",
+            "log",
+            "--no-color",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "--date-order",
+            "--reverse",
+            "-z",
+            "--format=\(Commit.logFormat)",
+            "\(base)..\(head)",
+            "--",
         ])
         let commits = Commit.commits(fromLog: log)
         if try await git.isShallow() {
@@ -39,13 +47,13 @@ extension GitChanges {
             attributesFrom: mergeBase,
             options: ["--unified=3"],
             into: Diff.Collector(),
-            parsing: .fullModel
+            parsing: .fullModel,
         ).diff
         let (diff, binaryByAttributes) = try await Self.readingText(
             in: binaryDiff,
             mergeBase: mergeBase,
             head: head,
-            git: git
+            git: git,
         )
         self.init(diff: diff, commits: commits, mergeBase: mergeBase, head: head)
         filesBinaryByAttributes = binaryByAttributes
@@ -56,7 +64,7 @@ extension GitChanges {
             let entries = try await GitRepository(git: git).entries(
                 named: Set(modeless.map(\.bytes)),
                 in: head,
-                pathBytesPerCall: GitRepository.pathBytesPerCall
+                pathBytesPerCall: GitRepository.pathBytesPerCall,
             )
             linksWithoutModeLines = Set(modeless.filter { entries[$0.bytes]?.mode == "120000" }.map(\.string))
         }

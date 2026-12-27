@@ -1,6 +1,6 @@
-@testable import DangerfileFixture
 import StewardTesting
 import Testing
+@testable import DangerfileFixture
 
 /// Rule tests as docs/rule-tests.md shows them: one call per rule, on the
 /// fixture Dangerfile's rules.
@@ -34,7 +34,7 @@ struct RuleTests {
     func largePullRequest() async throws {
         let context = try Context.fixture(
             diff: SampleDiff.mixed,
-            pullRequest: .fixture(additions: FixtureChecks.addedLineLimit + 1)
+            pullRequest: .fixture(additions: FixtureChecks.addedLineLimit + 1),
         )
         let findings = try await FixtureChecks.largePullRequest.evaluate(context)
         #expect(findings == [.failure("Adds more than 1000 lines")])
@@ -83,7 +83,7 @@ struct RuleTests {
     func throwingRule() async throws {
         let context = try Context.fixture(
             diff: SampleDiff.mixed,
-            pullRequest: .fixture(title: "Try \(FixtureChecks.throwMarker)")
+            pullRequest: .fixture(title: "Try \(FixtureChecks.throwMarker)"),
         )
         await #expect(throws: MarkerError.self) { try await FixtureChecks.fixtureMarker.evaluate(context) }
     }

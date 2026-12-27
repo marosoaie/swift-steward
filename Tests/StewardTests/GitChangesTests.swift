@@ -46,7 +46,7 @@ struct GitChangesTests {
             """),
         commits: [],
         mergeBase: String(repeating: "a", count: 40),
-        head: String(repeating: "b", count: 40)
+        head: String(repeating: "b", count: 40),
     )
 
     @Test("added and copied files are created")
@@ -110,7 +110,7 @@ struct GitChangesTests {
             ("New.swift", ["New.swift"]),
             ("Copy.swift", ["Copy.swift"]),
             ("Original.swift", []),
-        ]
+        ],
     )
     func matchingByEitherPath(pattern: String, paths: [String]) throws {
         let matched = try changes.changes(matching: PathPattern(pattern))

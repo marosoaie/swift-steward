@@ -26,7 +26,10 @@ package struct LineBreaks: OptionSet, Hashable, Sendable {
 
     /// Every kind.
     package static let every: LineBreaks = [
-        .loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks, .verticalTabsAndFormFeeds,
+        .loneCarriageReturn,
+        .carriageReturnBeforeLineFeed,
+        .unicodeLineBreaks,
+        .verticalTabsAndFormFeeds,
     ]
 
     /// The line breaks in `bytes`, a file's contents, that have a byte

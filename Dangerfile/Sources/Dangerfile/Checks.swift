@@ -19,10 +19,10 @@ struct Checks: Dangerfile {
     /// The build's and SwiftLint's diagnostics on the lines the pull request
     /// changes, from the logs the job writes before it runs Steward. Warnings
     /// fail too, as `steward filter --fail-on warning` did: the build has
-    /// none, and SwiftLint prints nothing (AGENTS.md).
+    /// none, and scripts/style requires a clean lint run.
     static let diagnostics = Rule.diagnosticsOnChangedLines(
         in: [.xcodebuild("build.log"), .swiftLint("swiftlint.log")],
-        failingOn: .warning
+        failingOn: .warning,
     )
 
     /// The file that holds `Release.version`, which only the release

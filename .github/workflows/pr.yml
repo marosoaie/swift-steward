@@ -69,20 +69,30 @@ jobs:
           path: ~/Library/Caches/git-diff-parser-tests
           key: ${{ steps.fixture-key.outputs.key }}
 
-      - name: SwiftLint
+      - name: Install pinned Swift style tools
         if: ${{ !cancelled() }}
+        id: style-tools
+        run: scripts/install-style-tools
+
+      - name: Check formatting and lint
+        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
         run: |
           set -o pipefail
-          which swiftlint || brew install swiftlint
-          swiftlint lint --quiet | tee swiftlint.log
+          # Keep the plain diagnostics for Steward even if the build failed.
+          if ! scripts/style | tee swiftlint.log; then
+            swiftlint lint --quiet --strict --reporter github-actions-logging
+            exit 1
+          fi
+          scripts/test-style
 
       # This repository's own Dangerfile/, which depends on this checkout, so
       # the pull request is checked by its own Steward. Its diagnostics rule
       # reads the two logs above, maps them from the merge commit to the
       # head, and fails on warnings on changed lines, as the `steward filter`
       # step it replaced did.
+      # An install failure already fails the job. Skip the report without a real lint log.
       - name: Steward
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
         uses: marosoaie/steward-action@v0.3.0
 
       - name: Test the Dangerfile's rules

@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
+import Testing
 @testable import GitHubAPI
 @testable import Steward
-import Testing
 
 extension ReviewCommentsTests {
     /// The lines the pull request adds or rewrites, by path.
@@ -13,7 +13,11 @@ extension ReviewCommentsTests {
 
     /// A review comment someone else wrote, marker and all.
     static let octocat = FakeGitHub.ReviewComment(
-        id: 605, path: "a.swift", line: 3, body: marker + "Not Steward's", login: "octocat"
+        id: 605,
+        path: "a.swift",
+        line: 3,
+        body: marker + "Not Steward's",
+        login: "octocat",
     )
 
     static func edit(_ id: Int64) -> String {
@@ -51,7 +55,7 @@ extension ReviewCommentsTests {
         _ findings: [Finding],
         to github: FakeGitHub,
         whilePausing: @escaping @Sendable () async -> Void = {},
-        changedLineNumbers: @escaping @Sendable () -> ChangedLineNumbers = { changed }
+        changedLineNumbers: @escaping @Sendable () -> ChangedLineNumbers = { changed },
     ) async throws -> Posting {
         let recording = RecordingConsole()
         let pauses = StickyCommentTests.Pauses()
@@ -64,7 +68,7 @@ extension ReviewCommentsTests {
             sleep: {
                 await pauses.take($0)
                 await whilePausing()
-            }
+            },
         )
         let outcome = try await reviewComments.post(findings, on: changedLineNumbers())
         let (_, log) = await recording.finishStreams()
@@ -73,7 +77,7 @@ extension ReviewCommentsTests {
             requests: await github.requests,
             comments: await github.reviewComments,
             log: log,
-            pauses: await pauses.taken
+            pauses: await pauses.taken,
         )
     }
 
@@ -85,7 +89,7 @@ extension ReviewCommentsTests {
             token: FakeGitHub.token,
             apiURL: URL(string: "https://api.github.com")!,
             summaryAuthor: bot,
-            transport: github
+            transport: github,
         )
     }
 

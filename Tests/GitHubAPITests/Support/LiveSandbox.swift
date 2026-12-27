@@ -24,9 +24,15 @@ struct LiveSandbox {
     init?(environment: [String: String]) {
         let parts = (environment["STEWARD_SANDBOX_REPOSITORY"] ?? "")
             .split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty,
-              let pullRequest = environment["STEWARD_SANDBOX_PULL_REQUEST"].flatMap({ Int($0) }), pullRequest > 0,
-              let token = environment["GITHUB_TOKEN"], !token.isEmpty else {
+        guard
+            parts.count == 2,
+            !parts[0].isEmpty,
+            !parts[1].isEmpty,
+            let pullRequest = environment["STEWARD_SANDBOX_PULL_REQUEST"].flatMap({ Int($0) }),
+            pullRequest > 0,
+            let token = environment["GITHUB_TOKEN"],
+            !token.isEmpty
+        else {
             return nil
         }
         owner = String(parts[0])

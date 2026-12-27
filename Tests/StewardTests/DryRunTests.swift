@@ -1,11 +1,11 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import OpenAPIRuntime
 import PullRequestHosting
-@testable import Steward
 import StewardVersion
 import Testing
+@testable import GitHubAPI
+@testable import Steward
 
 /// Dry runs, in-process, over `PullRequestFixture` checked out at its head.
 /// Every host they could make sends its requests to a transport that fails
@@ -17,9 +17,13 @@ struct DryRunTests {
         let fixture = try Self.checkedOutFixture()
         defer { fixture.remove() }
         let recording = RecordingConsole()
-        let status = await Runner.testing(["--base", "main"], environment: [:], directory: fixture.repository.path,
-                                          recording: recording)
-            .run(RunnerTests.rules)
+        let status = await Runner.testing(
+            ["--base", "main"],
+            environment: [:],
+            directory: fixture.repository.path,
+            recording: recording,
+        )
+        .run(RunnerTests.rules)
         let (output, log) = await recording.finishStreams()
         let short = String(fixture.head.prefix(7))
         #expect(status == .failures)
@@ -105,7 +109,7 @@ struct DryRunTests {
         let context = try await Self.context(["--base", "main"], in: checkout)
         let topLevel = try Subprocess.output(
             of: ["git", "-C", checkout.path, "rev-parse", "--show-toplevel"],
-            environment: TestRepository.environment
+            environment: TestRepository.environment,
         )
         #expect(context.run.workspace.hasSuffix("/checkout\n"))
         #expect(Data("\(context.run.workspace)\n".utf8) == topLevel)
@@ -128,13 +132,18 @@ struct DryRunTests {
     }
 
     @Test("--pull-request reads the pull request through pulls/get, with the token when there is one", arguments: [
-        "probe-token-77", nil,
+        "probe-token-77",
+        nil,
     ])
     func pullRequest(token: String?) async throws {
         let fixture = try Self.checkedOutFixture()
         defer { fixture.remove() }
         let transport = try PullRequestTransport(
-            owner: "marosoaie", repository: "swift-steward", number: 26, fixture: "swift-steward-26", token: token
+            owner: "marosoaie",
+            repository: "swift-steward",
+            number: 26,
+            fixture: "swift-steward-26",
+            token: token,
         )
         var environment = ["GITHUB_REPOSITORY": "marosoaie/swift-steward"]
         environment["GITHUB_TOKEN"] = token
@@ -144,7 +153,7 @@ struct DryRunTests {
             environment: environment,
             directory: fixture.repository.path,
             recording: recording,
-            transport: transport
+            transport: transport,
         ).run([Rule("Title") { context in [.message("\(context.pullRequest.number): \(context.pullRequest.title)")] }])
         let (output, log) = await recording.finishStreams()
         #expect(status == .clean)
@@ -165,9 +174,13 @@ struct DryRunTests {
         let fixture = try Self.checkedOutFixture()
         defer { fixture.remove() }
         let recording = RecordingConsole()
-        let status = await Runner.testing(arguments, environment: [:], directory: fixture.repository.path,
-                                          recording: recording)
-            .run(RunnerTests.rules)
+        let status = await Runner.testing(
+            arguments,
+            environment: [:],
+            directory: fixture.repository.path,
+            recording: recording,
+        )
+        .run(RunnerTests.rules)
         let (output, log) = await recording.finishStreams()
         #expect(status == .broken)
         #expect(output.isEmpty)
@@ -205,7 +218,7 @@ struct DryRunTests {
             _ = try? await Self.context(
                 ["--base", "main", "--pull-request", "26"],
                 environment: ["GITHUB_REPOSITORY": "marosoaie/swift-steward"],
-                in: fixture
+                in: fixture,
             )
         } matching: { issue in
             issue.comments.contains { $0.rawValue.contains("GET /repos/marosoaie/swift-steward/pulls/26 went out") }
@@ -221,7 +234,7 @@ struct DryRunTests {
                 ["--base", "main", "--pull-request", "404"],
                 environment: ["GITHUB_REPOSITORY": "marosoaie/swift-steward"],
                 in: fixture,
-                transport: NotFoundTransport()
+                transport: NotFoundTransport(),
             )
         }
         guard case .unreadablePullRequest(404, _) = error else {
@@ -241,7 +254,7 @@ struct DryRunTests {
         _ arguments: [String],
         environment: [String: String] = [:],
         in fixture: PullRequestFixture,
-        transport: any ClientTransport = ForbiddenTransport()
+        transport: any ClientTransport = ForbiddenTransport(),
     ) async throws -> Context {
         try await context(arguments, environment: environment, in: fixture.repository.url, transport: transport)
     }
@@ -252,20 +265,20 @@ struct DryRunTests {
         _ arguments: [String],
         environment: [String: String] = [:],
         in directory: URL,
-        transport: any ClientTransport = ForbiddenTransport()
+        transport: any ClientTransport = ForbiddenTransport(),
     ) async throws -> Context {
         let runner = Runner.testing(
             arguments,
             environment: environment,
             directory: directory.path,
             recording: RecordingConsole(),
-            transport: transport
+            transport: transport,
         )
         return try await Context.dryRun(
             options: Options(arguments: arguments),
             environment: runner.environment,
             directory: runner.currentDirectory,
-            makeHost: runner.makeHost
+            makeHost: runner.makeHost,
         )
     }
 }

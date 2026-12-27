@@ -45,10 +45,10 @@ struct RecordedResponse {
                 headerFields: HTTPFields(
                     response.headerFields
                         .filter { Self.keptHeaders.contains($0.name) }
-                        .sorted { $0.name.canonicalName < $1.name.canonicalName }
-                )
+                        .sorted { $0.name.canonicalName < $1.name.canonicalName },
+                ),
             ),
-            body: body
+            body: body,
         )
     }
 
@@ -66,13 +66,18 @@ struct RecordedResponse {
         }
         let lines = String(decoding: data[..<blankLine.lowerBound], as: UTF8.self)
             .split(separator: "\n", omittingEmptySubsequences: false)
-        guard let statusLine = lines.first, statusLine.hasPrefix("HTTP "),
-              let code = Int(statusLine.dropFirst("HTTP ".count)) else {
+        guard
+            let statusLine = lines.first,
+            statusLine.hasPrefix("HTTP "),
+            let code = Int(statusLine.dropFirst("HTTP ".count))
+        else {
             throw FormatError(fixture: url.lastPathComponent, problem: "the first line isn't `HTTP <status>`")
         }
         let fields = lines.dropFirst().compactMap { line -> HTTPField? in
-            guard let colon = line.firstIndex(of: ":"),
-                  let name = HTTPField.Name(String(line[..<colon])) else {
+            guard
+                let colon = line.firstIndex(of: ":"),
+                let name = HTTPField.Name(String(line[..<colon]))
+            else {
                 return nil
             }
             return HTTPField(name: name, value: line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))

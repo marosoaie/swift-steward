@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 extension RunnerReviewCommentTests {
     static let here = Finding.warning("Here", at: Location(path: "a.swift", line: 10))
@@ -32,7 +32,9 @@ extension RunnerReviewCommentTests {
 
         let changed = Finding.warning("Changed", at: Location(path: "a.swift", line: 10))
         let edited = try await RunnerTests.run(
-            [Rule("Inline") { _ in [changed] }.postingReviewComments()], on: fixture, github: github
+            [Rule("Inline") { _ in [changed] }.postingReviewComments()],
+            on: fixture,
+            github: github,
         )
         #expect(edited.log.contains("Review comments: edited 1."))
         #expect(Self.annotations(of: changed, in: edited.log) == 0)
@@ -45,21 +47,28 @@ extension RunnerReviewCommentTests {
         let github = FakeGitHub(head: fixture.head)
         let findings = (1...26).map { Finding.warning("Finding \($0)", at: Location(path: "a.swift", line: 10)) }
         let outcome = try await RunnerTests.run(
-            [Rule("Many") { _ in findings }.postingReviewComments()], on: fixture, github: github
+            [Rule("Many") { _ in findings }.postingReviewComments()],
+            on: fixture,
+            github: github,
         )
         #expect(await github.reviewComments.count == 25)
         #expect(findings.map { Self.annotations(of: $0, in: outcome.log) } == Array(repeating: 0, count: 25) + [1])
     }
 
-    @Test("a finding whose review GitHub refuses, for its line or its token, keeps its annotation",
-          arguments: [422, 403])
+    @Test(
+        "a finding whose review GitHub refuses, for its line or its token, keeps its annotation",
+        arguments: [422, 403],
+    )
     func refusedAnnotated(status: Int) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
         let github = FakeGitHub(head: fixture.head)
-        await github.fail("pulls/create-review", with: status == 403
-            ? .status(403, message: "Resource not accessible by integration")
-            : .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]))
+        await github.fail(
+            "pulls/create-review",
+            with: status == 403
+                ? .status(403, message: "Resource not accessible by integration")
+                : .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]),
+        )
         let outcome = try await RunnerTests.run(Self.inline, on: fixture, github: github)
         #expect(await github.reviewComments.isEmpty)
         #expect(Self.annotations(of: Self.here, in: outcome.log) == 1)

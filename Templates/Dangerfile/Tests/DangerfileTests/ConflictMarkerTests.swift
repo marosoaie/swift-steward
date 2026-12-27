@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 @Suite("Conflict markers")
 struct ConflictMarkerTests {
@@ -41,7 +41,7 @@ struct ConflictMarkerTests {
 
     @Test(
         "a line that isn't a marker passes",
-        arguments: [#"let marker = "<<<<<<< HEAD""#, "<<<<<<<<<< arrows", ">>>>>>>>"]
+        arguments: [#"let marker = "<<<<<<< HEAD""#, "<<<<<<<<<< arrows", ">>>>>>>>"],
     )
     func notMarker(line: String) async throws {
         let context = try Context.fixture(diff: """

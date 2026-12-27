@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Which findings ask for a review comment: their own opt-in and their
 /// rule's, and how the report carries it.
@@ -14,7 +14,10 @@ struct ReviewCommentOptInTests {
         #expect(!warning.postsReviewComment)
         #expect(warning.postingReviewComment().postsReviewComment)
         #expect(warning.postingReviewComment() == Finding(
-            kind: .warning, text: "w", location: Self.location, postsReviewComment: true
+            kind: .warning,
+            text: "w",
+            location: Self.location,
+            postsReviewComment: true,
         ))
         #expect(warning.postingReviewComment().postingReviewComment() == warning.postingReviewComment())
         var optedOut = warning.postingReviewComment()
@@ -38,7 +41,7 @@ struct ReviewCommentOptInTests {
         #expect(!unmarked.postsReviewComment)
         let declined = try JSONDecoder().decode(
             Finding.self,
-            from: Data(#"{"kind":"message","review_comment":false,"text":"m"}"#.utf8)
+            from: Data(#"{"kind":"message","review_comment":false,"text":"m"}"#.utf8),
         )
         #expect(declined == unmarked)
         #expect(String(decoding: try encoder.encode(declined), as: UTF8.self) == #"{"kind":"message","text":"m"}"#)
@@ -56,7 +59,7 @@ struct ReviewCommentOptInTests {
         let recording = RecordingConsole()
         let findings = try await [plain, opted].findings(
             in: .stub(),
-            log: Log(mode: .dryRun, console: recording.console)
+            log: Log(mode: .dryRun, console: recording.console),
         )
         #expect(findings.map(\.postsReviewComment) == [true, false, true, true])
         _ = await recording.finish()

@@ -1,8 +1,8 @@
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Steward's rule, held to `steward filter` on the real swift-argument-parser
 /// logs and the 1.0.0 → 1.5.0 diff: built at the head, the rule must find
@@ -13,7 +13,7 @@ import Testing
 @Suite(
     "Steward's diagnostics rule against steward filter",
     .timeLimit(.minutes(10)),
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct DiagnosticsRuleOracleTests {
     private static let logs: [String: String] = [
@@ -26,13 +26,22 @@ struct DiagnosticsRuleOracleTests {
     @Test(
         "the rule finds what filter prints, on each kind of report",
         arguments: ["xcodebuild", "swiftlint", "swiftformat", "sonar"],
-        ["/ci/swift-argument-parser", "/elsewhere"]
+        ["/ci/swift-argument-parser", "/elsewhere"],
     )
     func matchesFilter(tool: String, workspace: String) async throws {
         let diff = try await RealWorldFixtureStore.localDiffURL(for: .swiftArgumentParser)
         let log = try Self.log(for: tool)
         let output = try CommandLineTool.run(arguments: [
-            "filter", log, "--diff", diff.path, "--tool", tool, "--format", "json", "--repo-root", workspace,
+            "filter",
+            log,
+            "--diff",
+            diff.path,
+            "--tool",
+            tool,
+            "--format",
+            "json",
+            "--repo-root",
+            workspace,
         ])
         let matched = try JSONDecoder().decode([MatchedDiagnostic].self, from: output)
 
@@ -51,7 +60,7 @@ struct DiagnosticsRuleOracleTests {
     @Test(
         "failing on a severity, the rule fails exactly when filter --fail-on does, on the diagnostics at or above it",
         arguments: ["xcodebuild", "swiftlint", "swiftformat", "sonar"],
-        [DiagnosticSeverity.note, .warning, .error]
+        [DiagnosticSeverity.note, .warning, .error],
     )
     func failsOn(tool: String, severity: DiagnosticSeverity) async throws {
         let diff = try await RealWorldFixtureStore.localDiffURL(for: .swiftArgumentParser)
@@ -65,10 +74,20 @@ struct DiagnosticsRuleOracleTests {
         // `run` throws unless filter exits as the rule's failures say it should.
         let output = try CommandLineTool.run(
             arguments: [
-                "filter", log, "--diff", diff.path, "--tool", tool, "--format", "json", "--repo-root", workspace,
-                "--fail-on", "\(severity)",
+                "filter",
+                log,
+                "--diff",
+                diff.path,
+                "--tool",
+                tool,
+                "--format",
+                "json",
+                "--repo-root",
+                workspace,
+                "--fail-on",
+                "\(severity)",
             ],
-            exitCode: failures.isEmpty ? 0 : 1
+            exitCode: failures.isEmpty ? 0 : 1,
         )
         let matched = try JSONDecoder().decode([MatchedDiagnostic].self, from: output)
         #expect(failures.map(\.location) == matched
@@ -78,7 +97,7 @@ struct DiagnosticsRuleOracleTests {
 
     @Test(
         "the lines the rule matches against are the ones filter reads from the same real diff",
-        arguments: [RealWorldFixture.swiftArgumentParser, .redis]
+        arguments: [RealWorldFixture.swiftArgumentParser, .redis],
     )
     func changedLineNumbers(fixture: RealWorldFixture) async throws {
         let bytes = [UInt8](try Data(contentsOf: try await RealWorldFixtureStore.localDiffURL(for: fixture)))
@@ -128,13 +147,13 @@ struct DiagnosticsRuleOracleTests {
                 additions: 0,
                 deletions: 0,
                 changedFiles: 0,
-                commits: 0
+                commits: 0,
             ),
             git: GitChanges(
                 diff: Diff(diff: [UInt8](try Data(contentsOf: diff))),
                 commits: [],
                 mergeBase: base,
-                head: head
+                head: head,
             ),
             run: Run(
                 mode: .dryRun,
@@ -142,9 +161,9 @@ struct DiagnosticsRuleOracleTests {
                 builtCommit: head,
                 lineMap: .identity,
                 apiURL: try #require(URL(string: "https://api.github.com")),
-                serverURL: try #require(URL(string: "https://github.com"))
+                serverURL: try #require(URL(string: "https://github.com")),
             ),
-            localRepository: GitRepository(git: Git(directory: workspace))
+            localRepository: GitRepository(git: Git(directory: workspace)),
         )
     }
 }

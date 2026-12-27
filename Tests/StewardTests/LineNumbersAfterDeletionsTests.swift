@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// `GitChanges.lineNumbersAfterDeletions` and `ChangedFile.lineNumbersAfterDeletions`:
 /// the head line that stands where each run of deleted lines was.
@@ -44,13 +44,15 @@ struct LineNumbersAfterDeletionsTests {
 
     @Test("a run of deleted lines gives the head line that now stands where it was", arguments: Change.allCases)
     func runs(change: Change) throws {
-        let git = try Context.fixture(diff: """
-            diff --git a/A.swift b/A.swift
-            index 1111111..2222222 100644
-            --- a/A.swift
-            +++ b/A.swift
-            \(change.hunks)
-            """).git
+        let git = try Context.fixture(
+            diff: """
+                diff --git a/A.swift b/A.swift
+                index 1111111..2222222 100644
+                --- a/A.swift
+                +++ b/A.swift
+                \(change.hunks)
+                """,
+        ).git
         #expect(git.lineNumbersAfterDeletions.files["A.swift"]?.allLineNumbers == change.expected)
         #expect(git.lineNumbersAfterDeletions(in: "A.swift").allLineNumbers == change.expected)
         #expect(git.lineNumbersAfterDeletions(in: "B.swift").isEmpty)
@@ -58,36 +60,38 @@ struct LineNumbersAfterDeletionsTests {
 
     @Test("a created, deleted or only renamed file gives no line, and changedLineNumbers doesn't count a deletion")
     func noLines() throws {
-        let git = try Context.fixture(diff: """
-            diff --git a/New.swift b/New.swift
-            new file mode 100644
-            index 0000000..1111111
-            --- /dev/null
-            +++ b/New.swift
-            @@ -0,0 +1 @@
-            +a
-            diff --git a/Gone.swift b/Gone.swift
-            deleted file mode 100644
-            index 2222222..0000000
-            --- a/Gone.swift
-            +++ /dev/null
-            @@ -1,2 +0,0 @@
-            -a
-            -b
-            diff --git a/Old.swift b/Moved.swift
-            similarity index 100%
-            rename from Old.swift
-            rename to Moved.swift
-            diff --git a/A.swift b/A.swift
-            index 3333333..4444444 100644
-            --- a/A.swift
-            +++ b/A.swift
-            @@ -1,3 +1,2 @@
-             a
-            -b
-             c
+        let git = try Context.fixture(
+            diff: """
+                diff --git a/New.swift b/New.swift
+                new file mode 100644
+                index 0000000..1111111
+                --- /dev/null
+                +++ b/New.swift
+                @@ -0,0 +1 @@
+                +a
+                diff --git a/Gone.swift b/Gone.swift
+                deleted file mode 100644
+                index 2222222..0000000
+                --- a/Gone.swift
+                +++ /dev/null
+                @@ -1,2 +0,0 @@
+                -a
+                -b
+                diff --git a/Old.swift b/Moved.swift
+                similarity index 100%
+                rename from Old.swift
+                rename to Moved.swift
+                diff --git a/A.swift b/A.swift
+                index 3333333..4444444 100644
+                --- a/A.swift
+                +++ b/A.swift
+                @@ -1,3 +1,2 @@
+                 a
+                -b
+                 c
 
-            """).git
+                """,
+        ).git
         #expect(git.lineNumbersAfterDeletions == ChangedLineNumbers(files: ["A.swift": LineRangeSet([2...2])]))
         #expect(git.lineNumbersAfterDeletions(in: "Gone.swift").isEmpty)
         #expect(git.changedLineNumbers == ChangedLineNumbers(files: ["New.swift": LineRangeSet([1...1])]))
@@ -95,37 +99,39 @@ struct LineNumbersAfterDeletionsTests {
 
     @Test("a renamed file's lines are under its new path, and two entries for one path give both entries' lines")
     func renamedAndRepeated() throws {
-        let git = try Context.fixture(diff: """
-            diff --git a/Old.swift b/New.swift
-            similarity index 75%
-            rename from Old.swift
-            rename to New.swift
-            index 1111111..2222222 100644
-            --- a/Old.swift
-            +++ b/New.swift
-            @@ -1,4 +1,3 @@
-             a
-            -b
-             c
-             d
-            diff --git a/A.swift b/A.swift
-            index 3333333..4444444 100644
-            --- a/A.swift
-            +++ b/A.swift
-            @@ -1,3 +1,2 @@
-             a
-            -b
-             c
-            diff --git a/A.swift b/A.swift
-            index 4444444..5555555 100644
-            --- a/A.swift
-            +++ b/A.swift
-            @@ -4,3 +4,2 @@
-             d
-            -e
-             f
+        let git = try Context.fixture(
+            diff: """
+                diff --git a/Old.swift b/New.swift
+                similarity index 75%
+                rename from Old.swift
+                rename to New.swift
+                index 1111111..2222222 100644
+                --- a/Old.swift
+                +++ b/New.swift
+                @@ -1,4 +1,3 @@
+                 a
+                -b
+                 c
+                 d
+                diff --git a/A.swift b/A.swift
+                index 3333333..4444444 100644
+                --- a/A.swift
+                +++ b/A.swift
+                @@ -1,3 +1,2 @@
+                 a
+                -b
+                 c
+                diff --git a/A.swift b/A.swift
+                index 4444444..5555555 100644
+                --- a/A.swift
+                +++ b/A.swift
+                @@ -4,3 +4,2 @@
+                 d
+                -e
+                 f
 
-            """).git
+                """,
+        ).git
         #expect(git.lineNumbersAfterDeletions == ChangedLineNumbers(files: [
             "New.swift": LineRangeSet([2...2]),
             "A.swift": LineRangeSet([2...2, 5...5]),
@@ -198,8 +204,9 @@ struct LineNumbersAfterDeletionsTests {
     static func functionSpans(in contents: [UInt8]) -> [(name: String, lineRange: ClosedRange<Int>)] {
         let lines = String(decoding: contents, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
         return lines.indices.compactMap { index in
-            guard lines[index].hasPrefix("func "),
-                  let end = lines[index...].firstIndex(of: "}")
+            guard
+                lines[index].hasPrefix("func "),
+                let end = lines[index...].firstIndex(of: "}")
             else { return nil }
             let name = lines[index].dropFirst(5).prefix { $0 != "(" }
             return (String(name), (index + 1)...(end + 1))

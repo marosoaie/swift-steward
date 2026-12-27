@@ -14,6 +14,6 @@ struct StewardCommand: ParsableCommand {
             Pass '-' as any file argument to read that input from stdin.
             """,
         version: Release.version,
-        subcommands: [Changes.self, Filter.self]
+        subcommands: [Changes.self, Filter.self],
     )
 }

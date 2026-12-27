@@ -1,7 +1,7 @@
-@testable import DangerfileFixture
 import Foundation
-@testable import Steward
 import Testing
+@testable import DangerfileFixture
+@testable import Steward
 
 /// Whole CI runs that post the summary comment, in-process, over
 /// `PullRequestFixture` and `FakeGitHub`.
@@ -91,7 +91,7 @@ struct RunnerPostingTests {
             Self.failing,
             ["--fail-on-post-error"],
             on: fixture,
-            environment: environment
+            environment: environment,
         )
         #expect(outcome.status == .failures)
         #expect(outcome.requests.isEmpty)
@@ -110,8 +110,11 @@ struct RunnerPostingTests {
         case noToken, forbidden, unnamedRepository
     }
 
-    @Test("a summary that can't be posted warns, and fails the run only with --fail-on-post-error",
-          arguments: Breakage.allCases, [false, true])
+    @Test(
+        "a summary that can't be posted warns, and fails the run only with --fail-on-post-error",
+        arguments: Breakage.allCases,
+        [false, true],
+    )
     func unposted(breakage: Breakage, failsOnPostError: Bool) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
@@ -131,7 +134,7 @@ struct RunnerPostingTests {
             on: fixture,
             environment: environment,
             token: breakage == .noToken ? nil : FakeGitHub.token,
-            github: github
+            github: github,
         )
         #expect(outcome.status == (failsOnPostError ? .broken : .clean))
         #expect(outcome.comments.isEmpty)
@@ -148,8 +151,10 @@ struct RunnerPostingTests {
         #expect(outcome.jobSummary?.contains("| :book: | Thanks! |") == true)
     }
 
-    @Test("a failing run whose summary can't be posted exits 1, or 2 with --fail-on-post-error",
-          arguments: [false, true])
+    @Test(
+        "a failing run whose summary can't be posted exits 1, or 2 with --fail-on-post-error",
+        arguments: [false, true],
+    )
     func unpostedFailures(failsOnPostError: Bool) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
@@ -157,7 +162,7 @@ struct RunnerPostingTests {
             Self.failing,
             failsOnPostError ? ["--fail-on-post-error"] : [],
             on: fixture,
-            token: ""
+            token: "",
         )
         #expect(outcome.status == (failsOnPostError ? .broken : .failures))
         #expect(outcome.log.contains("::warning title=Steward::GITHUB_TOKEN isn't set"))
@@ -172,7 +177,7 @@ struct RunnerPostingTests {
             Self.failing,
             ["--fail-on-post-error"],
             on: fixture,
-            github: FakeGitHub(head: newer)
+            github: FakeGitHub(head: newer),
         )
         #expect(outcome.status == .failures)
         #expect(outcome.requests == [Self.list, Self.read])
@@ -191,19 +196,21 @@ struct RunnerPostingTests {
             Self.passing,
             ["--summary-author", "marosoaie"],
             on: fixture,
-            github: github
+            github: github,
         )
         #expect(outcome.requests.suffix(2) == [
-            "PATCH /repos/marosoaie/swift-steward/issues/comments/\(own)", Self.listReviewComments,
+            "PATCH /repos/marosoaie/swift-steward/issues/comments/\(own)",
+            Self.listReviewComments,
         ])
         #expect(outcome.comments.map(\.body) == [
-            Self.marker + "The workflow token's", Self.marker + (outcome.jobSummary ?? ""),
+            Self.marker + "The workflow token's",
+            Self.marker + (outcome.jobSummary ?? ""),
         ])
     }
 
     @Test(
         "a summary comment GitHub says another account posted warns to set --summary-author, at every run",
-        arguments: [false, true]
+        arguments: [false, true],
     )
     func otherSummaryAuthor(failsOnPostError: Bool) async throws {
         let fixture = try PullRequestFixture()
@@ -249,7 +256,7 @@ struct RunnerPostingTests {
             Self.passing,
             on: fixture,
             github: github,
-            sleep: { _ in throw CancellationError() }
+            sleep: { _ in throw CancellationError() },
         )
         #expect(outcome.status == .broken)
         #expect(outcome.comments.isEmpty)
@@ -267,7 +274,7 @@ struct RunnerPostingTests {
             environment: ["GITHUB_REPOSITORY": "marosoaie/swift-steward", "GITHUB_TOKEN": FakeGitHub.token],
             directory: fixture.repository.path,
             recording: recording,
-            transport: github
+            transport: github,
         ).run(Self.failing)
         let (output, log) = await recording.finishStreams()
         #expect(status == .failures)

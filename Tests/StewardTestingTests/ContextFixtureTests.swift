@@ -52,7 +52,7 @@ struct ContextFixtureTests {
             sha: pullRequest.head.commit,
             parents: [pullRequest.base.commit],
             subject: "Fix the build",
-            body: "Details."
+            body: "Details.",
         )])
     }
 
@@ -71,7 +71,7 @@ struct ContextFixtureTests {
     func takesCommitsFromThePullRequest() throws {
         let pullRequest = PullRequest.fixture(
             base: .init(name: "release", commit: String(repeating: "a", count: 40), repository: "o/r"),
-            head: .init(name: "fix", commit: String(repeating: "b", count: 40), repository: "o/r")
+            head: .init(name: "fix", commit: String(repeating: "b", count: 40), repository: "o/r"),
         )
         let context = try Context.fixture(diff: SampleDiff.mixed, pullRequest: pullRequest)
         #expect(context.git.mergeBase == String(repeating: "a", count: 40))
@@ -130,8 +130,9 @@ struct ContextFixtureTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// Reads every file as the path, commit, and limit it was asked for.
-private struct EchoingFiles: LocalRepository {
+private struct EchoingFiles: LocalRepository { // swiftlint:disable:this one_declaration_per_file
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {
         .bytes(Array("\(path) \(commit) \(limit)".utf8))
     }

@@ -14,7 +14,7 @@ struct CapturingTransport: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         throw Sent(request: request)
     }

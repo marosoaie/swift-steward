@@ -52,14 +52,18 @@ public struct SonarReportParser: LogParsing, Sendable {
         defer { buffer.removeAll(keepingCapacity: false) }
         let data = Data(buffer)
         let decoder = JSONDecoder()
-        guard let issues = (try? decoder.decode(Response.self, from: data).issues)
-            ?? (try? decoder.decode([Issue].self, from: data)) else {
+        guard
+            let issues = (try? decoder.decode(Response.self, from: data).issues)
+            ?? (try? decoder.decode([Issue].self, from: data))
+        else {
             return .failure(.malformedSonar)
         }
         var seen = Set<Diagnostic>()
-        let diagnostics = issues
-            .flatMap(\.diagnostics)
-            .filter { seen.insert($0).inserted }
+        var diagnostics: [Diagnostic] = []
+        // Preserve first-seen order while tracking duplicates.
+        for diagnostic in issues.lazy.flatMap(\.diagnostics) where seen.insert(diagnostic).inserted {
+            diagnostics.append(diagnostic)
+        }
         return .success(diagnostics)
     }
 
@@ -96,7 +100,7 @@ public struct SonarReportParser: LogParsing, Sendable {
                     column: column,
                     severity: mappedSeverity,
                     message: message ?? rule ?? "SonarQube issue",
-                    rule: rule
+                    rule: rule,
                 )
             }
         }

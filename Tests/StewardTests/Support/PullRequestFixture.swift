@@ -50,7 +50,7 @@ struct PullRequestFixture {
         // working tree again.
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755],
-            ofItemAtPath: repository.url.appendingPathComponent("run.sh").path
+            ofItemAtPath: repository.url.appendingPathComponent("run.sh").path,
         )
         let second = try repository.commit("Make run.sh executable", at: Self.time + 200)
         commits = [first, second]

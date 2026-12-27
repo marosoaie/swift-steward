@@ -26,7 +26,7 @@ struct Changes: ParsableCommand {
 
             Example:
               git diff origin/main...HEAD | steward changes -
-            """
+            """,
     )
 
     enum OutputFormat: String, CaseIterable, ExpressibleByArgument {
@@ -54,18 +54,20 @@ struct Changes: ParsableCommand {
                 return FileEntry(
                     path: path,
                     lineCount: ranges.reduce(0) { $0 + $1.count },
-                    ranges: ranges.map { RangeEntry(start: $0.lowerBound, end: $0.upperBound) }
+                    ranges: ranges.map { RangeEntry(start: $0.lowerBound, end: $0.upperBound) },
                 )
             }
             print(try JSON.encode(entries))
         case .text:
-            // Nested forEach (not flatMap) so a kernel-sized result streams
+            // Nested loops so a kernel-sized result streams
             // through the buffer instead of materializing millions of lines.
             var output = BufferedStandardOutput()
-            changes.sortedPaths.forEach { path in
+            for path in changes.sortedPaths {
                 let shown = readable(path)
-                changes.ranges(in: path).forEach { range in
-                    range.forEach { output.writeLine("\(shown):\($0)") }
+                for range in changes.ranges(in: path) {
+                    for line in range {
+                        output.writeLine("\(shown):\(line)")
+                    }
                 }
             }
             output.flush()
@@ -73,12 +75,14 @@ struct Changes: ParsableCommand {
     }
 }
 
-private struct RangeEntry: Encodable {
+// Private helpers must remain with their consumers.
+private struct RangeEntry: Encodable { // swiftlint:disable:this one_declaration_per_file
     var start: Int
     var end: Int
 }
 
-private struct FileEntry: Encodable {
+// Private helpers must remain with their consumers.
+private struct FileEntry: Encodable { // swiftlint:disable:this one_declaration_per_file
     var path: String
     var lineCount: Int
     var ranges: [RangeEntry]

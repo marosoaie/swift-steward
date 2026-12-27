@@ -57,7 +57,7 @@ extension Rule {
         excluding excluded: PathPattern? = nil,
         limit: Int = FileContents.defaultLimit,
         reportingSkipsAs skipKind: Finding.Kind = .warning,
-        _ check: @escaping @Sendable (ChangedFile) async throws -> [Finding]
+        _ check: @escaping @Sendable (ChangedFile) async throws -> [Finding],
     ) -> Rule {
         changedFiles(name, in: pattern, excluding: excluded, limit: limit, reportingSkipsAs: skipKind) { file, _ in
             try await check(file)
@@ -95,7 +95,7 @@ extension Rule {
         excluding excluded: PathPattern? = nil,
         limit: Int = FileContents.defaultLimit,
         reportingSkipsAs skipKind: Finding.Kind = .warning,
-        _ check: @escaping @Sendable (ChangedFile, Log) async throws -> [Finding]
+        _ check: @escaping @Sendable (ChangedFile, Log) async throws -> [Finding],
     ) -> Rule {
         Rule(name) { context, log in
             let matcher = try PathMatcher(pattern)
@@ -118,7 +118,7 @@ extension Rule {
                 let read = paths.isEmpty ? [] : try await context.localRepository.contents(
                     ofFilesAt: paths,
                     in: context.git.head,
-                    limit: limit
+                    limit: limit,
                 )
                 // A reader of a test's own may answer for fewer paths, or more.
                 guard read.count == paths.count else {
@@ -142,8 +142,9 @@ extension Rule {
                         contents: bytes,
                         changedLineNumbers: changedLineNumbers(entry.file, bytes, binaryByContent.contains(entry.path)),
                         lineNumbersAfterDeletions: GitChanges.lineNumbersAfterDeletions(
-                            of: entry.file, into: LineRangeSet()
-                        )
+                            of: entry.file,
+                            into: LineRangeSet(),
+                        ),
                     )
                     findings += try await check(changed, log)
                 }
@@ -157,7 +158,7 @@ extension Rule {
     private static func changedLineNumbers(
         _ file: DiffFile,
         _ contents: [UInt8],
-        _ binaryByContent: Bool
+        _ binaryByContent: Bool,
     ) -> LineRangeSet {
         binaryByContent ? everyLine(ofText: contents) : GitChanges.addedLineNumbers(of: file, into: LineRangeSet())
     }
@@ -196,7 +197,7 @@ extension Rule {
         for contents: FileContents,
         of entry: (file: DiffFile, path: String),
         limit: Int,
-        skips: Skips
+        skips: Skips,
     ) -> Finding? {
         let path = entry.path
         let reason: String
@@ -207,7 +208,7 @@ extension Rule {
                 path,
                 "\(size) bytes, over the limit of \(limit)",
                 at: Location(path: path),
-                isOverLimit: true
+                isOverLimit: true,
             )
         case .notRegularFile where entry.file.header.newMode == nil:
             // A link or a submodule git only renames: it writes no mode.
@@ -222,8 +223,10 @@ extension Rule {
     /// The path to read `file` by: its head path, when it's a regular file
     /// whose name is UTF-8.
     private static func path(toRead file: DiffFile) -> String? {
-        guard file.header.newMode != .symlink, file.header.newMode != .gitlink,
-              let path = file.header.newPath
+        guard
+            file.header.newMode != .symlink,
+            file.header.newMode != .gitlink,
+            let path = file.header.newPath
         else { return nil }
         return String(validating: path.bytes, as: UTF8.self)
     }

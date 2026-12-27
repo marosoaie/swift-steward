@@ -22,7 +22,7 @@ enum ChangedLineDiagnostics {
         for sources: [DiagnosticSource],
         failingOn threshold: DiagnosticSeverity,
         in context: Context,
-        log: Log
+        log: Log,
     ) async throws -> [Finding] {
         let lineMaps = await lineMaps(for: sources, in: context)
         // Files kept whole are changed files too, with lines or not.
@@ -41,7 +41,7 @@ enum ChangedLineDiagnostics {
                 in: context,
                 changed: changed,
                 lineMaps: lineMaps,
-                log: log
+                log: log,
             )
             switch result {
             case .success(let matches):
@@ -84,7 +84,7 @@ enum ChangedLineDiagnostics {
         in context: Context,
         changed: ChangedFiles,
         lineMaps: [String: Result<BuiltLineMap, LineMapError>],
-        log: Log
+        log: Log,
     ) async -> Result<Matches, UnreadableSource> {
         let lineMap: LineMap
         let resolved = source.builtCommit.flatMap { lineMaps[$0] }
@@ -98,12 +98,12 @@ enum ChangedLineDiagnostics {
             diagnostics = try await source.diagnostics(relativeTo: context.run.workspace)
         } catch let error as ReportError {
             return .failure(UnreadableSource(
-                text: "\(Markdown.codeSpan(source.path)): \(Markdown.escaped(error.description))"
+                text: "\(Markdown.codeSpan(source.path)): \(Markdown.escaped(error.description))",
             ))
         } catch {
             let reason = Markdown.escaped(String(errorDescription: error))
             return .failure(UnreadableSource(
-                text: "Couldn't read the \(source.kind) \(Markdown.codeSpan(source.path)): \(reason)"
+                text: "Couldn't read the \(source.kind) \(Markdown.codeSpan(source.path)): \(reason)",
             ))
         }
         var matches = matched(
@@ -113,7 +113,7 @@ enum ChangedLineDiagnostics {
             workspace: context.run.workspace,
             wholeFiles: changed.wholeFiles(counting: source.tool.lineBreaks),
             lineBroken: changed.lineBroken(counting: source.tool.lineBreaks),
-            links: context.git.changedLinks
+            links: context.git.changedLinks,
         )
         log.write("""
             \(source.kind) \(source.path): \(count(diagnostics.count, "diagnostic")), \
@@ -130,7 +130,7 @@ enum ChangedLineDiagnostics {
             diagnostics,
             under: submodules,
             repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace),
-            inCheckout: { places[$0] ?? .absent }
+            inCheckout: { places[$0] ?? .absent },
         )
         .mapValues(Set.init)
         return .success(matches)
@@ -194,7 +194,7 @@ enum ChangedLineDiagnostics {
     /// context's reader.
     private static func lineMaps(
         for sources: [DiagnosticSource],
-        in context: Context
+        in context: Context,
     ) async -> [String: Result<BuiltLineMap, LineMapError>] {
         var maps: [String: Result<BuiltLineMap, LineMapError>] = [:]
         // Imperative: each map awaits the reader, which `reduce` can't.
@@ -212,7 +212,7 @@ enum ChangedLineDiagnostics {
             let map = try await repository.lineMap(
                 from: built,
                 to: context.git.head,
-                attributesFrom: context.git.mergeBase
+                attributesFrom: context.git.mergeBase,
             )
             return .success((built, map))
         } catch {

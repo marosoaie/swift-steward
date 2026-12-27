@@ -38,7 +38,7 @@ public struct Report: Sendable, Hashable, Codable {
         pullRequestNumber: Int,
         headCommit: String,
         findings: [Finding],
-        generator: String
+        generator: String,
     ) {
         self.schemaVersion = schemaVersion
         self.repository = repository
@@ -64,7 +64,7 @@ public struct Report: Sendable, Hashable, Codable {
                 in: container,
                 debugDescription: """
                     schema version \(version) isn't one this Steward reads (1 to \(Self.currentSchemaVersion))
-                    """
+                    """,
             )
         }
         self.init(
@@ -73,7 +73,7 @@ public struct Report: Sendable, Hashable, Codable {
             pullRequestNumber: try container.decode(Int.self, forKey: .pullRequestNumber),
             headCommit: try container.decode(String.self, forKey: .headCommit),
             findings: try container.decode([Finding].self, forKey: .findings),
-            generator: try container.decode(String.self, forKey: .generator)
+            generator: try container.decode(String.self, forKey: .generator),
         )
     }
 

@@ -9,7 +9,12 @@ extension Context {
     /// `stacked`, which GitHub sends when a pull request joins a stack, as
     /// on `synchronize`.
     static let supportedActions: Set<String> = [
-        "opened", "synchronize", "reopened", "edited", "ready_for_review", "stacked",
+        "opened",
+        "synchronize",
+        "reopened",
+        "edited",
+        "ready_for_review",
+        "stacked",
     ]
 
     /// Builds the context of a GitHub Actions run from its environment:
@@ -50,9 +55,9 @@ extension Context {
                 builtCommit: built,
                 lineMap: try await LineMap(built: built, head: head, attributesFrom: changes.mergeBase, git: git),
                 apiURL: apiURL,
-                serverURL: serverURL
+                serverURL: serverURL,
             ),
-            localRepository: GitRepository(git: git)
+            localRepository: GitRepository(git: git),
         )
     }
 

@@ -22,8 +22,11 @@ struct SandboxOnlyMiddleware: ClientMiddleware {
 
     func allows(method: HTTPRequest.Method, path: String, baseURL: URL) -> Bool {
         let repositoryPath = "/repos/\(owner)/\(repository)/"
-        guard baseURL.absoluteString == "https://api.github.com", path.hasPrefix(repositoryPath),
-              !path.contains("..") else {
+        guard
+            baseURL.absoluteString == "https://api.github.com",
+            path.hasPrefix(repositoryPath),
+            !path.contains("..")
+        else {
             return false
         }
         let rest = path.dropFirst(repositoryPath.count)
@@ -48,7 +51,7 @@ struct SandboxOnlyMiddleware: ClientMiddleware {
         body: HTTPBody?,
         baseURL: URL,
         operationID: String,
-        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?),
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let path = String((request.path ?? "").prefix { $0 != "?" })
         guard allows(method: request.method, path: path, baseURL: baseURL) else {

@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// How a CI run's summary fits in the job summary and the comment, and
 /// where each sends readers when it's cut short.
@@ -26,8 +26,10 @@ struct RunnerJobSummaryTests {
         #expect(body.contains("more findings. Everything is in the job summary of [the workflow run](\(Self.runURL))."))
     }
 
-    @Test("a summary too long for what's left of the job summary is cut to fit, both pointing at the report or log",
-          arguments: [false, true])
+    @Test(
+        "a summary too long for what's left of the job summary is cut to fit, both pointing at the report or log",
+        arguments: [false, true],
+    )
     func longJobSummary(writesReport: Bool) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
@@ -36,7 +38,7 @@ struct RunnerJobSummaryTests {
             Self.warnings(5_000),
             writesReport ? ["--report", "report.json"] : [],
             on: fixture,
-            jobSummary: earlier
+            jobSummary: earlier,
         )
         let summary = try #require(outcome.jobSummary)
         #expect(summary.utf8.count <= 1 << 20)

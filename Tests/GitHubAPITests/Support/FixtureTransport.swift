@@ -13,7 +13,7 @@ struct FixtureTransport: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         (recorded.response, HTTPBody(recorded.body))
     }

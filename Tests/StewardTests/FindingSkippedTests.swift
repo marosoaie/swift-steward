@@ -1,13 +1,15 @@
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// `Finding.skipped`: the finding `Rule.changedFiles` reports for a file it
 /// skips, for a check's own skips.
 @Suite("Finding.skipped")
 struct FindingSkippedTests {
-    @Test("the factory gives the finding the rule reports for the same skip, of each kind",
-          arguments: [Finding.Kind.failure, .warning, .message, .markdown])
+    @Test(
+        "the factory gives the finding the rule reports for the same skip, of each kind",
+        arguments: [Finding.Kind.failure, .warning, .message, .markdown],
+    )
     func sameAsTheRule(kind: Finding.Kind) async throws {
         let rule = RuleChangedFilesSkipTests.rule(kind: kind)
         let (findings, _) = try await RuleChangedFilesSkipTests.run(rule)

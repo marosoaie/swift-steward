@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 @Suite("GitHubHost maps every failure to one error type, and never shows its token")
 struct GitHubHostErrorTests {
@@ -10,7 +10,7 @@ struct GitHubHostErrorTests {
     /// none.
     static func hostError(
         _ responses: [RecordedResponse],
-        _ call: (GitHubHost) async throws -> Void = { _ = try await $0.pullRequest(number: 20) }
+        _ call: (GitHubHost) async throws -> Void = { _ = try await $0.pullRequest(number: 20) },
     ) async -> PullRequestHostError? {
         await #expect(throws: PullRequestHostError.self) {
             try await call(.stubbed(ScriptedTransport(responses)))
@@ -24,7 +24,7 @@ struct GitHubHostErrorTests {
             kind: .unauthorized,
             operation: "pulls/get",
             status: 401,
-            message: "Bad credentials"
+            message: "Bad credentials",
         ))
     }
 
@@ -37,7 +37,7 @@ struct GitHubHostErrorTests {
             kind: .notFound,
             operation: "pulls/get",
             status: 404,
-            message: "Not Found"
+            message: "Not Found",
         ))
     }
 
@@ -68,14 +68,14 @@ struct GitHubHostErrorTests {
             status: 403,
             headers: ["x-ratelimit-remaining": "0"],
             message: "Over the limit.",
-            kind: .rateLimited
+            kind: .rateLimited,
         ),
         StatusCase(status: 403, headers: ["retry-after": "60"], message: "Slow down.", kind: .rateLimited),
         StatusCase(
             status: 403,
             headers: ["x-ratelimit-remaining": "4"],
             message: "Must have admin rights to Repository.",
-            kind: .forbidden
+            kind: .forbidden,
         ),
         StatusCase(status: 429, headers: ["retry-after": "30"], message: "Too many requests.", kind: .rateLimited),
         StatusCase(status: 403, message: "API rate limit exceeded for user ID 1.", kind: .rateLimited),
@@ -105,8 +105,10 @@ struct GitHubHostErrorTests {
 
     @Test("issues/create-comment's declared 403 tells a rate limit from a missing permission", arguments: [
         ("Resource not accessible by integration", PullRequestHostError.Kind.forbidden),
-        ("You have exceeded a secondary rate limit and have been temporarily blocked from content creation.",
-         .rateLimited),
+        (
+            "You have exceeded a secondary rate limit and have been temporarily blocked from content creation.",
+            .rateLimited,
+        ),
     ])
     func createForbidden(message: String, kind: PullRequestHostError.Kind) async throws {
         let response = try RecordedResponse(status: 403, json: ["message": message])
@@ -117,7 +119,7 @@ struct GitHubHostErrorTests {
             kind: kind,
             operation: "issues/create-comment",
             status: 403,
-            message: message
+            message: message,
         ))
     }
 
@@ -137,9 +139,9 @@ struct GitHubHostErrorTests {
         let html = RecordedResponse(
             unfiltered: HTTPResponse(
                 status: .init(code: status),
-                headerFields: [.contentType: "text/html"]
+                headerFields: [.contentType: "text/html"],
             ),
-            body: Data("<html>proxy error</html>".utf8)
+            body: Data("<html>proxy error</html>".utf8),
         )
         let error = await Self.hostError([html])
         #expect(error == PullRequestHostError(kind: kind, operation: "pulls/get", status: status))
@@ -194,7 +196,7 @@ struct GitHubHostErrorTests {
             kind: .notFound,
             operation: "issues/update-comment",
             status: 404,
-            message: "Not Found"
+            message: "Not Found",
         )
         #expect(full.description == "issues/update-comment failed (notFound): HTTP 404: Not Found")
         let network = PullRequestHostError(kind: .network, operation: "pulls/get", message: "offline")
@@ -215,7 +217,9 @@ struct GitHubHostErrorTests {
     }
 
     @Test("the token never shows up in an error, whatever failed", arguments: [
-        "pulls-get.macos-bad-token", "pulls-get.macos-diff", "pulls-get.macos-missing",
+        "pulls-get.macos-bad-token",
+        "pulls-get.macos-diff",
+        "pulls-get.macos-missing",
     ])
     func tokenNotInErrors(fixture: String) async throws {
         let error = await Self.hostError([try RecordedResponse(fixture: fixture)])

@@ -2,8 +2,8 @@ import BuildLogKit
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The mapping from the built commit to the head, on its own.
 @Suite("Matching diagnostics through a line map")
@@ -47,12 +47,16 @@ struct DiagnosticsLineMapTests {
     func mapped() {
         let matches = ChangedLineDiagnostics.matched(
             [
-                diagnostic("/w/a.swift", 1), diagnostic("/w/a.swift", 5), diagnostic("/w/a.swift", 4),
-                diagnostic("/w/new.swift", 6), diagnostic("/w/new.swift", 1), diagnostic("/w/other.swift", 3),
+                diagnostic("/w/a.swift", 1),
+                diagnostic("/w/a.swift", 5),
+                diagnostic("/w/a.swift", 4),
+                diagnostic("/w/new.swift", 6),
+                diagnostic("/w/new.swift", 1),
+                diagnostic("/w/other.swift", 3),
             ],
             lineMap: Self.lineMap,
             changes: Self.changes,
-            workspace: "/w"
+            workspace: "/w",
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["a.swift:3", "old.swift:5"])
         #expect(matches.dropped == 2)
@@ -65,7 +69,7 @@ struct DiagnosticsLineMapTests {
             [diagnostic("old.swift", 5)],
             lineMap: Self.lineMap,
             changes: Self.changes,
-            workspace: "/w"
+            workspace: "/w",
         )
         #expect(matches.onChangedLines.map(\.line) == [5])
         #expect(matches.dropped == 0)
@@ -86,7 +90,7 @@ struct DiagnosticsLineMapTests {
             [diagnostic("/elsewhere/Dir/Foo.swift", 3)],
             lineMap: parser.finalize().map,
             changes: ChangedLineNumbers(files: ["Foo.swift": LineRangeSet([3...3])]),
-            workspace: "/w"
+            workspace: "/w",
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Foo.swift:3"])
     }
@@ -112,7 +116,7 @@ struct DiagnosticsLineMapTests {
             [diagnostic("/elsewhere/Dir/Foo.swift", 1), diagnostic("/elsewhere/Dir/Foo.swift", 2)],
             lineMap: parser.finalize().map,
             changes: ChangedLineNumbers(files: ["Foo.swift": LineRangeSet([1...1])]),
-            workspace: "/w"
+            workspace: "/w",
         )
         // Built line 1 is the base's; built line 2 is head line 1.
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Foo.swift:1"])
@@ -137,7 +141,7 @@ struct DiagnosticsLineMapTests {
             [diagnostic("/w/n.swift", 7), diagnostic("/w/u.swift", 7)],
             lineMap: parser.finalize().map,
             changes: ChangedLineNumbers(files: ["n.swift": LineRangeSet([3...3])]),
-            workspace: "/w"
+            workspace: "/w",
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["n.swift:7"])
         #expect(matches.dropped == 1)
@@ -156,7 +160,7 @@ struct DiagnosticsLineMapTests {
             lineMap: .identity,
             changes: changes,
             workspace: "/w",
-            wholeFiles: ["added.swift", "binary.swift"]
+            wholeFiles: ["added.swift", "binary.swift"],
         )
         #expect(plain.onChangedLines.isEmpty)
         #expect(plain.offChangedLines == 2)
@@ -171,7 +175,7 @@ struct DiagnosticsLineMapTests {
         defer { try? FileManager.default.removeItem(at: workspace) }
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("App"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let matches = ChangedLineDiagnostics.matched(
             [
@@ -182,7 +186,7 @@ struct DiagnosticsLineMapTests {
             lineMap: .identity,
             changes: ChangedLineNumbers(files: ["App/e.swift": LineRangeSet([1...1])]),
             workspace: workspace.path,
-            links: ["App/e.swift", "App/Extra"]
+            links: ["App/e.swift", "App/Extra"],
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["App/Extra/x.swift:5", "App/e.swift:2"])
     }
@@ -193,7 +197,7 @@ struct DiagnosticsLineMapTests {
             [diagnostic("a.swift", line), diagnostic("new.swift", line), diagnostic("b.swift", line)],
             lineMap: Self.lineMap,
             changes: Self.changes,
-            workspace: "/w"
+            workspace: "/w",
         )
         #expect(matches.onChangedLines.isEmpty)
     }
@@ -203,9 +207,14 @@ struct DiagnosticsLineMapTests {
         let finding = { (message: String, rule: String?) in
             ChangedLineDiagnostics.finding(
                 for: MatchedDiagnostic(
-                    path: "a.swift", line: 1, column: 2, severity: .note, message: message, rule: rule
+                    path: "a.swift",
+                    line: 1,
+                    column: 2,
+                    severity: .note,
+                    message: message,
+                    rule: rule,
                 ),
-                failingOn: .error
+                failingOn: .error,
             ).text
         }
         #expect(finding("a *b*", "r`s") == "a \\*b\\* (``r`s``)")

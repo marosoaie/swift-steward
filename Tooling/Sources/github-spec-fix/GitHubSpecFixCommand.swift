@@ -13,7 +13,7 @@ struct GitHubSpecFixCommand: ParsableCommand {
             styles, so the output differs from the input only where a fix \
             applies. Fails, naming every fix that no longer applies, once \
             upstream makes one redundant or moves what it edits.
-            """
+            """,
     )
 
     @Argument(help: "The filtered description, as `swift-openapi-generator filter` writes it.")

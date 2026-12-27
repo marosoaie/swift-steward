@@ -1,11 +1,15 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Reads that fail, as they must, rather than answer wrongly or crash.
 extension GitRepositoryTests {
     @Test("a commit the repository lacks, or one spelled as an option, fails the read", arguments: [
-        String(repeating: "0", count: 40), "--output=/dev/null", "-p", "", "HEAD:Changed.swift",
+        String(repeating: "0", count: 40),
+        "--output=/dev/null",
+        "-p",
+        "",
+        "HEAD:Changed.swift",
     ])
     func badCommit(commit: String) async throws {
         let fixture = try FilesFixture()
@@ -35,7 +39,7 @@ extension GitRepositoryTests {
             try await Self.reader(of: fixture.repository).contents(
                 ofFileAt: String(repeating: "a", count: 4 << 20),
                 in: fixture.head,
-                limit: .max
+                limit: .max,
             )
         }
     }
@@ -45,20 +49,24 @@ extension GitRepositoryTests {
         let fixture = try FilesFixture()
         defer { fixture.remove() }
         let variables = [
-            "GIT_GLOB_PATHSPECS": "1", "GIT_ICASE_PATHSPECS": "1", "GIT_NOGLOB_PATHSPECS": "1",
+            "GIT_GLOB_PATHSPECS": "1",
+            "GIT_ICASE_PATHSPECS": "1",
+            "GIT_NOGLOB_PATHSPECS": "1",
             "GIT_LITERAL_PATHSPECS": "0",
         ]
         let reader = GitRepository(git: Git(
             directory: fixture.repository.path,
-            environment: TestRepository.runEnvironment(adding: variables)
+            environment: TestRepository.runEnvironment(adding: variables),
         ))
         let read = try await reader.contents(
             ofFilesAt: ["a*.swift", "AB.swift", "*.swift", "ab.swift"],
             in: fixture.head,
-            limit: .max
+            limit: .max,
         )
         #expect(read == [
-            .bytes(FilesFixture.defaultContents(of: "a*.swift")), .noSuchFile, .noSuchFile,
+            .bytes(FilesFixture.defaultContents(of: "a*.swift")),
+            .noSuchFile,
+            .noSuchFile,
             .bytes(FilesFixture.defaultContents(of: "ab.swift")),
         ])
     }
@@ -72,7 +80,7 @@ extension GitRepositoryTests {
         let object = try fixture.oracle.text(["rev-parse", "\(fixture.head):ab.swift"])
         let objects = fixture.repository.url.appendingPathComponent(".git/objects", isDirectory: true)
         try FileManager.default.removeItem(
-            at: objects.appendingPathComponent("\(object.prefix(2))/\(object.dropFirst(2))")
+            at: objects.appendingPathComponent("\(object.prefix(2))/\(object.dropFirst(2))"),
         )
         let listing = try fixture.oracle.text(["ls-tree", "--long", fixture.head, "--", "ab.swift"])
         #expect(listing.contains(" BAD\t"))
@@ -104,7 +112,7 @@ extension GitRepositoryTests {
                 100644 blob \(first)\tsame.swift
                 100644 blob \(first)\tsame.swift
 
-                """.utf8)
+                """.utf8),
         ), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         let commit = try repository.git(["commit-tree", tree, "-m", "Damaged"])
         let listing = try repository.git(["ls-tree", commit])
@@ -128,7 +136,7 @@ extension GitRepositoryTests {
             ofFilesAt: ["Sources/App", "Sources/App/Loader.swift"],
             in: fixture.head,
             limit: .max,
-            pathBytesPerCall: 1
+            pathBytesPerCall: 1,
         )
         #expect(read == [.notRegularFile, .bytes(FilesFixture.defaultContents(of: "Sources/App/Loader.swift"))])
     }
@@ -145,12 +153,12 @@ extension GitRepositoryTests {
             try FileManager.default.createSymbolicLink(
                 atPath: tools.appendingPathComponent(other).path,
                 withDestinationPath: String(decoding: found, as: UTF8.self)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
             )
         }
         let reader = GitRepository(git: Git(
             directory: fixture.repository.path,
-            environment: TestRepository.runEnvironment(adding: ["PATH": tools.path])
+            environment: TestRepository.runEnvironment(adding: ["PATH": tools.path]),
         ))
         let error = await #expect(throws: ContextError.self) {
             try await reader.contents(ofFileAt: "Changed.swift", in: fixture.head, limit: .max)

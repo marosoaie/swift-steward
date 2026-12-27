@@ -26,7 +26,7 @@ extension DiagnosticPathResolver {
         _ diagnostics: [Diagnostic],
         under directories: Set<String>,
         repoRoots: [String],
-        inCheckout: ((String) -> CheckoutPlace)? = nil
+        inCheckout: ((String) -> CheckoutPlace)? = nil,
     ) -> [String: [Diagnostic]] {
         guard !directories.isEmpty else { return [:] }
         let matcher = ComponentMatcher(directories)
@@ -67,6 +67,6 @@ extension DiagnosticPathResolver {
         return Dictionary(grouping: diagnostics.compactMap { diagnostic -> (String, Diagnostic)? in
             diagnostic.path.flatMap(directory).map { ($0, diagnostic) }
         }) { $0.0 }
-        .mapValues { $0.map(\.1) }
+            .mapValues { $0.map(\.1) }
     }
 }

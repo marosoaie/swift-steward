@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
 import PullRequestHosting
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Contexts built from real payloads and real checkouts of this project's
 /// two repositories, checked against git and against what GitHub said.
@@ -13,15 +13,22 @@ import Testing
 @Suite(
     "Real pull requests",
     .serialized,
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct RealPullRequestTests {
     /// What `pulls/get` and `pulls/N/commits` answered for merged pull
     /// requests, recorded on 2026-10-26: renames, deletions, merges of main
     /// into the branch, a base that moved, and one large diff each.
     @Test("a merged pull request's context matches git, and GitHub's counts", arguments: [
-        "swift-steward-17", "swift-steward-20", "swift-steward-22", "swift-steward-24", "swift-steward-26",
-        "git-diff-parser-1", "git-diff-parser-2", "git-diff-parser-5", "git-diff-parser-8",
+        "swift-steward-17",
+        "swift-steward-20",
+        "swift-steward-22",
+        "swift-steward-24",
+        "swift-steward-26",
+        "git-diff-parser-1",
+        "git-diff-parser-2",
+        "git-diff-parser-5",
+        "git-diff-parser-8",
     ])
     func merged(name: String) async throws {
         let payload = try EventPayload.pullRequest(name)
@@ -47,7 +54,8 @@ struct RealPullRequestTests {
     }
 
     @Test("the payloads Actions wrote for swift-steward#21 build its context", arguments: [
-        "pull-request-event.opened", "pull-request-event.synchronize",
+        "pull-request-event.opened",
+        "pull-request-event.synchronize",
     ])
     func recordedEvent(name: String) async throws {
         let payload = try EventPayload.recorded(name)
@@ -73,8 +81,10 @@ struct RealPullRequestTests {
 
     // git log would read 37 commits with the cut at the base, and 25 with
     // it at the base's second parent, which no commit of the range is.
-    @Test("git-diff-parser#5 with a shallow cut on its base's side is refused, not read as more than 16 commits",
-          arguments: ["the base", "its second parent"])
+    @Test(
+        "git-diff-parser#5 with a shallow cut on its base's side is refused, not read as more than 16 commits",
+        arguments: ["the base", "its second parent"],
+    )
     func shallowBase(cutAt position: String) async throws {
         let payload = try EventPayload.pullRequest("git-diff-parser-5")
         let base = try payload.sha(of: "base")
@@ -123,7 +133,7 @@ struct RealPullRequestTests {
         let tree = try clone.git(["merge-tree", "--write-tree", secondHead, firstHead])
         let built = try clone.git(
             ["commit-tree", tree, "-p", secondHead, "-p", firstHead, "-m", "Replay git-diff-parser#1 onto #2"],
-            environment: ["GIT_AUTHOR_DATE": "@1761400000 +0000", "GIT_COMMITTER_DATE": "@1761400000 +0000"]
+            environment: ["GIT_AUTHOR_DATE": "@1761400000 +0000", "GIT_COMMITTER_DATE": "@1761400000 +0000"],
         )
         // As if #2 had landed first: #1's base is #2's head.
         try EventPayload.pullRequest("git-diff-parser-1").setting(base: secondHead).write(to: clone.eventURL)
@@ -157,7 +167,8 @@ struct RealPullRequestTests {
     func parallelRefreshes() async {
         let absent = String(repeating: "0", count: 39) + "1"
         let errors = await withTaskGroup(of: String.self) { group in
-            (0..<3).forEach { _ in
+            // Add concurrent probes to the same inout group.
+            for _ in 0..<3 {
                 group.addTask {
                     do {
                         _ = try RepositoryMirror.local("git-diff-parser", having: [absent])

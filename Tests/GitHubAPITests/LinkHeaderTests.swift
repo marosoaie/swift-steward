@@ -1,5 +1,5 @@
-@testable import GitHubAPI
 import Testing
+@testable import GitHubAPI
 
 @Suite("The link header names a next page only through rel=next")
 struct LinkHeaderTests {

@@ -1,6 +1,6 @@
-@testable import DangerfileFixture
 import StewardTesting
 import Testing
+@testable import DangerfileFixture
 
 @Suite("Dangerfile.run(on:postingTo:)")
 struct DangerfileRunTests {
@@ -11,7 +11,12 @@ struct DangerfileRunTests {
         let outcome = await FixtureChecks.run(on: context, postingTo: host)
         #expect(outcome.exitStatus == 0)
         #expect(outcome.report?.findings.map(\.rule) == [
-            "Size", "New files", "Deleted files", "First edits", "First edits", "Commits",
+            "Size",
+            "New files",
+            "Deleted files",
+            "First edits",
+            "First edits",
+            "Commits",
         ])
         #expect(outcome.summary.hasPrefix("**1 warning, 4 messages, 1 note** on 4ead4ea"))
         #expect(await host.comments.map(\.body) == [outcome.summary])
@@ -45,7 +50,8 @@ struct DangerfileRunTests {
         #expect(await host.comments.map(\.body) == [outcome.summary])
         let id = SummaryComment.ID(rawValue: 1)
         #expect(await host.requests.suffix(2) == [
-            .updateSummaryComment(id, body: outcome.summary), .reviewComments(pullRequest: 1),
+            .updateSummaryComment(id, body: outcome.summary),
+            .reviewComments(pullRequest: 1),
         ])
     }
 
@@ -64,7 +70,7 @@ struct DangerfileRunTests {
         let context = try Context.fixture(diff: SampleDiff.mixed)
         let host = FakePullRequestHost(
             pullRequest: context.pullRequest,
-            reviewableLineNumbers: context.git.changedLineNumbers
+            reviewableLineNumbers: context.git.changedLineNumbers,
         )
         let outcome = await Inline.run(on: context, postingTo: host)
         #expect(outcome.exitStatus == 0)
@@ -94,8 +100,8 @@ struct DangerfileRunTests {
         let host = FakePullRequestHost(
             pullRequest: context.pullRequest,
             reviewableLineNumbers: ChangedLineNumbers(
-                files: context.git.changedLineNumbers.files.filter { $0.key != "Sources/New.swift" }
-            )
+                files: context.git.changedLineNumbers.files.filter { $0.key != "Sources/New.swift" },
+            ),
         )
         let outcome = await Inline.run(on: context, postingTo: host)
         #expect(outcome.exitStatus == 0)
@@ -123,7 +129,7 @@ struct DangerfileRunTests {
         let context = try Context.fixture(diff: SampleDiff.mixed)
         let host = FakePullRequestHost(
             pullRequest: context.pullRequest,
-            reviewableLineNumbers: context.git.changedLineNumbers
+            reviewableLineNumbers: context.git.changedLineNumbers,
         )
         _ = await Inline.run(on: context, postingTo: host)
         var pushed = context.pullRequest
@@ -162,7 +168,7 @@ struct DangerfileRunTests {
     func failures() async throws {
         let context = try Context.fixture(
             diff: SampleDiff.mixed,
-            pullRequest: .fixture(title: "Try \(FixtureChecks.throwMarker)", additions: 1001)
+            pullRequest: .fixture(title: "Try \(FixtureChecks.throwMarker)", additions: 1001),
         )
         let outcome = await FixtureChecks.run(on: context)
         #expect(outcome.exitStatus == 1)

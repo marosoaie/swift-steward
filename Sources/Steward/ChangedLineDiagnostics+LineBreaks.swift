@@ -37,11 +37,12 @@ extension ChangedLineDiagnostics {
         let inCheckout = checkoutLineBreaks(
             of: lineFiles(in: context),
             in: context.run.workspace,
-            lineMap: context.run.lineMap
+            lineMap: context.run.lineMap,
         )
         let lineBreaks = try await lineBreaks(in: context, log: log).merging(inCheckout) { $0.union($1) }
             .filter { _, found in !found.isDisjoint(with: counted) }
-        lineBreaks.keys.sorted().forEach { path in
+        // Append to the log in sorted order.
+        for path in lineBreaks.keys.sorted() {
             log.write("""
                 \(path.escapedForReading(keeping: [])) holds a line break that git doesn't count and a tool here \
                 does, so that tool's diagnostics there are kept whatever their line
@@ -50,7 +51,7 @@ extension ChangedLineDiagnostics {
         return ChangedFiles(
             lines: context.git.changedLineNumbers,
             keptWhole: context.git.filesKeptWhole,
-            lineBreaks: lineBreaks
+            lineBreaks: lineBreaks,
         )
     }
 
@@ -99,7 +100,7 @@ extension ChangedLineDiagnostics {
             let contents = readable.isEmpty ? [] : try await context.localRepository.contents(
                 ofFilesAt: readable,
                 in: context.git.head,
-                limit: FileContents.defaultLimit
+                limit: FileContents.defaultLimit,
             )
             // A reader of a test's own may answer for fewer paths, or more.
             guard contents.count == readable.count else {
@@ -132,7 +133,7 @@ extension ChangedLineDiagnostics {
         of files: [DiffFile],
         in workspace: String,
         lineMap: LineMap,
-        limit: Int = checkoutReadLimit
+        limit: Int = checkoutReadLimit,
     ) -> [String: LineBreaks] {
         let root = workspace.hasSuffix("/") ? workspace : workspace + "/"
         let builtPaths = Dictionary(grouping: lineMap.files.keys) { lineMap.files[$0]?.headPath }
@@ -173,7 +174,7 @@ extension ChangedLineDiagnostics {
     private static func checkoutLineBreaks(
         at relativePath: String,
         under root: String,
-        unread: inout Int
+        unread: inout Int,
     ) -> LineBreaks {
         let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
         let entries = components.indices.lazy.map { last in
@@ -266,8 +267,9 @@ private enum Entry {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A batch read that gave another number of answers than it had paths.
-private struct AnswerCount: Error, CustomStringConvertible {
+private struct AnswerCount: Error, CustomStringConvertible { // swiftlint:disable:this one_declaration_per_file
     let answers: Int
     let paths: Int
 

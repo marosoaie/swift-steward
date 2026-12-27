@@ -1,11 +1,16 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Line breaks in a tool's message, which a finding's text holds on one
 /// line.
 extension DiagnosticsRuleTests {
     @Test("a line break in a tool's text is a space, so the text stays on one line", arguments: [
-        "\r", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}",
+        "\r",
+        "\u{0B}",
+        "\u{0C}",
+        "\u{85}",
+        "\u{2028}",
+        "\u{2029}",
     ])
     func lineBreakInText(lineBreak: String) async throws {
         let reports = try Reports()

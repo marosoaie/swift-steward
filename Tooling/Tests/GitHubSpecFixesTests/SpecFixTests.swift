@@ -90,7 +90,11 @@ struct SpecFixTests {
     // Regression (Codex review): a value built as an implicitly typed scalar
     // serialized as a bool, a number or null, which a string enum rejects.
     @Test("addEnumValue writes the value as a string, even one that reads as another type", arguments: [
-        "true", "1", "null", "2026-10-25", "merged",
+        "true",
+        "1",
+        "null",
+        "2026-10-25",
+        "merged",
     ])
     func addEnumValueKeepsStrings(value: String) throws {
         let fixed = try apply(.addEnumValue(schema: ["item"], property: "state", value: value))
@@ -130,7 +134,7 @@ struct SpecFixTests {
         (SpecFix.Edit.makeOptional(schema: ["gone"], property: "id"), ["components", "schemas", "gone"]),
         (
             .makeNullable(schema: ["item"], property: "missing"),
-            ["components", "schemas", "item", "properties", "missing"]
+            ["components", "schemas", "item", "properties", "missing"],
         ),
         (.addResponse(path: "/other", method: "get", status: "404", response: "x"), ["paths", "/other"]),
         (.remove(path: ["components", "responses", "x"]), ["components", "responses"]),
@@ -152,11 +156,11 @@ struct SpecFixTests {
     func failureDescription() {
         #expect(
             SpecFixFailure(fix: "a-fix", reason: .redundant("upstream already lists x")).description
-                == "a-fix: upstream already lists x; drop the fix"
+                == "a-fix: upstream already lists x; drop the fix",
         )
         #expect(
             SpecFixFailure(fix: "a-fix", reason: .targetMissing(path: ["paths", "/x"])).description
-                == "a-fix: the description has no paths//x; update the fix"
+                == "a-fix: the description has no paths//x; update the fix",
         )
     }
 }

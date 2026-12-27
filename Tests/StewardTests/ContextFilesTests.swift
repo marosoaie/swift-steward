@@ -1,7 +1,7 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// A rule reading files through its context: from the pull request's head
 /// or its merge base, as git shows them, whatever commit the run built.
@@ -14,7 +14,7 @@ struct ContextFilesTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let oracle = GitOracle(directory: fixture.repository.path)
         let git = context.git
@@ -36,7 +36,7 @@ struct ContextFilesTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let oracle = GitOracle(directory: fixture.repository.path)
         // The merge has the base's three lines on top; the head hasn't.
@@ -121,15 +121,17 @@ struct ContextFilesTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// Reads every file as the path, commit, and limit it was asked for.
-private struct EchoingFiles: LocalRepository {
+private struct EchoingFiles: LocalRepository { // swiftlint:disable:this one_declaration_per_file
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {
         .bytes(Array("\(path) \(commit) \(limit)".utf8))
     }
 }
 
+// Private helpers must remain with their consumers.
 /// Fails every read.
-private struct FailingFiles: LocalRepository {
+private struct FailingFiles: LocalRepository { // swiftlint:disable:this one_declaration_per_file
     struct Failure: Error {}
 
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {

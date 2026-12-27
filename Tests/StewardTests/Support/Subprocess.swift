@@ -19,7 +19,7 @@ enum Subprocess {
         of arguments: [String],
         in directory: URL? = nil,
         environment: [String: String] = [:],
-        input: Data = Data()
+        input: Data = Data(),
     ) throws -> Data {
         let result = try run(arguments, in: directory, environment: environment, input: input)
         guard result.status == 0 else {
@@ -37,7 +37,7 @@ enum Subprocess {
         _ arguments: [String],
         in directory: URL? = nil,
         environment: [String: String] = [:],
-        input: Data = Data()
+        input: Data = Data(),
     ) throws -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")

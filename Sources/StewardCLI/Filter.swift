@@ -54,7 +54,7 @@ struct Filter: ParsableCommand {
 
             Example:
               steward filter lint.log --diff pr.diff --tool swiftlint --format github
-            """
+            """,
     )
 
     enum OutputFormat: String, CaseIterable, ExpressibleByArgument {
@@ -176,7 +176,7 @@ struct Filter: ParsableCommand {
             diagnostics,
             against: changes,
             repoRoots: repoRoots,
-            tolerance: tolerance
+            tolerance: tolerance,
         )
         // A changed file a log can't name: its diagnostics can't be matched,
         // so say so rather than print nothing for it. A Sonar report is
@@ -188,7 +188,7 @@ struct Filter: ParsableCommand {
         let underSubmodules = DiagnosticPathResolver.diagnostics(
             diagnostics,
             under: Set(streamed.submodulePaths),
-            repoRoots: repoRoots
+            repoRoots: repoRoots,
         )
         writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable, underSubmodules: underSubmodules)
 
@@ -225,7 +225,7 @@ struct Filter: ParsableCommand {
         about streamed: StreamedChanges,
         lineBroken: [String],
         unreadable: [String],
-        underSubmodules: [String: [Diagnostic]]
+        underSubmodules: [String: [Diagnostic]],
     ) {
         streamed.binaryPaths.forEach { path in
             writeError(readable("""

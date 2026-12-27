@@ -150,8 +150,11 @@ struct Summary: Sendable {
         let line = location.line.flatMap { $0 >= 1 ? $0 : nil }
         let code = Markdown.codeSpan(location.path + (line.map { ":\($0)" } ?? ""))
         let repository = report.repository.split(separator: "/", omittingEmptySubsequences: false)
-        guard repository.count == 2, repository.allSatisfy({ !$0.isEmpty }),
-              !location.path.isEmpty, !unlinkedPaths.contains(location.path)
+        guard
+            repository.count == 2,
+            repository.allSatisfy({ !$0.isEmpty }),
+            !location.path.isEmpty,
+            !unlinkedPaths.contains(location.path)
         else { return code }
         let path = location.path.split(separator: "/", omittingEmptySubsequences: false)
             .map { Markdown.percentEncoded(String($0)) }

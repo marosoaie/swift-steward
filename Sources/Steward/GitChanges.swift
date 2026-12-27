@@ -89,8 +89,10 @@ public struct GitChanges: Sendable, Equatable {
     /// The files the pull request moves, in diff order.
     public var renamedFiles: [Rename] {
         diff.files.compactMap { file in
-            guard case .renamed = file.header.change,
-                  let from = file.header.oldPath, let to = file.header.newPath
+            guard
+                case .renamed = file.header.change,
+                let from = file.header.oldPath,
+                let to = file.header.newPath
             else { return nil }
             return Rename(from: from.string, to: to.string)
         }

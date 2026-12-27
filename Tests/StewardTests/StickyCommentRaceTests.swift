@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Posting while another run posts to the same pull request: a newer
 /// commit's, or the same commit's.
@@ -57,8 +57,10 @@ struct StickyCommentRaceTests {
 
     // Regression (Copilot review): with the head unchanged, a deletion's
     // retry deleted the summary a run for the same commit had just updated.
-    @Test("a duplicate's deletion is retried only while the summary this run kept is still there",
-          arguments: [false, true])
+    @Test(
+        "a duplicate's deletion is retried only while the summary this run kept is still there",
+        arguments: [false, true],
+    )
     func keptGoneDuringDeletionPause(isKeptGone: Bool) async throws {
         let github = FakeGitHub(head: StickyCommentTests.head)
         let oldest = await github.addComment(StickyCommentTests.marker + "First", by: StickyCommentTests.bot)

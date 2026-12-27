@@ -1,8 +1,8 @@
 import Foundation
+import Synchronization
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Synchronization
 
 /// Bare mirrors of this project's repositories on GitHub, cloned once into
 /// the fixture cache the other test targets use, and fetched again only
@@ -27,7 +27,7 @@ enum RepositoryMirror {
             .first { $0.hasPrefix("/") }
         return URL(
             fileURLWithPath: configured ?? FileManager.default.homeDirectoryForCurrentUser.path + "/.cache",
-            isDirectory: true
+            isDirectory: true,
         )
         #endif
     }
@@ -48,7 +48,7 @@ enum RepositoryMirror {
             if try !missing(commits, in: mirror).isEmpty {
                 _ = try Subprocess.output(
                     of: ["git", "-C", mirror.path, "fetch", "--quiet", "--prune", "origin"],
-                    environment: TestRepository.environment
+                    environment: TestRepository.environment,
                 )
             }
             let stillMissing = try missing(commits, in: mirror)
@@ -70,7 +70,7 @@ enum RepositoryMirror {
         defer { try? FileManager.default.removeItem(at: partial) }
         _ = try Subprocess.output(
             of: ["git", "clone", "--quiet", "--mirror", "https://github.com/marosoaie/\(name).git", partial.path],
-            environment: TestRepository.environment.merging(["GIT_TERMINAL_PROMPT": "0"]) { $1 }
+            environment: TestRepository.environment.merging(["GIT_TERMINAL_PROMPT": "0"]) { $1 },
         )
         // Another run may have finished its clone first; either is fine.
         try? FileManager.default.moveItem(at: partial, to: mirror)
@@ -79,9 +79,14 @@ enum RepositoryMirror {
     private static func missing(_ commits: [String], in mirror: URL) throws -> [String] {
         try commits.filter { commit in
             let output = try Subprocess.output(
-                of: ["sh", "-c", "git -C \"$0\" cat-file -e \"$1^{commit}\" 2>/dev/null && echo yes || echo no",
-                     mirror.path, commit],
-                environment: TestRepository.environment
+                of: [
+                    "sh",
+                    "-c",
+                    "git -C \"$0\" cat-file -e \"$1^{commit}\" 2>/dev/null && echo yes || echo no",
+                    mirror.path,
+                    commit,
+                ],
+                environment: TestRepository.environment,
             )
             return String(decoding: output, as: UTF8.self).hasPrefix("no")
         }
@@ -100,7 +105,7 @@ extension RepositoryMirror {
             if !FileManager.default.fileExists(atPath: mirror.path) {
                 try FileManager.default.createDirectory(
                     at: mirror.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
+                    withIntermediateDirectories: true,
                 )
                 // Built beside the mirror, then moved into place, so an
                 // interrupted fetch never looks like a mirror.
@@ -121,7 +126,7 @@ extension RepositoryMirror {
                     of: ["sh", "-c", """
                         git -C "$0" rev-parse --verify --quiet "refs/tags/$1" >/dev/null && echo yes || echo no
                         """, mirror.path, tag],
-                    environment: TestRepository.environment
+                    environment: TestRepository.environment,
                 )
                 return String(decoding: output, as: UTF8.self).hasPrefix("no")
             }
@@ -133,14 +138,16 @@ extension RepositoryMirror {
     }
 
     private static func fetch(_ tags: [String], into mirror: URL) throws {
-        try git(["-C", mirror.path, "fetch", "--quiet", "--filter=blob:none", "--no-tags", "origin"]
-            + tags.map { "refs/tags/\($0):refs/tags/\($0)" })
+        try git(
+            ["-C", mirror.path, "fetch", "--quiet", "--filter=blob:none", "--no-tags", "origin"]
+                + tags.map { "refs/tags/\($0):refs/tags/\($0)" },
+        )
     }
 
     private static func git(_ arguments: [String]) throws {
         _ = try Subprocess.output(
             of: ["git"] + arguments,
-            environment: TestRepository.environment.merging(["GIT_TERMINAL_PROMPT": "0"]) { $1 }
+            environment: TestRepository.environment.merging(["GIT_TERMINAL_PROMPT": "0"]) { $1 },
         )
     }
 
@@ -165,7 +172,7 @@ extension RepositoryMirror {
         }
         try FileManager.default.createDirectory(
             at: cached.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try data.write(to: cached, options: .atomic)
         return String(decoding: data, as: UTF8.self)

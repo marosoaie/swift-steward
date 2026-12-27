@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import PullRequestHosting
-@testable import Steward
 import Testing
+@testable import GitHubAPI
+@testable import Steward
 
 /// StickyComment against a real pull request: step 4.4's live check.
 /// Opt-in through `STEWARD_LIVE_GITHUB_WRITE_TESTS=1` (see
@@ -12,7 +12,7 @@ import Testing
 /// a marker unique to the run, so no other comment can match it.
 @Suite(
     "The summary comment's life on a real pull request (opt-in, writes)",
-    .enabled(if: LivePullRequest.isRequested)
+    .enabled(if: LivePullRequest.isRequested),
 )
 struct LiveStickyCommentTests {
     static let apiURL = URL(string: "https://api.github.com")!
@@ -34,10 +34,10 @@ struct LiveStickyCommentTests {
                     pullRequestNumber: live.number,
                     headCommit: head,
                     findings: findings,
-                    generator: "Steward's live test (step 4.4)"
+                    generator: "Steward's live test (step 4.4)",
                 ),
                 serverURL: URL(string: "https://github.com")!,
-                origin: .workflowRun(nil)
+                origin: .workflowRun(nil),
             )
         }
 
@@ -47,7 +47,7 @@ struct LiveStickyCommentTests {
                 pullRequest: live.number,
                 headCommit: headCommit ?? head,
                 log: Log(mode: .actions, console: RecordingConsole().console),
-                sleep: { try await Task.sleep(for: $0) }
+                sleep: { try await Task.sleep(for: $0) },
             )
             return try await comment.post(summary, elsewhere: .log)
         }
@@ -58,11 +58,11 @@ struct LiveStickyCommentTests {
             let comments = try await Client(
                 serverURL: LiveStickyCommentTests.apiURL,
                 transport: GitHubHost.uncachedTransport(),
-                middlewares: [fence, GitHubHeadersMiddleware(token: live.token)]
+                middlewares: [fence, GitHubHeadersMiddleware(token: live.token)],
             )
             .issuesListComments(
                 path: .init(owner: live.repository.owner, repo: live.repository.name, issueNumber: live.number),
-                query: .init(perPage: 100)
+                query: .init(perPage: 100),
             )
             .ok.body.json
             try #require(comments.count < 100, "the oracle reads one page of 100")
@@ -76,7 +76,7 @@ struct LiveStickyCommentTests {
     func life() async throws {
         let live = try #require(
             LivePullRequest.current,
-            "set STEWARD_SANDBOX_REPOSITORY=owner/name, STEWARD_SANDBOX_PULL_REQUEST, and GITHUB_TOKEN"
+            "set STEWARD_SANDBOX_REPOSITORY=owner/name, STEWARD_SANDBOX_PULL_REQUEST, and GITHUB_TOKEN",
         )
         let marker = SummaryMarker(line: "<!-- steward-live-test \(UUID().uuidString) -->")
         let fence = OwnCommentsMiddleware(repository: live.repository, pullRequest: live.number)
@@ -90,7 +90,7 @@ struct LiveStickyCommentTests {
             marker: marker,
             commentsPerPage: 2,
             transport: GitHubHost.uncachedTransport(),
-            middlewares: [fence]
+            middlewares: [fence],
         )
         let head = try await host.pullRequest(number: live.number).head.commit
         let sandbox = Sandbox(live: live, marker: marker, fence: fence, host: host, head: head)
@@ -113,8 +113,10 @@ struct LiveStickyCommentTests {
         #expect(try await sandbox.marked().isEmpty)
 
         let first = sandbox.summary([
-            .failure("Live test (step 4.4): created. It deletes this comment within a minute.",
-                     at: Location(path: "Package.swift", line: 1)),
+            .failure(
+                "Live test (step 4.4): created. It deletes this comment within a minute.",
+                at: Location(path: "Package.swift", line: 1),
+            ),
             .warning("A warning, with `code` and a | pipe."),
         ])
         guard case .created(let comment) = try await sandbox.post(first) else {

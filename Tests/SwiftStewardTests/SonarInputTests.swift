@@ -5,7 +5,10 @@ import Testing
 @Suite("SonarQube input validation")
 struct SonarInputTests {
     @Test("a malformed report fails filter even without a severity threshold", arguments: [
-        "", #"{"issues":["#, #"{"errors":[{"msg":"private details"}]}"#, #"{"issues":null}"#,
+        "",
+        #"{"issues":["#,
+        #"{"errors":[{"msg":"private details"}]}"#,
+        #"{"issues":null}"#,
         #"[{"component":"p:A.swift","line":1,"severity":"BLOCKER"},{}]"#,
         #"{"issues":[{"component":"p:A.swift","line":1},{"component":"p:B.swift","line":"two"}]}"#,
     ], [true, false])
@@ -18,7 +21,7 @@ struct SonarInputTests {
         let result = try CommandLineTool.outputs(
             arguments: arguments + (withThreshold ? ["--fail-on", "warning"] : []),
             in: directory.url,
-            exitCode: 64
+            exitCode: 64,
         )
         #expect(result.output.isEmpty)
         #expect(result.error.contains("SonarQube"))
@@ -37,7 +40,7 @@ struct SonarInputTests {
             arguments: ["filter", "-", "--diff", "pr.diff", "--tool", "sonar"],
             in: directory.url,
             standardInput: directory.url.appendingPathComponent("response.json"),
-            exitCode: 64
+            exitCode: 64,
         )
         #expect(result.output.isEmpty)
         #expect(result.error.contains("Cannot parse stdin"))
@@ -45,7 +48,9 @@ struct SonarInputTests {
     }
 
     @Test("empty reports and reports with only skipped issues are valid", arguments: [
-        "[]", #"{"issues":[]}"#, #"[{"component":"p:A.swift"}]"#,
+        "[]",
+        #"{"issues":[]}"#,
+        #"[{"component":"p:A.swift"}]"#,
         #"{"issues":[{"component":"p:A.swift","line":1,"resolution":"FIXED"}]}"#,
     ])
     func emptySonar(_ contents: String) throws {
@@ -55,7 +60,7 @@ struct SonarInputTests {
         try directory.write(contents, to: "sonar.json")
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "sonar.json", "--diff", "pr.diff", "--tool", "sonar", "--fail-on", "note"],
-            in: directory.url
+            in: directory.url,
         )
         #expect(result.error.isEmpty)
         #expect(try JSONDecoder().decode([Diagnostic].self, from: Data(result.output.utf8)).isEmpty)

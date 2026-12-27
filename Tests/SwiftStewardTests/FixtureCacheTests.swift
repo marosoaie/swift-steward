@@ -16,7 +16,7 @@ struct FixtureCacheTests {
 
     @Test(
         "an unset, empty, or relative XDG_CACHE_HOME falls back to $HOME/.cache",
-        arguments: [[:], ["XDG_CACHE_HOME": ""], ["XDG_CACHE_HOME": "relative/cache"]]
+        arguments: [[:], ["XDG_CACHE_HOME": ""], ["XDG_CACHE_HOME": "relative/cache"]],
     )
     func fallsBackToHomeDotCache(environment: [String: String]) {
         let withHome = environment.merging(["HOME": "/home/tester"]) { $1 }
@@ -25,7 +25,7 @@ struct FixtureCacheTests {
 
     @Test(
         "without a usable HOME the passwd home directory is used",
-        arguments: [[:], ["HOME": ""], ["HOME": "relative"]]
+        arguments: [[:], ["HOME": ""], ["HOME": "relative"]],
     )
     func fallsBackToPasswdHome(environment: [String: String]) {
         #expect(Self.cacheHome(environment) == "/root/.cache")

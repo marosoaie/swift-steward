@@ -7,7 +7,7 @@ extension GitHubHost {
         return try await pages(operation, keeping: reviewComment) { page in
             let output = try await client.pullsListReviewComments(
                 path: .init(owner: owner, repo: repository, pullNumber: number),
-                query: .init(perPage: commentsPerPage, page: page)
+                query: .init(perPage: commentsPerPage, page: page),
             )
             switch output {
             case let .ok(response):
@@ -22,7 +22,7 @@ extension GitHubHost {
     public func createReview(
         onPullRequest number: Int,
         commit: String,
-        comments: [ReviewComment.Draft]
+        comments: [ReviewComment.Draft],
     ) async throws -> PullRequestReview {
         let operation = "pulls/create-review"
         // GitHub can't delete a submitted review, only its comments, so
@@ -41,10 +41,10 @@ extension GitHubHost {
                             path: comment.path,
                             body: marker.marking(comment.body),
                             line: comment.line,
-                            side: "RIGHT"
+                            side: "RIGHT",
                         )
-                    }
-                ))
+                    },
+                )),
             )
             switch output {
             case let .ok(response):
@@ -57,7 +57,7 @@ extension GitHubHost {
                 throw PullRequestHostError(
                     operation: operation,
                     status: 422,
-                    message: ([error.message] + (error.errors ?? [])).joined(separator: ": ")
+                    message: ([error.message] + (error.errors ?? [])).joined(separator: ": "),
                 )
             case let .forbidden(response):
                 throw try PullRequestHostError(operation: operation, status: 403, message: response.body.json.message)
@@ -72,7 +72,7 @@ extension GitHubHost {
         return try await perform(operation) {
             let output = try await client.pullsUpdateReviewComment(
                 path: .init(owner: owner, repo: repository, commentId: id.rawValue),
-                body: .json(.init(body: marker.marking(body)))
+                body: .json(.init(body: marker.marking(body))),
             )
             switch output {
             case let .ok(response):
@@ -91,7 +91,7 @@ extension GitHubHost {
         let operation = "pulls/delete-review-comment"
         return try await perform(operation) {
             let output = try await client.pullsDeleteReviewComment(
-                path: .init(owner: owner, repo: repository, commentId: id.rawValue)
+                path: .init(owner: owner, repo: repository, commentId: id.rawValue),
             )
             switch output {
             case .noContent:

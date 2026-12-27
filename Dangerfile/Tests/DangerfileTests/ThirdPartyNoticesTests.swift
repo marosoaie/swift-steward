@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 @Suite("Third-party notices")
 struct ThirdPartyNoticesTests {
@@ -20,7 +20,7 @@ struct ThirdPartyNoticesTests {
 
     @Test(
         "licences and notices are known by their usual names",
-        arguments: ["LICENSE", "Specs/github/LICENSE", "LICENCE.md", "a/COPYING", "a/NOTICE.txt", "a/license"]
+        arguments: ["LICENSE", "Specs/github/LICENSE", "LICENCE.md", "a/COPYING", "a/NOTICE.txt", "a/license"],
     )
     func licenceNames(path: String) {
         #expect(Checks.isLicence(path))

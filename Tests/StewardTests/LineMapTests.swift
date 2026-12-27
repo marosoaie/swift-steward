@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The line map from the built commit to the head")
 struct LineMapTests {

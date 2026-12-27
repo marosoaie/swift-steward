@@ -1,10 +1,10 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 import HTTPTypes
 import OpenAPIRuntime
 import Testing
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// One pull request on a GitHub that lives in memory, served as the REST
 /// API serves it to `GitHubHost`: `pulls/get`, and its comments and review
@@ -100,7 +100,7 @@ actor FakeGitHub: ClientTransport {
         reviewComments: [ReviewComment] = [],
         login: String = "github-actions[bot]",
         namesReviewAuthor: Bool = true,
-        namesCommentAuthor: Bool = true
+        namesCommentAuthor: Bool = true,
     ) {
         self.number = number
         self.head = head
@@ -144,7 +144,7 @@ actor FakeGitHub: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let data = if let body { try await Data(collecting: body, upTo: 1 << 22) } else { Data() }
         let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -178,7 +178,7 @@ actor FakeGitHub: ClientTransport {
         _ method: HTTPRequest.Method,
         _ components: URLComponents?,
         text: String?,
-        review: Review?
+        review: Review?,
     ) throws -> (HTTPResponse, HTTPBody?) {
         let repositoryPath = "/repos/\(Self.owner)/\(Self.repository)/"
         let path = components?.path ?? ""
@@ -188,7 +188,7 @@ actor FakeGitHub: ClientTransport {
         let reviewCommentPrefix = "pulls/comments/"
         let query = Dictionary(
             (components?.queryItems ?? []).map { ($0.name, $0.value ?? "") },
-            uniquingKeysWith: { _, last in last }
+            uniquingKeysWith: { _, last in last },
         )
         switch (method, route) {
         case (.get, "pulls/\(number)"):
@@ -203,8 +203,13 @@ actor FakeGitHub: ClientTransport {
              (.delete, _) where route.hasPrefix(reviewCommentPrefix):
             let id = Int64(route.dropFirst(reviewCommentPrefix.count))
             let index = reviewComments.firstIndex { $0.id == id }
-            return try Self.change(method, &reviewComments, at: index, editing: { $0.body = text ?? "" },
-                                   object: Self.object)
+            return try Self.change(
+                method,
+                &reviewComments,
+                at: index,
+                editing: { $0.body = text ?? "" },
+                object: Self.object,
+            )
         case (.post, "issues/\(number)/comments"):
             let comment = Comment(id: nextID + 1, body: text ?? "", login: login)
             nextID += 1
@@ -215,8 +220,13 @@ actor FakeGitHub: ClientTransport {
         case (.patch, _) where route.hasPrefix(commentPrefix), (.delete, _) where route.hasPrefix(commentPrefix):
             let id = Int64(route.dropFirst(commentPrefix.count))
             let index = comments.firstIndex { $0.id == id }
-            return try Self.change(method, &comments, at: index, editing: { $0.body = text ?? "" },
-                                   object: Self.object)
+            return try Self.change(
+                method,
+                &comments,
+                at: index,
+                editing: { $0.body = text ?? "" },
+                object: Self.object,
+            )
         default:
             return unexpected(method, path)
         }
@@ -229,12 +239,20 @@ actor FakeGitHub: ClientTransport {
             return try Self.json(status: 422, Self.error("Unprocessable Entity", status: 422))
         }
         reviewComments += review.comments.enumerated().map { offset, comment in
-            ReviewComment(id: nextID + 1 + Int64(offset), path: comment.path, line: comment.line,
-                          body: comment.body, login: login)
+            ReviewComment(
+                id: nextID + 1 + Int64(offset),
+                path: comment.path,
+                line: comment.line,
+                body: comment.body,
+                login: login,
+            )
         }
         nextID += Int64(review.comments.count) + 1
-        let url = try #require(Bundle.module.url(forResource: "review", withExtension: "json",
-                                                 subdirectory: "Fixtures/comments"))
+        let url = try #require(Bundle.module.url(
+            forResource: "review",
+            withExtension: "json",
+            subdirectory: "Fixtures/comments",
+        ))
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var user = try #require(object["user"] as? [String: Any])
         user["login"] = login
@@ -257,7 +275,7 @@ actor FakeGitHub: ClientTransport {
         let url = try #require(Bundle.module.url(
             forResource: "swift-steward-26",
             withExtension: "json",
-            subdirectory: "Fixtures/pulls"
+            subdirectory: "Fixtures/pulls",
         ))
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var headBranch = try #require(object["head"] as? [String: Any])
@@ -277,7 +295,7 @@ extension FakeGitHub {
         _ comments: inout [Item],
         at index: Int?,
         editing edit: (inout Item) -> Void,
-        object: (Item) throws -> [String: Any]
+        object: (Item) throws -> [String: Any],
     ) throws -> (HTTPResponse, HTTPBody?) {
         guard let index else { return try json(status: 404, error("Not Found", status: 404)) }
         if method == .delete {
@@ -290,8 +308,9 @@ extension FakeGitHub {
 
     /// The review a request body asks for, if it's one.
     private static func review(_ object: [String: Any]) -> Review? {
-        guard let commit = object["commit_id"] as? String,
-              let comments = object["comments"] as? [[String: Any]]
+        guard
+            let commit = object["commit_id"] as? String,
+            let comments = object["comments"] as? [[String: Any]]
         else { return nil }
         return Review(
             commit: commit,
@@ -301,9 +320,9 @@ extension FakeGitHub {
                     path: comment["path"] as? String ?? "",
                     line: comment["line"] as? Int ?? 0,
                     side: comment["side"] as? String ?? "",
-                    body: comment["body"] as? String ?? ""
+                    body: comment["body"] as? String ?? "",
                 )
-            }
+            },
         )
     }
 
@@ -312,7 +331,7 @@ extension FakeGitHub {
     private static func page(
         of objects: [[String: Any]],
         at route: String,
-        query: [String: String]
+        query: [String: String],
     ) throws -> (HTTPResponse, HTTPBody?) {
         let perPage = Int(query["per_page"] ?? "") ?? 30
         let page = Int(query["page"] ?? "") ?? 1
@@ -329,7 +348,7 @@ extension FakeGitHub {
         let url = try #require(Bundle.module.url(
             forResource: "github-actions",
             withExtension: "json",
-            subdirectory: "Fixtures/comments"
+            subdirectory: "Fixtures/comments",
         ))
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var user = try #require(object["user"] as? [String: Any])
@@ -347,7 +366,7 @@ extension FakeGitHub {
         let url = try #require(Bundle.module.url(
             forResource: "review-comment",
             withExtension: "json",
-            subdirectory: "Fixtures/comments"
+            subdirectory: "Fixtures/comments",
         ))
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var user = try #require(object["user"] as? [String: Any])
@@ -374,13 +393,13 @@ extension FakeGitHub {
     private static func json(
         status: Int,
         _ object: Any,
-        headers: [String: String] = [:]
+        headers: [String: String] = [:],
     ) throws -> (HTTPResponse, HTTPBody?) {
         let fields = [HTTPField(name: .contentType, value: "application/json; charset=utf-8")]
             + (try headers.map { HTTPField(name: try #require(HTTPField.Name($0.key)), value: $0.value) })
         return (
             HTTPResponse(status: .init(code: status), headerFields: HTTPFields(fields)),
-            HTTPBody(try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]))
+            HTTPBody(try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])),
         )
     }
 }

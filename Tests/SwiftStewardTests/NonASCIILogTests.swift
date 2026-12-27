@@ -11,43 +11,56 @@ struct NonASCIILogTests {
         #expect(XcodeLogParser.diagnostics(in: """
             /ci/Sources/Café/日本語 View.swift:12:5: warning: “naïve” is never used 🚧 [-Wunused-variable]
             """) == [
-                Diagnostic(
-                    path: "/ci/Sources/Café/日本語 View.swift", line: 12, column: 5,
-                    severity: .warning, message: "“naïve” is never used 🚧", rule: "-Wunused-variable"
-                ),
-            ])
+            Diagnostic(
+                path: "/ci/Sources/Café/日本語 View.swift",
+                line: 12,
+                column: 5,
+                severity: .warning,
+                message: "“naïve” is never used 🚧",
+                rule: "-Wunused-variable",
+            ),
+        ])
         #expect(SwiftLintLogParser.diagnostics(in: """
             /ci/Sources/Ünïcode/Fïle.swift:3:1: warning: Identifier Name Violation: ‘ç’ is too short (identifier_name)
             """) == [
-                Diagnostic(
-                    path: "/ci/Sources/Ünïcode/Fïle.swift", line: 3, column: 1,
-                    severity: .warning, message: "Identifier Name Violation: ‘ç’ is too short",
-                    rule: "identifier_name"
-                ),
-            ])
+            Diagnostic(
+                path: "/ci/Sources/Ünïcode/Fïle.swift",
+                line: 3,
+                column: 1,
+                severity: .warning,
+                message: "Identifier Name Violation: ‘ç’ is too short",
+                rule: "identifier_name",
+            ),
+        ])
         #expect(SwiftFormatLogParser.diagnostics(in: """
             /ci/Sources/Ωmega.swift:7:1: error: (redundantSelf) Remove explicit self — “self.x”.
             """) == [
-                Diagnostic(
-                    path: "/ci/Sources/Ωmega.swift", line: 7, column: 1,
-                    severity: .error, message: "Remove explicit self — “self.x”.", rule: "redundantSelf"
-                ),
-            ])
+            Diagnostic(
+                path: "/ci/Sources/Ωmega.swift",
+                line: 7,
+                column: 1,
+                severity: .error,
+                message: "Remove explicit self — “self.x”.",
+                rule: "redundantSelf",
+            ),
+        ])
     }
 
     @Test("decomposed accents keep their bytes rather than being normalized")
     func decomposedAccents() throws {
         let decomposed = "/ci/Cafe\u{301}.swift"
-        let diagnostic = try #require(ClangStyleLogParser.diagnostics(in: """
-            \(decomposed):1:1: warning: x
-            """).first)
+        let diagnostic = try #require(ClangStyleLogParser.diagnostics(
+            in: """
+                \(decomposed):1:1: warning: x
+                """,
+        ).first)
         // String == compares canonical equivalence, so compare the bytes.
         #expect(diagnostic.path.map { Array($0.utf8) } == Array(decomposed.utf8))
     }
 
     @Test(
         "line numbers in non-ASCII digits are not diagnostics",
-        arguments: ["/ci/a.swift:١٢:3: warning: Arabic-Indic", "/ci/a.swift:１２:3: warning: fullwidth"]
+        arguments: ["/ci/a.swift:١٢:3: warning: Arabic-Indic", "/ci/a.swift:１２:3: warning: fullwidth"],
     )
     func nonASCIIDigits(line: String) {
         // Regex's \d matches every Unicode decimal digit, but Int(_:) only
@@ -63,7 +76,11 @@ struct NonASCIILogTests {
         #expect(parser.finalize() == [
             Diagnostic(path: "/ci/a.swift", line: 3, column: 1, severity: .warning, message: "bad \u{FFFD} byte"),
             Diagnostic(
-                path: "/ci/b\u{FFFD}.swift", line: 4, column: 2, severity: .error, message: "truncated sequence"
+                path: "/ci/b\u{FFFD}.swift",
+                line: 4,
+                column: 2,
+                severity: .error,
+                message: "truncated sequence",
             ),
         ])
     }
@@ -71,9 +88,11 @@ struct NonASCIILogTests {
     @Test("SonarQube messages decode the same from JSON escapes and from raw UTF-8")
     func sonarEscapes() {
         func message(_ json: String) -> String? {
-            SonarReportParser.diagnostics(in: """
-                [{"component": "p:a.swift", "line": 1, "severity": "MAJOR", "message": "\(json)"}]
-                """).first?.message
+            SonarReportParser.diagnostics(
+                in: """
+                    [{"component": "p:a.swift", "line": 1, "severity": "MAJOR", "message": "\(json)"}]
+                    """,
+            ).first?.message
         }
         let raw = "Café 🚧 日本語 “quoted”"
         #expect(message(raw) == raw)

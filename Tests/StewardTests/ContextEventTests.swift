@@ -1,11 +1,14 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The events and environments a context refuses")
 struct ContextEventTests {
     @Test("a URL variable that isn't an http(s) URL is refused", arguments: [
-        "ghe.example.com", "ftp://ghe.example.com", "https://", "https://ghe example.com",
+        "ghe.example.com",
+        "ftp://ghe.example.com",
+        "https://",
+        "https://ghe example.com",
     ])
     func invalidURL(value: String) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -18,7 +21,12 @@ struct ContextEventTests {
     }
 
     @Test("every activity type Steward runs on builds a context", arguments: [
-        "opened", "synchronize", "reopened", "edited", "ready_for_review", "stacked",
+        "opened",
+        "synchronize",
+        "reopened",
+        "edited",
+        "ready_for_review",
+        "stacked",
     ])
     func supportedAction(action: String) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -37,7 +45,10 @@ struct ContextEventTests {
         // and at the top level too, in case a `stacked` event carries one
         // there, as GitHub's webhook reference lists for that action.
         let stack: [String: Any] = [
-            "id": 4_242, "number": 3, "size": 2, "position": 2,
+            "id": 4_242,
+            "number": 3,
+            "size": 2,
+            "position": 2,
             "base": ["ref": "main", "sha": commit],
         ]
         var payload = try EventPayload.recorded("pull-request-event.opened")
@@ -49,7 +60,10 @@ struct ContextEventTests {
     }
 
     @Test("any other activity type is refused", arguments: [
-        "closed", "labeled", "converted_to_draft", "review_requested",
+        "closed",
+        "labeled",
+        "converted_to_draft",
+        "review_requested",
     ])
     func unsupportedAction(action: String) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -69,7 +83,10 @@ struct ContextEventTests {
     }
 
     @Test("any event but pull_request is refused", arguments: [
-        "pull_request_target", "push", "workflow_dispatch", "merge_group",
+        "pull_request_target",
+        "push",
+        "workflow_dispatch",
+        "merge_group",
     ])
     func unsupportedEvent(name: String) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -82,7 +99,10 @@ struct ContextEventTests {
     }
 
     @Test("a variable Actions always sets is required, and empty counts as unset", arguments: [
-        "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH", "GITHUB_WORKSPACE", "GITHUB_SHA",
+        "GITHUB_EVENT_NAME",
+        "GITHUB_EVENT_PATH",
+        "GITHUB_WORKSPACE",
+        "GITHUB_SHA",
     ], [nil, ""])
     func missingVariable(name: String, value: String?) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -112,7 +132,10 @@ struct ContextEventTests {
     }
 
     @Test("an event payload that isn't a pull request event's says what's wrong", arguments: [
-        "not JSON", "no pull request", "no base SHA", "number as text",
+        "not JSON",
+        "no pull request",
+        "no base SHA",
+        "number as text",
     ])
     func malformedPayload(damage: String) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -149,7 +172,9 @@ struct ContextEventTests {
     }
 
     @Test("a commit that isn't a full SHA never reaches git", arguments: [
-        ContextError.CommitRole.base, .head, .built,
+        ContextError.CommitRole.base,
+        .head,
+        .built,
     ])
     func invalidCommit(role: ContextError.CommitRole) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -158,7 +183,7 @@ struct ContextEventTests {
         let environment = try repository.actionsEnvironment(
             base: role == .base ? value : commit,
             head: role == .head ? value : commit,
-            built: role == .built ? value : commit
+            built: role == .built ? value : commit,
         )
         await #expect(throws: ContextError.invalidCommit(role, value: value)) {
             try await Context.actions(environment: environment)

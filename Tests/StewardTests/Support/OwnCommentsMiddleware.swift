@@ -38,13 +38,16 @@ struct OwnCommentsMiddleware: ClientMiddleware {
         body: HTTPBody?,
         baseURL: URL,
         operationID: String,
-        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?),
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let path = String((request.path ?? "").prefix { $0 != "?" })
         let refusal = Refusal(method: request.method, path: path)
         let repositoryPath = "/repos/\(repository.owner)/\(repository.name)/"
-        guard baseURL.absoluteString == "https://api.github.com", path.hasPrefix(repositoryPath),
-              !path.contains("..") else { throw refusal }
+        guard
+            baseURL.absoluteString == "https://api.github.com",
+            path.hasPrefix(repositoryPath),
+            !path.contains("..")
+        else { throw refusal }
         let rest = path.dropFirst(repositoryPath.count)
         let comments = "issues/\(pullRequest)/comments"
         switch request.method {

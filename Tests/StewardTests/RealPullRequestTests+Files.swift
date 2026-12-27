@@ -1,15 +1,17 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 extension RealPullRequestTests {
     /// Every path a merged pull request touched, read at its head and at
     /// its merge base: through the run's context one by one, and through
     /// the reader all in one call.
-    @Test("every file a merged pull request changed reads as git show prints it, at the head and the merge base",
-          // The largest of each repository's recorded pull requests, and
-          // a small one: some eighty paths, each shown and read at both sides.
-          arguments: ["swift-steward-22", "swift-steward-26", "git-diff-parser-8"])
+    @Test(
+        "every file a merged pull request changed reads as git show prints it, at the head and the merge base",
+        // The largest of each repository's recorded pull requests, and
+        // a small one: some eighty paths, each shown and read at both sides.
+        arguments: ["swift-steward-22", "swift-steward-26", "git-diff-parser-8"],
+    )
     func files(name: String) async throws {
         let payload = try EventPayload.pullRequest(name)
         let base = try payload.sha(of: "base")
@@ -28,7 +30,7 @@ extension RealPullRequestTests {
         let oracle = GitOracle(directory: mirror.path)
         let git = context.git
         let paths = Array(Set(
-            git.createdFiles + git.modifiedFiles + git.deletedFiles + git.renamedFiles.flatMap { [$0.from, $0.to] }
+            git.createdFiles + git.modifiedFiles + git.deletedFiles + git.renamedFiles.flatMap { [$0.from, $0.to] },
         )).sorted()
         #expect(!paths.isEmpty)
         let reader = GitRepository(git: Git(directory: mirror.path))

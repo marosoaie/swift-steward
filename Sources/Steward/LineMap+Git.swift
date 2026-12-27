@@ -19,7 +19,7 @@ extension LineMap {
             attributesFrom: mergeBase,
             options: ["--unified=0"],
             into: Collector(),
-            parsing: ParsingOptions()
+            parsing: ParsingOptions(),
         ).map
     }
 }

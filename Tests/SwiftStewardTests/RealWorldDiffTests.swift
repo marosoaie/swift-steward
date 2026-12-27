@@ -11,12 +11,12 @@ import Testing
     "Real-world large diffs",
     .serialized,
     .timeLimit(.minutes(10)),
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct RealWorldDiffTests {
     @Test(
         "the command line tool's per-file counts match git apply --numstat",
-        arguments: RealWorldFixture.allCases
+        arguments: RealWorldFixture.allCases,
     )
     func matchesGitNumstat(fixture: RealWorldFixture) async throws {
         let diffURL = try await RealWorldFixtureStore.localDiffURL(for: fixture)
@@ -35,7 +35,7 @@ struct RealWorldDiffTests {
         #expect(ours.count == oracle.count)
         #expect(
             mismatched.isEmpty,
-            "\(mismatched.count) files disagree with numstat; first: \(mismatched.prefix(5))"
+            "\(mismatched.count) files disagree with numstat; first: \(mismatched.prefix(5))",
         )
     }
 
@@ -55,13 +55,13 @@ struct RealWorldDiffTests {
         let changes = try Self.parseStreaming(contentsOf: diffURL)
         let changedLine = try #require(changes.ranges(in: sample.path).first?.lowerBound)
         let log = """
-        /ci/checkout/\(sample.path):\(changedLine):1: warning: on a changed line
-        /ci/checkout/\(sample.path):9000000:1: warning: far from any change
-        """
+            /ci/checkout/\(sample.path):\(changedLine):1: warning: on a changed line
+            /ci/checkout/\(sample.path):9000000:1: warning: far from any change
+            """
         let logURL = RealWorldFixtureStore.cacheDirectory.appendingPathComponent("cli-smoke.log")
         try Data(log.utf8).write(to: logURL)
         let filtered = String(decoding: try CommandLineTool.run(
-            arguments: ["filter", logURL.path, "--diff", diffURL.path, "--format", "text"]
+            arguments: ["filter", logURL.path, "--diff", diffURL.path, "--format", "text"],
         ), as: UTF8.self)
         #expect(filtered.contains("on a changed line"))
         #expect(!filtered.contains("far from any change"))

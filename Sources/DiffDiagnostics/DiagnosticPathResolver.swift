@@ -52,7 +52,7 @@ package struct DiagnosticPathResolver: Sendable {
         exactPaths: some Sequence<String> = [],
         repoRoots: [String] = [],
         existsInCheckout: (@Sendable (String) -> Bool)? = nil,
-        realPathInCheckout: (@Sendable (String) -> String?)? = nil
+        realPathInCheckout: (@Sendable (String) -> String?)? = nil,
     ) {
         self.paths = Set(paths)
         self.exactPaths = Set(exactPaths)

@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 // Regression (Copilot review): the cut could fall between a note that
 // opens a block and the later note that closes it, and the cut line and

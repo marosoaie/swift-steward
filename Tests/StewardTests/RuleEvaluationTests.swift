@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Evaluating rules")
 struct RuleEvaluationTests {
@@ -29,7 +29,9 @@ struct RuleEvaluationTests {
         #expect(findings.map(\.rule) == ["First", "First", "Third"])
         #expect(findings[2].location == Location(path: "a.swift", line: 1))
         #expect(await recording.finish() == [
-            .error("First: 2 findings\n"), .error("Second: 0 findings\n"), .error("Third: 1 finding, 1 failing\n"),
+            .error("First: 2 findings\n"),
+            .error("Second: 0 findings\n"),
+            .error("Third: 1 finding, 1 failing\n"),
         ])
     }
 
@@ -65,7 +67,8 @@ struct RuleEvaluationTests {
     }
 
     @Test("cancelling the run stops it before the next rule, whether the rule then returns or throws", arguments: [
-        false, true,
+        false,
+        true,
     ])
     func cancellation(throwsAfterwards: Bool) async {
         let rules = [

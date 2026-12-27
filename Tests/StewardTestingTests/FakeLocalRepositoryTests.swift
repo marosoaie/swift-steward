@@ -31,10 +31,18 @@ struct FakeLocalRepositoryTests {
     }
 
     @Test("a path names one file byte for byte, and a path with files under it is a directory", arguments: [
-        ("Sources/App/Loader.swift", "file"), ("Sources", "directory"), ("Sources/App", "directory"),
-        ("Sources/", "none"), ("./README.md", "none"), ("README.md/", "none"), ("readme.md", "none"),
-        ("Sources/App/Loader", "none"), ("", "none"), ("/README.md", "none"),
-        ("caf\u{E9}.swift", "file"), ("cafe\u{301}.swift", "none"),
+        ("Sources/App/Loader.swift", "file"),
+        ("Sources", "directory"),
+        ("Sources/App", "directory"),
+        ("Sources/", "none"),
+        ("./README.md", "none"),
+        ("README.md/", "none"),
+        ("readme.md", "none"),
+        ("Sources/App/Loader", "none"),
+        ("", "none"),
+        ("/README.md", "none"),
+        ("caf\u{E9}.swift", "file"),
+        ("cafe\u{301}.swift", "none"),
     ])
     func paths(path: String, kind: String) async throws {
         let read = try await Self.files.contents(ofFileAt: path, in: Self.head, limit: .max)
@@ -45,15 +53,21 @@ struct FakeLocalRepositoryTests {
         }
     }
 
-    @Test("a file given at a path no file in git has isn't there, as in a run",
-          arguments: ["./a.swift", "/a.swift", "a//b.swift", "a/../b.swift", "a.swift/", ""])
+    @Test(
+        "a file given at a path no file in git has isn't there, as in a run",
+        arguments: ["./a.swift", "/a.swift", "a//b.swift", "a/../b.swift", "a.swift/", ""],
+    )
     func invalidPaths(path: String) async throws {
         let files = FakeLocalRepository([Self.head: [path: Array("given\n".utf8)]])
         #expect(try await files.contents(ofFileAt: path, in: Self.head, limit: .max) == .noSuchFile)
     }
 
     @Test("a file over the limit is reported by its size, and one at the limit is read", arguments: [
-        (17, true), (18, true), (16, false), (0, false), (-1, false),
+        (17, true),
+        (18, true),
+        (16, false),
+        (0, false),
+        (-1, false),
     ])
     func limits(limit: Int, isRead: Bool) async throws {
         let read = try await Self.files.contents(ofFileAt: "Sources/App/Loader.swift", in: Self.head, limit: limit)

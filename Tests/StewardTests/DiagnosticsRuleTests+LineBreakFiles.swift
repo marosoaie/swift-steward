@@ -1,7 +1,7 @@
 import Foundation
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// Which changed files the rule reads line breaks for, and under which key.
 extension DiagnosticsRuleTests {
@@ -15,7 +15,7 @@ extension DiagnosticsRuleTests {
 
     @Test(
         "head copies are read in batches until a limit in all, and a file past it by its diff's lines",
-        arguments: [1, headBatch * headCopy.utf8.count, headBatch * headCopy.utf8.count + 1]
+        arguments: [1, headBatch * headCopy.utf8.count, headBatch * headCopy.utf8.count + 1],
     )
     func headReadLimitInAll(limit: Int) async throws {
         // Two files more than a batch holds: the first past it with
@@ -102,7 +102,7 @@ extension DiagnosticsRuleTests {
         // SwiftFormat's line 3 is git's line 2, the one added.
         let format = try reports.write(
             "/workspace/\(decomposed):3:1: warning: (semicolons) Remove semicolons.\n",
-            to: "swiftformat.log"
+            to: "swiftformat.log",
         )
 
         let (findings, _) = try await run([.swiftFormat(format)], failingOn: .warning, in: context)

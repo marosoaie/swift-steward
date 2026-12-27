@@ -29,13 +29,13 @@ struct GitRepository: LocalRepository {
         ofFilesAt paths: [String],
         in commit: String,
         limit: Int,
-        pathBytesPerCall: Int
+        pathBytesPerCall: Int,
     ) async throws -> [FileContents] {
         let names = paths.map(Self.treePath)
         let entries = try await entries(
             named: Set(names.compactMap(\.self)),
             in: commit,
-            pathBytesPerCall: pathBytesPerCall
+            pathBytesPerCall: pathBytesPerCall,
         )
         let readable = entries.values.filter { $0.isRegularFile && $0.size.map { $0 <= limit } ?? false }
         let objects = try await objects(Set(readable.map(\.object)).sorted())
@@ -50,14 +50,14 @@ struct GitRepository: LocalRepository {
                     reason: """
                         it gave no size for \(String(decoding: name, as: UTF8.self)): the repository lacks \
                         its object \(entry.object), as a partial clone can
-                        """
+                        """,
                 )
             }
             guard size <= limit else { return .tooLarge(size: size) }
             guard let object = objects[entry.object] else {
                 throw ContextError.unexpectedGitOutput(
                     arguments: ["cat-file", "--batch"],
-                    reason: "it printed no \(entry.object)"
+                    reason: "it printed no \(entry.object)",
                 )
             }
             // `ls-tree` and `cat-file` disagree only when the repository

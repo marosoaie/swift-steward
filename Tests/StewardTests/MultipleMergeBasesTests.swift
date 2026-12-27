@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("A pull request with more than one merge base")
 struct MultipleMergeBasesTests {
@@ -82,9 +82,10 @@ struct MultipleMergeBasesTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A main branch and a feature branch that each merged the other's first
 /// commit, with the feature checked out.
-private struct CrissCross {
+private struct CrissCross { // swiftlint:disable:this one_declaration_per_file
     /// The feature's first commit, which adds `b.swift`, and main's, which
     /// adds `c.swift`: the two merge bases.
     let first, main: String

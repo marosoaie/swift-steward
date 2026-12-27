@@ -20,19 +20,19 @@ extension PullRequest {
         base: Branch = Branch(
             name: "main",
             commit: FixtureDefaults.baseCommit,
-            repository: FixtureDefaults.repository
+            repository: FixtureDefaults.repository,
         ),
         head: Branch = Branch(
             name: "feature",
             commit: FixtureDefaults.headCommit,
-            repository: FixtureDefaults.repository
+            repository: FixtureDefaults.repository,
         ),
         labels: [String] = [],
         webURL: String? = nil,
         additions: Int = 0,
         deletions: Int = 0,
         changedFiles: Int = 0,
-        commits: Int = 0
+        commits: Int = 0,
     ) -> PullRequest {
         PullRequest(
             number: number,
@@ -48,7 +48,7 @@ extension PullRequest {
             additions: additions,
             deletions: deletions,
             changedFiles: changedFiles,
-            commits: commits
+            commits: commits,
         )
     }
 }

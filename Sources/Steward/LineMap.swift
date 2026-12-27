@@ -59,9 +59,10 @@ public struct LineMap: Sendable, Hashable {
     public func headLocation(ofLine line: Int, inFile path: String) -> Location? {
         guard line >= 1 else { return nil }
         guard let file = files[path] else { return Location(path: path, line: line) }
-        guard let headPath = file.headPath,
-              let shifts = file.shifts,
-              let headLine = Self.headLine(ofBuiltLine: line, shifts: shifts)
+        guard
+            let headPath = file.headPath,
+            let shifts = file.shifts,
+            let headLine = Self.headLine(ofBuiltLine: line, shifts: shifts)
         else { return nil }
         return Location(path: headPath, line: headLine)
     }

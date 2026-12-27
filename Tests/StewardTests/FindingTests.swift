@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Findings")
 struct FindingTests {
@@ -28,7 +28,10 @@ struct FindingTests {
     }
 
     @Test("every kind survives a round trip through JSON", arguments: [
-        Finding.Kind.failure, .warning, .message, .markdown,
+        Finding.Kind.failure,
+        .warning,
+        .message,
+        .markdown,
     ])
     func roundTrip(kind: Finding.Kind) throws {
         let finding = Finding(kind: kind, text: "t\n|x|", location: Location(path: "p", line: 1), rule: "R")

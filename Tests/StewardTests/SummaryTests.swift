@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The summary")
 struct SummaryTests {
@@ -12,7 +12,7 @@ struct SummaryTests {
         _ findings: [Finding],
         repository: String = "o/r",
         origin: Summary.Origin = run,
-        unlinkedPaths: Set<String> = []
+        unlinkedPaths: Set<String> = [],
     ) -> String {
         Summary(
             report: Report(
@@ -20,11 +20,11 @@ struct SummaryTests {
                 pullRequestNumber: 7,
                 headCommit: head,
                 findings: findings,
-                generator: "Steward"
+                generator: "Steward",
             ),
             serverURL: server,
             origin: origin,
-            unlinkedPaths: unlinkedPaths
+            unlinkedPaths: unlinkedPaths,
         ).text
     }
 
@@ -33,7 +33,7 @@ struct SummaryTests {
         let document = try String(
             contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
                 .appendingPathComponent("../../docs/danger.md"),
-            encoding: .utf8
+            encoding: .utf8,
         )
         let section = try #require(document.components(separatedBy: "### What it says").dropFirst().first)
         let block = try #require(section.components(separatedBy: "```markdown\n").dropFirst().first?
@@ -50,10 +50,10 @@ struct SummaryTests {
                 pullRequestNumber: 7,
                 headCommit: Self.head,
                 findings: findings,
-                generator: "Steward 0.1.0"
+                generator: "Steward 0.1.0",
             ),
             serverURL: Self.server,
-            origin: Self.run
+            origin: Self.run,
         )
         #expect(summary.text == expected)
     }
@@ -164,7 +164,8 @@ struct SummaryTests {
     }
 
     @Test("links start from a GitHub Enterprise server's URL, with or without a trailing slash", arguments: [
-        "https://ghe.example.com", "https://ghe.example.com/",
+        "https://ghe.example.com",
+        "https://ghe.example.com/",
     ])
     func enterpriseServer(server: String) {
         let summary = Summary(
@@ -173,10 +174,10 @@ struct SummaryTests {
                 pullRequestNumber: 1,
                 headCommit: Self.head,
                 findings: [.warning("w", at: Location(path: "a"))],
-                generator: "Steward"
+                generator: "Steward",
             ),
             serverURL: URL(string: server)!,
-            origin: .workflowRun(nil)
+            origin: .workflowRun(nil),
         )
         #expect(summary.text.contains("(https://ghe.example.com/o/r/blob/\(Self.head)/a)"))
     }

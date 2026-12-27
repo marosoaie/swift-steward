@@ -17,7 +17,7 @@ struct RecordingConsole: Sendable {
         self.continuation = continuation
         console = Console(
             writeOutput: { continuation.yield(.output($0)) },
-            writeError: { continuation.yield(.error($0)) }
+            writeError: { continuation.yield(.error($0)) },
         )
     }
 

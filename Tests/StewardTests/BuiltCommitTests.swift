@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// `GITHUB_SHA` is the merge commit, which a workflow that checks out the
 /// pull request's head never fetches.
@@ -17,19 +17,21 @@ struct BuiltCommitTests {
         let context = try await Context.actions(environment: clone.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         #expect(context.run.builtCommit == fixture.head)
         #expect(context.run.lineMap == .identity)
         let original = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
-            head: fixture.head
+            head: fixture.head,
         ))
         #expect(context.git == original.git)
     }
 
     @Test("with neither the merge commit nor the head checked out, the built commit is refused", arguments: [
-        "the base", "an earlier commit of the pull request", "a later push to the branch",
+        "the base",
+        "an earlier commit of the pull request",
+        "a later push to the branch",
     ])
     func otherCheckedOut(checkout: String) async throws {
         let fixture = try PullRequestFixture()
@@ -62,14 +64,17 @@ struct BuiltCommitTests {
         let repository = try TestRepository()
         defer { repository.remove() }
         try repository.git([
-            "fetch", "--quiet", fixture.repository.path,
-            "feature:refs/remotes/origin/feature", "main:refs/remotes/origin/main",
+            "fetch",
+            "--quiet",
+            fixture.repository.path,
+            "feature:refs/remotes/origin/feature",
+            "main:refs/remotes/origin/main",
         ])
 
         let environment = try repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         )
         await #expect(throws: ContextError.missingCommit(.built, sha: fixture.built)) {
             try await Context.actions(environment: environment)
@@ -84,7 +89,7 @@ struct BuiltCommitTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         #expect(context.run.builtCommit == fixture.built)
         #expect(context.run.lineMap != .identity)

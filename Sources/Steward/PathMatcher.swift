@@ -79,7 +79,7 @@ struct PathMatcher: Sendable {
     private static func starToken(
         in bytes: [UInt8],
         at index: Int,
-        pattern: PathPattern
+        pattern: PathPattern,
     ) throws(PathPatternError) -> (Token, end: Int) {
         let end = bytes[index...].firstIndex { $0 != .star } ?? bytes.count
         guard end - index > 1 else { return (.anyBytesInComponent, end) }
@@ -145,8 +145,10 @@ struct PathMatcher: Sendable {
             // byte; following every chain to its end would be quadratic in a
             // run of `**/`.
             var next = position
-            while reached.insert(next).inserted, next < tokens.count,
-                  tokens[next].matchesNothing(atComponentStart: atComponentStart) {
+            while
+                reached.insert(next).inserted,
+                next < tokens.count,
+                tokens[next].matchesNothing(atComponentStart: atComponentStart) {
                 next += 1
             }
         }

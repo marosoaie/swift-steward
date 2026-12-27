@@ -33,7 +33,7 @@ extension GitHubHost {
         return try await pages(operation, keeping: summary) { page in
             let output = try await client.issuesListComments(
                 path: .init(owner: owner, repo: repository, issueNumber: number),
-                query: .init(perPage: commentsPerPage, page: page)
+                query: .init(perPage: commentsPerPage, page: page),
             )
             switch output {
             case let .ok(response):
@@ -55,7 +55,7 @@ extension GitHubHost {
         _ operation: String,
         from page: Int = 1,
         keeping keep: (Item) -> Kept?,
-        reading read: (_ page: Int) async throws -> ([Item], link: String?)
+        reading read: (_ page: Int) async throws -> ([Item], link: String?),
     ) async throws -> [Kept] {
         let (items, link) = try await perform(operation) { try await read(page) }
         let kept = items.compactMap(keep)
@@ -66,7 +66,7 @@ extension GitHubHost {
             throw PullRequestHostError(
                 kind: .malformedResponse,
                 operation: operation,
-                message: "page \(page) still links a next page; giving up after \(Self.maximumCommentPages)"
+                message: "page \(page) still links a next page; giving up after \(Self.maximumCommentPages)",
             )
         }
         return try await kept + pages(operation, from: page + 1, keeping: keep, reading: read)
@@ -77,7 +77,7 @@ extension GitHubHost {
         return try await perform(operation) {
             let output = try await client.issuesCreateComment(
                 path: .init(owner: owner, repo: repository, issueNumber: number),
-                body: .json(.init(body: marker.marking(body)))
+                body: .json(.init(body: marker.marking(body))),
             )
             switch output {
             case let .created(response):
@@ -101,7 +101,7 @@ extension GitHubHost {
         return try await perform(operation) {
             let output = try await client.issuesUpdateComment(
                 path: .init(owner: owner, repo: repository, commentId: id.rawValue),
-                body: .json(.init(body: marker.marking(body)))
+                body: .json(.init(body: marker.marking(body))),
             )
             switch output {
             case let .ok(response):
@@ -122,7 +122,7 @@ extension GitHubHost {
         let operation = "issues/delete-comment"
         return try await perform(operation) {
             let output = try await client.issuesDeleteComment(
-                path: .init(owner: owner, repo: repository, commentId: id.rawValue)
+                path: .init(owner: owner, repo: repository, commentId: id.rawValue),
             )
             switch output {
             case .noContent:
@@ -192,7 +192,7 @@ extension GitHubHost {
             throw PullRequestHostError(
                 kind: .malformedResponse,
                 operation: operation,
-                message: String(describing: error)
+                message: String(describing: error),
             )
         }
     }

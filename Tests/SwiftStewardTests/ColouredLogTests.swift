@@ -25,7 +25,8 @@ struct ColouredLogTests {
                 case .swiftlint: SwiftLintLogParser()
                 case .swiftformat: SwiftFormatLogParser()
                 }
-            stride(from: 0, to: log.count, by: chunkSize).forEach { start in
+            // Each chunk advances the same parser.
+            for start in stride(from: 0, to: log.count, by: chunkSize) {
                 parser.consume(log[start...].prefix(chunkSize))
             }
             return parser.finalize()
@@ -42,7 +43,7 @@ struct ColouredLogTests {
 
     @Test(
         "a coloured Swift 6.4 log gives the diagnostics of its plain twin, through each line parser",
-        arguments: Tool.allCases
+        arguments: Tool.allCases,
     )
     func colouredTwin(tool: Tool) throws {
         let coloured = try Self.bytes(of: "swift-6.4.log")
@@ -56,27 +57,38 @@ struct ColouredLogTests {
     func cleanDiagnostics() throws {
         #expect(Tool.xcodebuild.diagnostics(in: try Self.bytes(of: "swift-6.4.log")) == [
             Diagnostic(
-                path: "/ci/Scratch/Sources/CScratch/probe.c", line: 4, column: 2,
-                severity: .warning, message: "\"hand-rolled warning\"", rule: "-W#warnings"
+                path: "/ci/Scratch/Sources/CScratch/probe.c",
+                line: 4,
+                column: 2,
+                severity: .warning,
+                message: "\"hand-rolled warning\"",
+                rule: "-W#warnings",
             ),
             Diagnostic(
-                path: nil, line: nil, severity: .error,
+                path: nil,
+                line: nil,
+                severity: .error,
                 message: """
                     SwiftCompile normal arm64 /ci/Scratch/Sources/Scratch/Error.swift failed with a nonzero \
                     exit code. Command line:     cd /ci
-                    """
+                    """,
             ),
             Diagnostic(
-                path: "/ci/Scratch/Sources/Scratch/Error.swift", line: 2, column: 12,
-                severity: .error, message: "cannot convert return expression of type 'String' to return type 'Int'"
+                path: "/ci/Scratch/Sources/Scratch/Error.swift",
+                line: 2,
+                column: 12,
+                severity: .error,
+                message: "cannot convert return expression of type 'String' to return type 'Int'",
             ),
             Diagnostic(
-                path: "/ci/Scratch/Sources/Scratch/Warning.swift", line: 2, column: 9,
+                path: "/ci/Scratch/Sources/Scratch/Warning.swift",
+                line: 2,
+                column: 9,
                 severity: .warning,
                 message: """
                     initialization of immutable value 'unused' was never used; consider replacing with \
                     assignment to '_' or removing it [#NoUsage]
-                    """
+                    """,
             ),
             Diagnostic(path: nil, line: nil, severity: .error, message: "Build failed"),
         ])
@@ -114,10 +126,18 @@ struct ColouredLogTests {
         func filter(_ log: String) throws -> String {
             String(decoding: try CommandLineTool.run(
                 arguments: [
-                    "filter", try Self.fixture(log).path, "--diff", diff,
-                    "--tool", "xcodebuild", "--format", "github", "--fail-on", "warning",
+                    "filter",
+                    try Self.fixture(log).path,
+                    "--diff",
+                    diff,
+                    "--tool",
+                    "xcodebuild",
+                    "--format",
+                    "github",
+                    "--fail-on",
+                    "warning",
                 ],
-                exitCode: 1
+                exitCode: 1,
             ), as: UTF8.self)
         }
         let plain = try filter("swift-6.4-no-color.log")
@@ -127,7 +147,7 @@ struct ColouredLogTests {
 
     @Test(
         "sequences in the middle of a line parse like the plain line, wherever they sit",
-        arguments: 0..<200
+        arguments: 0..<200,
     )
     func insertedSequences(seed: UInt64) {
         let plain = Array("""
@@ -136,14 +156,24 @@ struct ColouredLogTests {
 
             """.utf8)
         let sequences = [
-            "\u{1B}[0m", "\u{1B}[1;33m", "\u{1B}[38;5;196m", "\u{1B}[38:2::255:0:0m", "\u{1B}[m",
-            "\u{1B}]8;;https://docs.swift.org/x\u{1B}\\", "\u{1B}]8;;\u{1B}\\", "\u{1B}]0;title\u{07}",
-            "\u{1B}(B", "\u{1B}7", "\u{1B}[?25l",
+            "\u{1B}[0m",
+            "\u{1B}[1;33m",
+            "\u{1B}[38;5;196m",
+            "\u{1B}[38:2::255:0:0m",
+            "\u{1B}[m",
+            "\u{1B}]8;;https://docs.swift.org/x\u{1B}\\",
+            "\u{1B}]8;;\u{1B}\\",
+            "\u{1B}]0;title\u{07}",
+            "\u{1B}(B",
+            "\u{1B}7",
+            "\u{1B}[?25l",
         ].map { Array($0.utf8) }
         var generator = SeededGenerator(seed: seed)
         // Before any byte, a newline or a UTF-8 continuation byte too:
         // removal rejoins what a sequence splits.
-        let coloured = plain.reduce(into: [UInt8]()) { coloured, byte in
+        var coloured: [UInt8] = []
+        // Advance the same seeded generator across bytes.
+        for byte in plain {
             if Int.random(in: 0..<4, using: &generator) == 0 {
                 coloured += sequences.randomElement(using: &generator) ?? []
             }
@@ -195,26 +225,38 @@ struct ColouredLogTests {
     func arbitraryBytes(seed: UInt64) {
         let alphabet = Array("\u{1B}\u{1B}\u{1B}[]P_\\\u{07};:0129m(B 7w".utf8) + [0x7F, 0xC3, 0xFF]
         var generator = SeededGenerator(seed: seed)
-        (0..<200).forEach { _ in
-            let line = (0..<Int.random(in: 0...48, using: &generator)).compactMap { _ in
-                alphabet.randomElement(using: &generator)
+        // Each sample continues the same random stream.
+        for _ in 0..<200 {
+            var line: [UInt8] = []
+            for _ in 0..<Int.random(in: 0...48, using: &generator) {
+                if let byte = alphabet.randomElement(using: &generator) { line.append(byte) }
             }
             // A slice that doesn't start at zero, as the line splitter's don't.
             let padded = [UInt8(ascii: "x")] + line
             let plain = TerminalEscapes.removing(from: padded[1...])
             #expect(!plain.contains(TerminalEscapes.escape))
             var rest = line[...]
-            let keepsOrder = plain.allSatisfy { byte in
-                guard let found = rest.firstIndex(of: byte) else { return false }
+            var keepsOrder = true
+            // Each match advances the search cursor.
+            for byte in plain {
+                guard let found = rest.firstIndex(of: byte) else {
+                    keepsOrder = false
+                    break
+                }
                 rest = rest[rest.index(after: found)...]
-                return true
             }
             #expect(keepsOrder)
         }
     }
 
     @Test("damaged sequences never trap and leave the lines around them alone", arguments: [
-        "\u{1B}", "\u{1B}[", "\u{1B}[1;3", "\u{1B}]8;;https://x", "\u{1B}]8;;\u{1B}", "\u{1B}\u{1B}", "\u{1B}(",
+        "\u{1B}",
+        "\u{1B}[",
+        "\u{1B}[1;3",
+        "\u{1B}]8;;https://x",
+        "\u{1B}]8;;\u{1B}",
+        "\u{1B}\u{1B}",
+        "\u{1B}(",
     ])
     func damagedLines(damage: String) {
         let diagnostic = "/ci/a.swift:1:2: warning: kept"
@@ -226,16 +268,19 @@ struct ColouredLogTests {
 
     @Test("an unterminated control string hides the rest of its line, as a terminal would")
     func unterminatedControlString() {
-        #expect(Tool.generic.diagnostics(in: Array("""
-            /ci/a.swift:1:2: \u{1B}]8;;https://x warning: hidden
-            /ci/b.swift:3:4: warning: shown
+        #expect(Tool.generic.diagnostics(
+            in: Array("""
+                /ci/a.swift:1:2: \u{1B}]8;;https://x warning: hidden
+                /ci/b.swift:3:4: warning: shown
 
-            """.utf8)).map(\.path) == ["/ci/b.swift"])
+                """.utf8),
+        ).map(\.path) == ["/ci/b.swift"])
     }
 }
 
+// Private helpers must remain with their consumers.
 /// SplitMix64: a fixed sequence per seed, so a failure names its case.
-private struct SeededGenerator: RandomNumberGenerator {
+private struct SeededGenerator: RandomNumberGenerator { // swiftlint:disable:this one_declaration_per_file
     var state: UInt64
 
     init(seed: UInt64) {

@@ -9,9 +9,20 @@ extension Git {
     /// merge hunks, move them, hide a file, or split a rename. `-l1000` is
     /// git's default rename limit. Callers add the context lines they need.
     static let diffOptions = [
-        "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
-        "--src-prefix=a/", "--dst-prefix=b/", "-M", "-l1000", "--submodule=short", "--ignore-submodules=none",
-        "--inter-hunk-context=0", "--diff-algorithm=myers", "--indent-heuristic", "-O/dev/null",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-relative",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "-M",
+        "-l1000",
+        "--submodule=short",
+        "--ignore-submodules=none",
+        "--inter-hunk-context=0",
+        "--diff-algorithm=myers",
+        "--indent-heuristic",
+        "-O/dev/null",
     ]
 
     /// Settings with no command-line option that change `git diff`'s bytes,
@@ -23,8 +34,14 @@ extension Git {
     /// could the checkout's own `.gitattributes`, which `diff` reads from a
     /// commit instead.
     static let diffConfiguration = [
-        "-c", "core.quotePath=true", "-c", "diff.suppressBlankEmpty=false", "-c", "core.bigFileThreshold=512m",
-        "-c", "core.attributesFile=/dev/null",
+        "-c",
+        "core.quotePath=true",
+        "-c",
+        "diff.suppressBlankEmpty=false",
+        "-c",
+        "core.bigFileThreshold=512m",
+        "-c",
+        "core.attributesFile=/dev/null",
     ]
 
     /// The SHA of the commit `revision` names, such as a SHA or `HEAD`, or
@@ -84,7 +101,13 @@ extension Git {
     func pathsUnsettingDiff(_ paths: [[UInt8]], attributesFrom source: String) async throws -> Set<[UInt8]> {
         guard !paths.isEmpty else { return [] }
         let arguments = [
-            "-c", "core.attributesFile=/dev/null", "check-attr", "--source=\(source)", "-z", "--stdin", "diff",
+            "-c",
+            "core.attributesFile=/dev/null",
+            "check-attr",
+            "--source=\(source)",
+            "-z",
+            "--stdin",
+            "diff",
         ]
         let outcome = try await run(arguments, input: paths.flatMap { $0 + [0] }, into: [UInt8]()) {
             $0.append(contentsOf: $1)
@@ -111,7 +134,7 @@ extension Git {
         attributesFrom attributes: String,
         options: [String] = [],
         into consumer: Consumer,
-        parsing parsingOptions: ParsingOptions
+        parsing parsingOptions: ParsingOptions,
     ) async throws -> Consumer {
         let arguments = Self.diffConfiguration + ["--attr-source=\(attributes)", "diff"] + Self.diffOptions + options
             + [old, new, "--"]

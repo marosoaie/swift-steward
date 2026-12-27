@@ -1,6 +1,6 @@
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The run's log")
 struct LogTests {
@@ -14,7 +14,9 @@ struct LogTests {
             log.error("Broken")
         }
         #expect(await recording.finish() == [
-            .error(#"\u{3A}:set-output name=x::y\#n"#), .error("warning: Careful\nnow\n"), .error("error: Broken\n"),
+            .error(#"\u{3A}:set-output name=x::y\#n"#),
+            .error("warning: Careful\nnow\n"),
+            .error("error: Broken\n"),
         ])
     }
 
@@ -25,7 +27,8 @@ struct LogTests {
         log.write("::group::g\n  ::endgroup::\nmid ::a::b ##[c]")
         log.warning("::x::y")
         #expect(await recording.finish() == [
-            .error(#"\u{3A}:group::g\#n  \u{3A}:endgroup::\#nmid ::a::b #\u{23}[c]\#n"#), .error("warning: ::x::y\n"),
+            .error(#"\u{3A}:group::g\#n  \u{3A}:endgroup::\#nmid ::a::b #\u{23}[c]\#n"#),
+            .error("warning: ::x::y\n"),
         ])
     }
 
@@ -36,7 +39,8 @@ struct LogTests {
         log.write("one\u{1B}[2J\ttwo\nthree\rfour")
         log.warning("\u{9B}31m")
         #expect(await recording.finish() == [
-            .error(#"one\u{1B}[2J\#ttwo\#nthree\u{D}four\#n"#), .error(#"warning: \u{9B}31m\#n"#),
+            .error(#"one\u{1B}[2J\#ttwo\#nthree\u{D}four\#n"#),
+            .error(#"warning: \u{9B}31m\#n"#),
         ])
     }
 
@@ -72,7 +76,7 @@ struct LogTests {
 
     @Test(
         "in CI, text that could pass for a workflow command is logged with commands paused",
-        arguments: Disguise.allCases
+        arguments: Disguise.allCases,
     )
     func pausedCommands(disguise: Disguise) async {
         let recording = RecordingConsole()
@@ -102,8 +106,11 @@ struct LogTests {
             try await log.group("Rules") { () throws(CancellationError) in throw CancellationError() }
         }
         #expect(await recording.finish() == [
-            .error("::group::Context%0A50%25\n"), .error("inside\n"), .error("::endgroup::\n"),
-            .error("::group::Rules\n"), .error("::endgroup::\n"),
+            .error("::group::Context%0A50%25\n"),
+            .error("inside\n"),
+            .error("::endgroup::\n"),
+            .error("::group::Rules\n"),
+            .error("::endgroup::\n"),
         ])
     }
 

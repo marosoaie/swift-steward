@@ -1,7 +1,7 @@
 import Foundation
-@testable import GitHubAPI
 import OpenAPIRuntime
 import Testing
+@testable import GitHubAPI
 
 /// Responses recorded from this repository's PRs on 2026-10-24 decode with
 /// the generated types, through the client's real decoding path.
@@ -35,7 +35,7 @@ struct FixtureDecodingTests {
         let created = try await Client.replaying("issues-create-comment.macos-created")
             .issuesCreateComment(
                 path: .init(owner: owner, repo: repo, issueNumber: 21),
-                body: .json(.init(body: "comment"))
+                body: .json(.init(body: "comment")),
             )
         let comment = try created.created.body.json
 
@@ -48,7 +48,7 @@ struct FixtureDecodingTests {
         let updated = try await Client.replaying("issues-update-comment.macos-updated")
             .issuesUpdateComment(
                 path: .init(owner: owner, repo: repo, commentId: comment.id),
-                body: .json(.init(body: "comment"))
+                body: .json(.init(body: "comment")),
             )
         #expect(try updated.ok.body.json.id == comment.id)
 
@@ -62,7 +62,7 @@ struct FixtureDecodingTests {
         let created = try await Client.replaying("issues-create-comment.actions-created")
             .issuesCreateComment(
                 path: .init(owner: owner, repo: repo, issueNumber: 21),
-                body: .json(.init(body: "comment"))
+                body: .json(.init(body: "comment")),
             )
         let comment = try created.created.body.json
         #expect(comment.user?.login == "github-actions[bot]")

@@ -34,7 +34,7 @@ struct EventPayload {
         action: String? = nil,
         base: String? = nil,
         head: String? = nil,
-        fields: [String: Any] = [:]
+        fields: [String: Any] = [:],
     ) -> EventPayload {
         var payload = self
         var pullRequest = (object["pull_request"] as? [String: Any] ?? [:]).merging(fields) { $1 }
@@ -58,7 +58,8 @@ struct EventPayload {
     func repository(_ repository: String, of branches: String...) -> EventPayload {
         var payload = self
         var pullRequest = object["pull_request"] as? [String: Any] ?? [:]
-        branches.forEach { branch in
+        // Update nested fields in one payload.
+        for branch in branches {
             var fields = pullRequest[branch] as? [String: Any] ?? [:]
             var repo = fields["repo"] as? [String: Any] ?? [:]
             repo["full_name"] = repository

@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
 import PullRequestHosting
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("A GitHub Actions run's context")
 struct ContextActionsTests {
@@ -13,7 +13,7 @@ struct ContextActionsTests {
         let environment = try fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         )
         let context = try await Context.actions(environment: environment)
 
@@ -43,7 +43,7 @@ struct ContextActionsTests {
         let environment = try fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         )
         let map = try await Context.actions(environment: environment).run.lineMap
         #expect(map.headLocation(ofLine: 2, inFile: "a.swift") == nil)
@@ -61,7 +61,7 @@ struct ContextActionsTests {
         let environment = try fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         )
         let context = try await Context.actions(environment: environment)
         #expect(context.run.mode == .actions)
@@ -119,7 +119,7 @@ struct ContextActionsTests {
         try FileManager.default.removeItem(at: repository.url.appendingPathComponent("file.swift"))
         try FileManager.default.createSymbolicLink(
             at: repository.url.appendingPathComponent("file.swift"),
-            withDestinationURL: URL(fileURLWithPath: "target.swift")
+            withDestinationURL: URL(fileURLWithPath: "target.swift"),
         )
         let head = try repository.commit("Link the file", at: time + 10)
         // The built tree has a type change against the head too.
@@ -127,13 +127,13 @@ struct ContextActionsTests {
         try FileManager.default.removeItem(at: repository.url.appendingPathComponent("other.swift"))
         try FileManager.default.createSymbolicLink(
             at: repository.url.appendingPathComponent("other.swift"),
-            withDestinationURL: URL(fileURLWithPath: "target.swift")
+            withDestinationURL: URL(fileURLWithPath: "target.swift"),
         )
         try repository.commit("Link the other file", at: time + 20)
         let built = try repository.merge("feature", at: time + 30)
 
         let context = try await Context.actions(
-            environment: repository.actionsEnvironment(base: base, head: head, built: built)
+            environment: repository.actionsEnvironment(base: base, head: head, built: built),
         )
         #expect(context.git.createdFiles == ["file.swift"])
         #expect(context.git.deletedFiles == ["file.swift"])
@@ -170,7 +170,7 @@ struct ContextActionsTests {
         let built = try repository.merge("upper", at: time + 50)
 
         let context = try await Context.actions(
-            environment: repository.actionsEnvironment(action: "synchronize", base: lower, head: head, built: built)
+            environment: repository.actionsEnvironment(action: "synchronize", base: lower, head: head, built: built),
         )
         #expect(context.git.mergeBase == lower)
         #expect(context.git.modifiedFiles == ["upper.swift"])

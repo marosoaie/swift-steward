@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Commits read from git log's NUL-separated fields")
 struct CommitLogTests {
@@ -17,8 +17,18 @@ struct CommitLogTests {
     @Test("every field lands where it belongs, and dates are seconds since the epoch")
     func fields() {
         let commits = Commit.commits(fromLog: log([
-            [sha, parent, "Ada", "ada@example.com", "1700000000", "Charles", "charles@example.com", "1700000060",
-             "Add the thing", "Because.\n\nMore.\n\n"],
+            [
+                sha,
+                parent,
+                "Ada",
+                "ada@example.com",
+                "1700000000",
+                "Charles",
+                "charles@example.com",
+                "1700000060",
+                "Add the thing",
+                "Because.\n\nMore.\n\n",
+            ],
         ]))
         #expect(commits == [
             Commit(
@@ -28,10 +38,10 @@ struct CommitLogTests {
                 committer: .init(
                     name: "Charles",
                     email: "charles@example.com",
-                    date: Date(timeIntervalSince1970: 1_700_000_060)
+                    date: Date(timeIntervalSince1970: 1_700_000_060),
                 ),
                 subject: "Add the thing",
-                body: "Because.\n\nMore."
+                body: "Because.\n\nMore.",
             ),
         ])
     }

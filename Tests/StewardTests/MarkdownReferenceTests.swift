@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// `Markdown.escaped` against GitHub's issue references, which GitHub finds
 /// in the rendered text, as it finds mentions. Which spellings GitHub links
@@ -24,8 +24,22 @@ struct MarkdownReferenceTests {
     }
 
     @Test("text GitHub doesn't link is left as it is", arguments: [
-        "#if DEBUG", "#available(iOS 17, macOS 26)", "#selector(tap)", "# heading", "#", "ends with #",
-        "#a1", "#１", "#١", "GH-", "GH-x", "GH--1", "fooGH-1", "high-5", "-1", "a-1",
+        "#if DEBUG",
+        "#available(iOS 17, macOS 26)",
+        "#selector(tap)",
+        "# heading",
+        "#",
+        "ends with #",
+        "#a1",
+        "#１",
+        "#١",
+        "GH-",
+        "GH-x",
+        "GH--1",
+        "fooGH-1",
+        "high-5",
+        "-1",
+        "a-1",
     ])
     func unlinkedText(text: String) {
         #expect(Markdown.escaped(text) == text)

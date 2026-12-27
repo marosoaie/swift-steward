@@ -33,7 +33,7 @@ enum CommandLineTool {
         arguments: [String],
         in directory: URL,
         standardInput: URL? = nil,
-        exitCode: Int32 = 0
+        exitCode: Int32 = 0,
     ) throws -> (output: String, error: String) {
         guard let tool = url else {
             throw FixtureError("steward executable not built alongside tests")
@@ -56,7 +56,7 @@ enum CommandLineTool {
         process.waitUntilExit()
         guard process.terminationStatus == exitCode else {
             throw FixtureError(
-                "steward \(arguments.joined(separator: " ")) exited with \(process.terminationStatus)"
+                "steward \(arguments.joined(separator: " ")) exited with \(process.terminationStatus)",
             )
         }
         return (String(decoding: output, as: UTF8.self), String(decoding: error, as: UTF8.self))
@@ -84,16 +84,9 @@ enum CommandLineTool {
         process.waitUntilExit()
         guard process.terminationStatus == exitCode else {
             throw FixtureError(
-                "steward \(arguments.joined(separator: " ")) exited with \(process.terminationStatus)"
+                "steward \(arguments.joined(separator: " ")) exited with \(process.terminationStatus)",
             )
         }
         return output
     }
-}
-
-/// Minimal JSON shape of a `changes --format json` entry, shared by the CLI
-/// end-to-end tests.
-struct ChangesEntry: Decodable {
-    var path: String
-    var lineCount: Int
 }

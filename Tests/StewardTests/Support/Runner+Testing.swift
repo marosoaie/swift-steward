@@ -1,7 +1,7 @@
 import Foundation
-@testable import GitHubAPI
 import OpenAPIRuntime
 import PullRequestHosting
+@testable import GitHubAPI
 @testable import Steward
 
 extension Runner {
@@ -15,7 +15,7 @@ extension Runner {
         environment: [String: String],
         directory: String,
         recording: RecordingConsole,
-        transport: any ClientTransport = ForbiddenTransport()
+        transport: any ClientTransport = ForbiddenTransport(),
     ) -> Runner {
         var runner = Runner(
             arguments: arguments,
@@ -31,10 +31,10 @@ extension Runner {
                     apiURL: apiURL,
                     summaryAuthor: summaryAuthor,
                     marker: SummaryMarker(id: id),
-                    transport: transport
+                    transport: transport,
                 )
             },
-            makeToken: { "T0K3N" }
+            makeToken: { "T0K3N" },
         )
         runner.sleep = { _ in }
         return runner

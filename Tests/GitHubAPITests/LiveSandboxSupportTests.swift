@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 /// The fence around the live write test, checked offline: nothing here
 /// touches the network.
@@ -66,7 +66,7 @@ struct LiveSandboxSupportTests {
             token: GitHubHost.probeToken,
             apiURL: apiURL,
             transport: transport,
-            middlewares: [fence]
+            middlewares: [fence],
         )
         let error = await #expect(throws: PullRequestHostError.self) {
             _ = try await host.createSummaryComment(onPullRequest: 2, body: "x")

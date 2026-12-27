@@ -101,19 +101,43 @@ swift test                        # full suite (~20 s warm); also on Linux
 GIT_DIFF_PARSER_SKIP_NETWORK_TESTS=1 swift test   # offline subset
 xcodebuild test -scheme swift-steward-Package -destination platform=macOS
 swift build -c release            # for benchmarks — never benchmark debug builds
-swiftlint lint --quiet            # must print nothing
+scripts/style                     # formatting and strict lint must pass
 Tooling/generate-github-api.sh    # regenerate the GitHub client from Specs/github
 swift test --package-path Tooling # the spec-fix engine and the fix list
 swift test --package-path Dangerfile   # this repository's PR checks' rules
 ```
 
-SwiftLint's configuration (`.swiftlint.yml`, with a `Tests/.swiftlint.yml`
-override) encodes the mechanically checkable parts of the style below —
-functional-preference rules are opted in, force unwraps are allowed in tests
-only. Keep the whole tree violation-free; PR CI additionally fails, in
-Steward's comment, on violations on PR-touched lines. When a rule fights a
-deliberate design decision, disable it in config or inline — always with a
-comment saying why.
+Run `scripts/style` on macOS before committing and in CI. Use `scripts/style fix` to
+apply formatting and check lint. Run `scripts/test-style` to verify the rules.
+Use SwiftFormat 0.64.8 and SwiftLint 0.65.1. On macOS, install the pinned
+binaries locally with `scripts/install-style-tools`
+and prepend the printed directory to PATH. Upgrade the installer, version
+checks and configuration together. Keep formatting separate from logic changes.
+Formatting failures appear in the job log. Steward reads SwiftLint diagnostics.
+
+Use four spaces and at most 200 columns. Wrap lists before the first item,
+one per line with trailing commas and balanced closing delimiters. Group
+imports alphabetically by access with testable imports last. Put stored
+property attributes on the preceding line. Keep short guards inline and
+align multiline guard conditions below the keyword with `else` on its own
+line. Keep `} else {` together. Preserve test names and multiline string values.
+
+Give each non-private top-level type its own `Type.swift`. Keep nested
+types with their owner and standalone extensions in `Type+Purpose.swift`.
+Keep private and fileprivate helpers beside their consumers. Never widen
+access to split a file. Explain narrow lint exceptions at the declaration.
+Keep generated files and third-party fixtures out of formatting.
+
+Review higher-order closures in sources and tests for writes to captured
+locals, properties, globals and referenced objects, including indirect
+writes. Never mutate external state in these closures. Prefer transformations
+or an explicit `reduce(into:)` accumulator. Preserve order and streaming.
+Use a documented loop for stateful processing instead of disguising it
+with `forEach`. Review this manually because lint cannot prove purity.
+
+Before publishing, create fresh build.log and swiftlint.log from the build
+and SwiftLint, then run `swift run --package-path Dangerfile Dangerfile --base origin/main`
+on the committed head. Inspect warnings even when the command succeeds.
 
 Real-world test fixtures resolve from
 `~/Library/Caches/git-diff-parser-tests/` (on Linux,
@@ -125,12 +149,12 @@ same (copy the tree out of `/src` first so the two `.build` folders don't mix).
 ## Coding style
 
 **Functional over imperative.** Prefer `map` / `filter` / `compactMap` /
-`reduce` / `flatMap` / `contains(where:)` / `forEach` over `for` and `while`
+`reduce` / `flatMap` / `contains(where:)` over `for` and `while`
 loops wherever practical. An imperative loop is the exception and needs to
 earn its place: a measured hot path (byte-level scanning, binary search), a
 stateful cursor that combinators would obscure, or a mid-scan feedback
 condition that isn't a clean fold. When you keep one, say why in a comment.
-When output size is unbounded, stream through `forEach` or `.lazy` rather
+When output size is unbounded, stream through a loop or `.lazy` rather
 than materializing intermediate arrays.
 
 **Value types only.** Structs and enums; no classes. Caseless enums as

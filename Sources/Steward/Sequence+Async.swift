@@ -3,7 +3,7 @@ extension Sequence {
     /// waiting for each to finish.
     func asyncReduce<Result>(
         _ initial: Result,
-        _ next: (Result, Element) async throws -> Result
+        _ next: (Result, Element) async throws -> Result,
     ) async rethrows -> Result {
         // Imperative: `reduce` takes no async closure, and the requests
         // must go one at a time.

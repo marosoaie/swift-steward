@@ -1,5 +1,5 @@
-@testable import Steward
 import StewardTesting
+@testable import Steward
 
 extension RuleChangedFilesTests {
     /// Edits A.swift's second line, creates New.swift, deletes Old.swift,

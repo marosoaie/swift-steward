@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The rule in a repository whose base moved after the pull request
 /// branched: a report from the merge commit Actions builds is in that
@@ -14,7 +14,7 @@ struct DiagnosticsRuleRepositoryTests {
     private func run(
         _ fixture: PullRequestFixture,
         lines: [String],
-        builtAt commit: String? = nil
+        builtAt commit: String? = nil,
     ) async throws -> (findings: [Finding], log: [String]) {
         try fixture.repository.write(lines.map { "\($0)\n" }.joined(), to: "reports/swiftlint.log")
         return try await run(fixture, sources: [.swiftLint("reports/swiftlint.log", builtAt: commit)])
@@ -22,12 +22,12 @@ struct DiagnosticsRuleRepositoryTests {
 
     private func run(
         _ fixture: PullRequestFixture,
-        sources: [DiagnosticSource]
+        sources: [DiagnosticSource],
     ) async throws -> (findings: [Finding], log: [String]) {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let console = RecordingConsole()
         let rule = Rule.diagnosticsOnChangedLines(in: sources)
@@ -107,7 +107,7 @@ struct DiagnosticsRuleRepositoryTests {
 
     @Test(
         "an error off the changed lines that two build logs give is listed once for each commit they were built at",
-        arguments: [("HEAD", ["merge"]), ("pr-head", ["merge", "head"])]
+        arguments: [("HEAD", ["merge"]), ("pr-head", ["merge", "head"])],
     )
     func errorsElsewhereAtTwoCommits(builtAt name: String, listedIn logs: [String]) async throws {
         let fixture = try PullRequestFixture()
@@ -157,7 +157,7 @@ struct DiagnosticsRuleRepositoryTests {
                 The SwiftLint output `reports/swiftlint.log`, built at `no-such`, can't be read: the checkout has \
                 no such commit.
                 """,
-            rule: Self.rule
+            rule: Self.rule,
         )])
         #expect(log == ["\(Self.rule): 1 finding, 1 failing"])
     }

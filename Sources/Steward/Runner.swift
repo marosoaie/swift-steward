@@ -21,7 +21,7 @@ struct Runner: Sendable {
         _ repository: String,
         _ token: String?,
         _ summaryAuthor: String?,
-        _ id: String?
+        _ id: String?,
     ) -> any PullRequestHost
 
     /// The most UTF-8 bytes GitHub takes in a step's job summary: it drops
@@ -63,9 +63,9 @@ struct Runner: Sendable {
                     token: token,
                     apiURL: apiURL,
                     summaryAuthor: summaryAuthor,
-                    summaryID: id
+                    summaryID: id,
                 )
-            }
+            },
         )
     }
 
@@ -116,7 +116,7 @@ struct Runner: Sendable {
             pullRequestNumber: context.pullRequest.number,
             headCommit: context.git.head,
             findings: findings,
-            generator: Self.generator
+            generator: Self.generator,
         )
         let wroteReport = options.reportPath.map { write(report, to: $0, log: log) } ?? true
         let summary = summary(of: report, in: context, options: options)
@@ -126,7 +126,7 @@ struct Runner: Sendable {
             options: options,
             // The report holds everything a summary cut short leaves out.
             fallback: options.reportPath != nil && wroteReport ? .reportArtifact : .log,
-            log: log
+            log: log,
         )
         // Last: GitHub keeps only a step's first 10 annotations of each
         // kind, and the run's own warnings, about posting say, come first.
@@ -157,11 +157,11 @@ struct Runner: Sendable {
                 let context = switch mode {
                 case .actions: try await Context.actions(environment: environment)
                 case .dryRun: try await Context.dryRun(
-                    options: options,
-                    environment: environment,
-                    directory: currentDirectory,
-                    makeHost: makeHost
-                )
+                        options: options,
+                        environment: environment,
+                        directory: currentDirectory,
+                        makeHost: makeHost,
+                    )
                 }
                 Self.describe(context, in: log)
                 return context
@@ -212,7 +212,7 @@ struct Runner: Sendable {
             origin: origin,
             // Links go to the head commit, which lacks these.
             unlinkedPaths: Set(changes.deletedFiles + changes.renamedFiles.map(\.from)).subtracting(headPaths),
-            id: options.id
+            id: options.id,
         )
     }
 
@@ -220,9 +220,12 @@ struct Runner: Sendable {
     /// when one is missing or malformed.
     private func workflowRunURL(serverURL: URL) -> URL? {
         let parts = environment["GITHUB_REPOSITORY"]?.split(separator: "/", omittingEmptySubsequences: false) ?? []
-        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty }),
-              let runID = environment["GITHUB_RUN_ID"], !runID.isEmpty,
-              runID.utf8.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
+        guard
+            parts.count == 2,
+            parts.allSatisfy({ !$0.isEmpty }),
+            let runID = environment["GITHUB_RUN_ID"],
+            !runID.isEmpty,
+            runID.utf8.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
         else { return nil }
         let server = serverURL.absoluteString.hasSuffix("/")
             ? String(serverURL.absoluteString.dropLast())

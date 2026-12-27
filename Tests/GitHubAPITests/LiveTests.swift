@@ -1,7 +1,7 @@
 import Foundation
-@testable import GitHubAPI
 import OpenAPIRuntime
 import Testing
+@testable import GitHubAPI
 
 /// Real responses from api.github.com decode with the generated client, to
 /// catch upstream changes the recorded fixtures can't show. Opt-in through
@@ -43,7 +43,7 @@ struct LiveTests {
         let path = Operations.IssuesListComments.Input.Path(
             owner: Self.fork.owner,
             repo: Self.fork.repo,
-            issueNumber: Self.fork.number
+            issueNumber: Self.fork.number,
         )
         let accept = "application/vnd.github.full+json"
         let first = try await live.client("page1", accept: accept)

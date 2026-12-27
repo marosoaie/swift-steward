@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Steward's git runner as a launcher of processes: what each run leaves
 /// behind in the process that runs a Dangerfile.
@@ -24,7 +24,8 @@ struct GitProcessTests {
         // descriptors at once.
         for _ in 0..<Self.rounds {
             try await withThrowingTaskGroup(of: Void.self) { group in
-                (0..<Self.width).forEach { _ in
+                // Each task is added to the same inout group.
+                for _ in 0..<Self.width {
                     group.addTask { _ = try await git.output(["rev-parse", "--git-dir"]) }
                 }
                 try await group.waitForAll()

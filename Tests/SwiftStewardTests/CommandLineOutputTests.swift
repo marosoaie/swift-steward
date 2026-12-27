@@ -24,7 +24,7 @@ import Testing
     "Command line output",
     .serialized,
     .timeLimit(.minutes(10)),
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct CommandLineOutputTests {
     struct Case: Sendable, CustomTestStringConvertible {
@@ -51,71 +51,71 @@ struct CommandLineOutputTests {
         Case(command: "filter \(saplogs)/xcodebuild.log --diff $sap", fingerprint: "1218:67bd1d5e79b63b53"),
         Case(
             command: "filter \(saplogs)/xcodebuild.log --diff $sap --tool xcodebuild",
-            fingerprint: "1218:67bd1d5e79b63b53"
+            fingerprint: "1218:67bd1d5e79b63b53",
         ),
         Case(
             command: "filter \(saplogs)/xcodebuild.log --diff $sap --tool xcodebuild --format github",
-            fingerprint: "911:5ce0fd2167c76771"
+            fingerprint: "911:5ce0fd2167c76771",
         ),
         Case(
             command: "filter \(saplogs)/xcodebuild.log --diff $sap --tool xcodebuild --format text",
-            fingerprint: "851:7a5ec5a55ab4710b"
+            fingerprint: "851:7a5ec5a55ab4710b",
         ),
         Case(
             command: """
                 filter \(saplogs)/xcodebuild.log --diff $sap --tool xcodebuild \
                 --tolerance 5 --repo-root /ci/swift-argument-parser
                 """,
-            fingerprint: "2116:ef95c02fb808641d"
+            fingerprint: "2116:ef95c02fb808641d",
         ),
         Case(
             command: "filter \(saplogs)/swiftlint.log --diff $sap --tool swiftlint",
-            fingerprint: "31841:393b433ff86943d9"
+            fingerprint: "31841:393b433ff86943d9",
         ),
         Case(
             command: "filter \(saplogs)/swiftlint.log --diff $sap --tool swiftlint --format github",
-            fingerprint: "22550:1820e8090ff28e7"
+            fingerprint: "22550:1820e8090ff28e7",
         ),
         Case(
             command: "filter - --diff $sap --tool swiftlint --format github < \(saplogs)/swiftlint.log",
-            fingerprint: "22550:1820e8090ff28e7"
+            fingerprint: "22550:1820e8090ff28e7",
         ),
         Case(
             command: "filter \(saplogs)/swiftlint.log --diff $sap --tool swiftlint --format text",
-            fingerprint: "20498:8ac67020fa1abea9"
+            fingerprint: "20498:8ac67020fa1abea9",
         ),
         Case(
             command: "filter \(saplogs)/swiftlint.log --diff $sap --tool swiftlint --format text --fail-on warning",
             exitCode: 1,
-            fingerprint: "20498:8ac67020fa1abea9"
+            fingerprint: "20498:8ac67020fa1abea9",
         ),
         Case(
             command: "filter \(saplogs)/swiftformat.log --diff $sap --tool swiftformat",
-            fingerprint: "126336:bbf50210cb2263b7"
+            fingerprint: "126336:bbf50210cb2263b7",
         ),
         Case(
             command: "filter \(saplogs)/swiftformat.log --diff $sap --tool swiftformat --format github",
-            fingerprint: "83849:56d41dbfba85b23f"
+            fingerprint: "83849:56d41dbfba85b23f",
         ),
         Case(
             command: "filter \(saplogs)/swiftformat.log --diff $sap --tool swiftformat --format text",
-            fingerprint: "74463:6d31e528db7b1319"
+            fingerprint: "74463:6d31e528db7b1319",
         ),
         Case(
             command: "filter \(saplogs)/sonar-issues.json --diff $sap --tool sonar",
-            fingerprint: "1551:6ea44c2e227c88ce"
+            fingerprint: "1551:6ea44c2e227c88ce",
         ),
         Case(
             command: "filter \(saplogs)/sonar-issues.json --diff - --tool sonar < $sap",
-            fingerprint: "1551:6ea44c2e227c88ce"
+            fingerprint: "1551:6ea44c2e227c88ce",
         ),
         Case(
             command: "filter \(saplogs)/sonar-issues.json --diff $sap --tool sonar --format github",
-            fingerprint: "1075:1a671b879bec479d"
+            fingerprint: "1075:1a671b879bec479d",
         ),
         Case(
             command: "filter \(saplogs)/sonar-issues.json --diff $sap --tool sonar --format text",
-            fingerprint: "957:70ddd556de2824fd"
+            fingerprint: "957:70ddd556de2824fd",
         ),
     ]
 
@@ -130,11 +130,11 @@ struct CommandLineOutputTests {
         let output = try CommandLineTool.run(
             arguments: tokens,
             standardInput: standardInput,
-            exitCode: testCase.exitCode
+            exitCode: testCase.exitCode,
         )
         #expect(
             Self.fingerprint(of: output) == testCase.fingerprint,
-            "output changed; if that is intended on every platform, pin the new fingerprint"
+            "output changed; if that is intended on every platform, pin the new fingerprint",
         )
     }
 

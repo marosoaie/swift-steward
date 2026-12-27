@@ -1,5 +1,5 @@
-@testable import GitHubAPI
 import Testing
+@testable import GitHubAPI
 
 @Suite("The summary marker counts on the first line only")
 struct SummaryMarkerTests {
@@ -58,14 +58,33 @@ struct SummaryMarkerTests {
     }
 
     @Test("an id is 1 to 64 ASCII letters, digits, '.', '_' and '-'", arguments: [
-        "a", "ios", "macOS-14", "build_2.x", "-", "..", String(repeating: "z", count: 64),
+        "a",
+        "ios",
+        "macOS-14",
+        "build_2.x",
+        "-",
+        "..",
+        String(repeating: "z", count: 64),
     ])
     func validID(id: String) {
         #expect(SummaryMarker.isValid(id: id))
     }
 
     @Test("any other id is refused, so the marker's HTML comment can't end early", arguments: [
-        "", "-->", "a-->b", "ios>", "a b", "a\nb", "a\tb", "<!--", "a:b", "a/b", "é", "ｉｏｓ", "１", "🚀",
+        "",
+        "-->",
+        "a-->b",
+        "ios>",
+        "a b",
+        "a\nb",
+        "a\tb",
+        "<!--",
+        "a:b",
+        "a/b",
+        "é",
+        "ｉｏｓ",
+        "１",
+        "🚀",
         String(repeating: "z", count: 65),
     ])
     func invalidID(id: String) {

@@ -27,7 +27,7 @@ struct PullRequestTransport: ClientTransport {
         _ request: HTTPRequest,
         body requestBody: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         guard request.method == .get, request.path == path else {
             Issue.record("\(request.method) \(request.path ?? "") went out; only GET \(path) may")

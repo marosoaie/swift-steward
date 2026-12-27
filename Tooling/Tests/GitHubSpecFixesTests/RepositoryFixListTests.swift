@@ -29,7 +29,7 @@ struct RepositoryFixListTests {
         list.fixes.compactMap(\.fixture).forEach { fixture in
             #expect(
                 FileManager.default.fileExists(atPath: fixtures.appendingPathComponent(fixture).path),
-                "\(fixture) is missing"
+                "\(fixture) is missing",
             )
         }
     }

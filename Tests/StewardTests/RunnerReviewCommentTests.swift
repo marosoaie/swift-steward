@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Whole CI runs whose findings ask for review comments, in-process, over
 /// `PullRequestFixture` and `FakeGitHub`.
@@ -28,10 +28,19 @@ struct RunnerReviewCommentTests {
         let first = try await RunnerTests.run(Self.inline, ["--report", "report.json"], on: fixture, github: github)
         #expect(first.status == .clean)
         #expect(first.requests == [
-            Self.list, Self.read, RunnerPostingTests.create, Self.listReviewComments, Self.read, Self.review,
+            Self.list,
+            Self.read,
+            RunnerPostingTests.create,
+            Self.listReviewComments,
+            Self.read,
+            Self.review,
         ])
         #expect(await github.reviewComments == [FakeGitHub.ReviewComment(
-            id: 1_002, path: "a.swift", line: 10, body: Self.marker + ":warning: Here", login: "github-actions[bot]"
+            id: 1_002,
+            path: "a.swift",
+            line: 10,
+            body: Self.marker + ":warning: Here",
+            login: "github-actions[bot]",
         )])
         #expect(first.log.contains("""
             ::group::Review comments
@@ -45,7 +54,11 @@ struct RunnerReviewCommentTests {
         let second = try await RunnerTests.run([], on: fixture, github: github)
         #expect(second.status == .clean)
         #expect(second.requests.dropFirst(first.requests.count) == [
-            Self.list, Self.read, RunnerPostingTests.edit, Self.listReviewComments, Self.read,
+            Self.list,
+            Self.read,
+            RunnerPostingTests.edit,
+            Self.listReviewComments,
+            Self.read,
             "DELETE /repos/marosoaie/swift-steward/pulls/comments/1002",
         ])
         #expect(await github.reviewComments.isEmpty)
@@ -94,20 +107,26 @@ struct RunnerReviewCommentTests {
             """))
     }
 
-    @Test("review comments that can't be posted warn, and fail the run only with --fail-on-post-error",
-          arguments: [false, true], [403, 422])
+    @Test(
+        "review comments that can't be posted warn, and fail the run only with --fail-on-post-error",
+        arguments: [false, true],
+        [403, 422],
+    )
     func unposted(failsOnPostError: Bool, status: Int) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
         let github = FakeGitHub(head: fixture.head)
-        await github.fail("pulls/create-review", with: status == 403
-            ? .status(403, message: "Resource not accessible by integration")
-            : .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]))
+        await github.fail(
+            "pulls/create-review",
+            with: status == 403
+                ? .status(403, message: "Resource not accessible by integration")
+                : .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]),
+        )
         let outcome = try await RunnerTests.run(
             Self.inline,
             failsOnPostError ? ["--fail-on-post-error"] : [],
             on: fixture,
-            github: github
+            github: github,
         )
         #expect(outcome.status == (failsOnPostError ? .broken : .clean))
         #expect(outcome.comments.count == 1)
@@ -116,9 +135,9 @@ struct RunnerReviewCommentTests {
             ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (forbidden): \
             HTTP 403
             """ : """
-            ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
-            HTTP 422: Unprocessable Entity: Line could not be resolved. GitHub's diff doesn't show
-            """))
+                ::warning title=Steward::Couldn't post the review comments: pulls/create-review failed (rejected): \
+                HTTP 422: Unprocessable Entity: Line could not be resolved. GitHub's diff doesn't show
+                """))
     }
 
     @Test("a run whose findings ask for no review comment neither warns nor fails when it can't list them")
@@ -132,7 +151,7 @@ struct RunnerReviewCommentTests {
             RunnerPostingTests.passing,
             ["--fail-on-post-error"],
             on: fixture,
-            github: github
+            github: github,
         )
         #expect(outcome.status == .clean)
         #expect(outcome.comments.count == 1)
@@ -153,13 +172,13 @@ struct RunnerReviewCommentTests {
             Self.inline,
             on: fixture,
             github: github,
-            sleep: { _ in throw CancellationError() }
+            sleep: { _ in throw CancellationError() },
         )
         #expect(outcome.status == .broken)
         #expect(outcome.comments.count == 1)
         #expect(await github.reviewComments.isEmpty)
         #expect(outcome.log.contains(
-            "::error title=Steward::The run was cancelled while posting the summary comment or the review comments."
+            "::error title=Steward::The run was cancelled while posting the summary comment or the review comments.",
         ))
     }
 

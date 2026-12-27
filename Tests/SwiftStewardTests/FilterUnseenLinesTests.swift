@@ -24,11 +24,19 @@ struct FilterUnseenLinesTests {
 
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
-                "--fail-on", "warning",
+                "filter",
+                "build.log",
+                "--diff",
+                "pr.diff",
+                "--format",
+                "text",
+                "--repo-root",
+                "/ci",
+                "--fail-on",
+                "warning",
             ],
             in: directory.url,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.output == "Sources/App/b.swift:12:3: warning: in a binary file\n")
         #expect(result.error == """
@@ -57,11 +65,19 @@ struct FilterUnseenLinesTests {
 
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
-                "--fail-on", "warning",
+                "filter",
+                "build.log",
+                "--diff",
+                "pr.diff",
+                "--format",
+                "text",
+                "--repo-root",
+                "/ci",
+                "--fail-on",
+                "warning",
             ],
             in: directory.url,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.output == "Sources/App/e.swift:2:9: warning: through the link\n")
         #expect(result.error == """
@@ -96,11 +112,19 @@ struct FilterUnseenLinesTests {
 
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
-                "--fail-on", "warning",
+                "filter",
+                "build.log",
+                "--diff",
+                "pr.diff",
+                "--format",
+                "text",
+                "--repo-root",
+                "/ci",
+                "--fail-on",
+                "warning",
             ],
             in: directory.url,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.output == """
             Sources/App/linked/other.swift:3:1: warning: under the link, from the top level

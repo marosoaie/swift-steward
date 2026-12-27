@@ -85,7 +85,10 @@ struct FakePullRequestHostTests {
     }
 
     @Test("another pull request's number is not found, as on GitHub", arguments: [
-        "pulls/get", "issues/list-comments", "issues/create-comment", "pulls/list-review-comments",
+        "pulls/get",
+        "issues/list-comments",
+        "issues/create-comment",
+        "pulls/list-review-comments",
         "pulls/create-review",
     ])
     func rejectsOtherPullRequests(operation: String) async {
@@ -113,15 +116,17 @@ struct FakePullRequestHostTests {
             line: nil,
             body: "old",
             author: "github-actions[bot]",
-            webURL: "https://github.com/octocat/hello-world/pull/1#discussion_r7"
+            webURL: "https://github.com/octocat/hello-world/pull/1#discussion_r7",
         )
         let host = FakePullRequestHost(comments: ["summary"], reviewComments: [outdated])
         let first = try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
-            Self.draft, .init(path: "b.swift", line: 3, body: "second"),
+            Self.draft,
+            .init(path: "b.swift", line: 3, body: "second"),
         ])
         let second = try await host.createReview(onPullRequest: 1, commit: "abc", comments: [Self.draft])
         #expect(first == PullRequestReview(
-            webURL: "https://github.com/octocat/hello-world/pull/1#pullrequestreview-1", author: "github-actions[bot]"
+            webURL: "https://github.com/octocat/hello-world/pull/1#pullrequestreview-1",
+            author: "github-actions[bot]",
         ))
         #expect(second.webURL == "https://github.com/octocat/hello-world/pull/1#pullrequestreview-2")
         let found = try await host.reviewComments(onPullRequest: 1)
@@ -217,14 +222,16 @@ struct FakePullRequestHostTests {
         let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["a.swift": [1, 2]]))
         let error = await #expect(throws: PullRequestHostError.self) {
             try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
-                Self.draft, .init(path: path, line: 3, body: "off the diff"),
+                Self.draft,
+                .init(path: path, line: 3, body: "off the diff"),
             ])
         }
         #expect(error?.kind == .rejected)
         #expect(error?.message == "Unprocessable Entity: \(path == "a.swift" ? "Line" : "Path") could not be resolved")
         #expect(await host.reviewComments.isEmpty)
         try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
-            Self.draft, .init(path: "a.swift", line: 2, body: "second"),
+            Self.draft,
+            .init(path: "a.swift", line: 2, body: "second"),
         ])
         #expect(await host.reviewComments.map(\.line) == [1, 2])
     }
@@ -233,7 +240,9 @@ struct FakePullRequestHostTests {
     func pushOutdates() async throws {
         let host = FakePullRequestHost()
         try await host.createReview(onPullRequest: 1, commit: "abc", comments: [
-            Self.draft, .init(path: "a.swift", line: 2, body: "second"), .init(path: "b.swift", line: 1, body: "b"),
+            Self.draft,
+            .init(path: "a.swift", line: 2, body: "second"),
+            .init(path: "b.swift", line: 1, body: "b"),
         ])
         let lines = ChangedLineNumbers(files: ["a.swift": [2]])
         await host.push(String(repeating: "f", count: 40), reviewableLineNumbers: lines)

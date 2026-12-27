@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// StewardTesting's `Context.fixture(diff:files:)` against the context a
 /// real run builds for the same changes: on this project's merged pull
@@ -17,7 +17,7 @@ import Testing
 @Suite(
     "Fixture contexts against real runs",
     .serialized,
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct FixtureContextOracleTests {
     /// A range of a public repository, between two tags.
@@ -38,8 +38,15 @@ struct FixtureContextOracleTests {
     }
 
     @Test("a fixture from the diff a run reads has that run's git data, and GitHub's sizes", arguments: [
-        "swift-steward-17", "swift-steward-20", "swift-steward-22", "swift-steward-24", "swift-steward-26",
-        "git-diff-parser-1", "git-diff-parser-2", "git-diff-parser-5", "git-diff-parser-8",
+        "swift-steward-17",
+        "swift-steward-20",
+        "swift-steward-22",
+        "swift-steward-24",
+        "swift-steward-26",
+        "git-diff-parser-1",
+        "git-diff-parser-2",
+        "git-diff-parser-5",
+        "git-diff-parser-8",
     ])
     func mergedPullRequest(name: String) async throws {
         let payload = try EventPayload.pullRequest(name)
@@ -55,7 +62,7 @@ struct FixtureContextOracleTests {
             diff: text,
             pullRequest: .fixture(base: real.pullRequest.base, head: real.pullRequest.head),
             commits: real.git.commits,
-            workspace: mirror.path
+            workspace: mirror.path,
         )
         Self.expectSameGit(fixture.git, real.git)
 
@@ -79,7 +86,7 @@ struct FixtureContextOracleTests {
             files: files,
             pullRequest: real.pullRequest,
             commits: real.git.commits,
-            workspace: mirror.path
+            workspace: mirror.path,
         )
         given.git.mergeBase = real.git.mergeBase
         given.run.builtCommit = real.run.builtCommit
@@ -94,8 +101,10 @@ struct FixtureContextOracleTests {
         }
     }
 
-    @Test("a fixture from git's diff, or GitHub's, has the files and lines of a real run's context",
-          arguments: Range.allCases)
+    @Test(
+        "a fixture from git's diff, or GitHub's, has the files and lines of a real run's context",
+        arguments: Range.allCases,
+    )
     func publicRange(range: Range) async throws {
         let (baseTag, headTag) = range.tags
         let mirror = try RepositoryMirror.upstream(range.repository, tags: [baseTag, headTag])
@@ -112,7 +121,7 @@ struct FixtureContextOracleTests {
             diff: try await Self.diffText(of: real, in: mirror),
             files: files,
             pullRequest: .fixture(base: real.pullRequest.base, head: real.pullRequest.head),
-            commits: real.git.commits
+            commits: real.git.commits,
         )
         Self.expectSameGit(fromGit.git, real.git)
 
@@ -127,7 +136,7 @@ struct FixtureContextOracleTests {
         // own such hunks.
         let withoutContext = try Context.fixture(
             diff: try await Self.diffText(of: real, in: mirror, contextLines: 0),
-            files: files
+            files: files,
         )
         #expect(withoutContext.git.diff.files.contains { file in
             file.header.change == .modified && file.hunks.contains { $0.header.newCount == 0 }
@@ -179,7 +188,7 @@ struct FixtureContextOracleTests {
     static func diffText(of context: Context, in mirror: URL, contextLines: Int = 3) async throws -> String {
         let output = try await Git(directory: mirror.path).output(
             Git.diffConfiguration + ["diff"] + Git.diffOptions
-                + ["--unified=\(contextLines)", context.git.mergeBase, context.git.head, "--"]
+                + ["--unified=\(contextLines)", context.git.mergeBase, context.git.head, "--"],
         )
         return String(decoding: output, as: UTF8.self)
     }
@@ -190,7 +199,7 @@ struct FixtureContextOracleTests {
     private static func expectSameGit(
         _ fixture: GitChanges,
         _ real: GitChanges,
-        sourceLocation: SourceLocation = #_sourceLocation
+        sourceLocation: SourceLocation = #_sourceLocation,
     ) {
         let isSameDiff = fixture.diff == real.diff
         #expect(isSameDiff, "the diffs differ", sourceLocation: sourceLocation)
@@ -206,7 +215,7 @@ struct FixtureContextOracleTests {
     private static func expectSameFilesAndLines(
         _ fixture: GitChanges,
         _ real: GitChanges,
-        sourceLocation: SourceLocation = #_sourceLocation
+        sourceLocation: SourceLocation = #_sourceLocation,
     ) {
         #expect(fixture.diff.damage.isEmpty, sourceLocation: sourceLocation)
         #expect(fixture.diff.files.count == real.diff.files.count, sourceLocation: sourceLocation)
@@ -224,7 +233,10 @@ struct FixtureContextOracleTests {
             fixture.deletedFiles == real.deletedFiles,
             fixture.renamedFiles == real.renamedFiles,
         ]
-        #expect(lists == [true, true, true, true], "created, modified, deleted, renamed",
-                sourceLocation: sourceLocation)
+        #expect(
+            lists == [true, true, true, true],
+            "created, modified, deleted, renamed",
+            sourceLocation: sourceLocation,
+        )
     }
 }

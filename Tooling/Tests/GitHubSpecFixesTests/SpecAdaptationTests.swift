@@ -19,7 +19,7 @@ struct SpecAdaptationTests {
         let path = ["components", "schemas", "repository", "properties", name]
         return try #require(
             path.reduce(Optional(input)) { node, key in node?.value(forKey: key) },
-            "no \(path.joined(separator: "/")) in the generator input"
+            "no \(path.joined(separator: "/")) in the generator input",
         )
     }
 

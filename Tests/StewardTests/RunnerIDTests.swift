@@ -1,7 +1,7 @@
 import Foundation
+import Testing
 @testable import GitHubAPI
 @testable import Steward
-import Testing
 
 /// Whole CI runs with `--id`, in-process, over `PullRequestFixture` and
 /// `FakeGitHub`: several jobs on one pull request, each with a summary
@@ -45,7 +45,8 @@ struct RunnerIDTests {
         #expect(comments[1].map { $0.body.hasPrefix(Self.marker("ios") + "`ios`: **1 warning**") } == [true, false])
         #expect(comments[1].map { $0.body.hasPrefix(Self.marker("android_tv") + "`android_tv`: ") } == [false, true])
         #expect(reviewComments[1].map(\.body) == [
-            Self.marker("ios") + ":warning: iOS", Self.marker("android_tv") + ":warning: Android",
+            Self.marker("ios") + ":warning: iOS",
+            Self.marker("android_tv") + ":warning: Android",
         ])
     }
 
@@ -72,7 +73,8 @@ struct RunnerIDTests {
         #expect(again.comments.last == keyed.comments.last)
         #expect(await github.reviewComments.map(\.id) == keyed.reviewComments.map(\.id))
         #expect(await github.reviewComments.map(\.body) == [
-            Self.marker(nil) + ":warning: Plain again", Self.marker("ios") + ":warning: Keyed",
+            Self.marker(nil) + ":warning: Plain again",
+            Self.marker("ios") + ":warning: Keyed",
         ])
 
         // A keyed run without findings clears its own summary and review
@@ -90,16 +92,23 @@ struct RunnerIDTests {
         let others = ["ios-2", "io", nil].enumerated().map { index, id in
             (
                 comment: FakeGitHub.Comment(
-                    id: Int64(index + 1), body: Self.marker(id) + "Another job's", login: Self.bot
+                    id: Int64(index + 1),
+                    body: Self.marker(id) + "Another job's",
+                    login: Self.bot,
                 ),
                 reviewComment: FakeGitHub.ReviewComment(
-                    id: Int64(index + 11), path: "a.swift", line: 10, body: Self.marker(id) + ":warning: iOS",
-                    login: Self.bot
-                )
+                    id: Int64(index + 11),
+                    path: "a.swift",
+                    line: 10,
+                    body: Self.marker(id) + ":warning: iOS",
+                    login: Self.bot,
+                ),
             )
         }
         let github = FakeGitHub(
-            head: fixture.head, comments: others.map(\.comment), reviewComments: others.map(\.reviewComment)
+            head: fixture.head,
+            comments: others.map(\.comment),
+            reviewComments: others.map(\.reviewComment),
         )
         let outcome = try await RunnerTests.run(Self.inline("iOS"), ["--id", "ios"], on: fixture, github: github)
         #expect(outcome.status == .clean)
@@ -122,15 +131,23 @@ struct RunnerIDTests {
             head: fixture.head,
             comments: [FakeGitHub.Comment(id: 1, body: line + "Old\r\nsummary", login: Self.bot)],
             reviewComments: [FakeGitHub.ReviewComment(
-                id: 2, path: "a.swift", line: 10, body: line + ":warning: Old", login: Self.bot
-            )]
+                id: 2,
+                path: "a.swift",
+                line: 10,
+                body: line + ":warning: Old",
+                login: Self.bot,
+            )],
         )
         let outcome = try await RunnerTests.run(Self.inline("iOS"), ["--id", "ios"], on: fixture, github: github)
         #expect(outcome.status == .clean)
         #expect(outcome.comments.map(\.id) == [1])
         #expect(outcome.comments.first?.body.hasPrefix(Self.marker("ios") + "`ios`: **1 warning** on ") == true)
         #expect(await github.reviewComments == [FakeGitHub.ReviewComment(
-            id: 2, path: "a.swift", line: 10, body: Self.marker("ios") + ":warning: iOS", login: Self.bot
+            id: 2,
+            path: "a.swift",
+            line: 10,
+            body: Self.marker("ios") + ":warning: iOS",
+            login: Self.bot,
         )])
     }
 
@@ -143,7 +160,7 @@ struct RunnerIDTests {
         #expect(outcome.status == .broken)
         #expect(outcome.requests.isEmpty)
         #expect(outcome.log.contains(
-            "--id takes 1 to 64 ASCII letters, digits, '.', '_' and '-', not ios 17. Run PullRequestChecks --help"
+            "--id takes 1 to 64 ASCII letters, digits, '.', '_' and '-', not ios 17. Run PullRequestChecks --help",
         ))
     }
 
@@ -156,7 +173,7 @@ struct RunnerIDTests {
             ["--base", "main", "--id=-ios_2"],
             environment: [:],
             directory: fixture.repository.path,
-            recording: recording
+            recording: recording,
         ).run(Self.inline("iOS"))
         let (output, _) = await recording.finishStreams()
         #expect(status == .clean)

@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Where a dry run finds its repository, which its links and
 /// `--pull-request` need, over `DryRunTests`' fixture.
@@ -16,7 +16,7 @@ struct DryRunRepositoryTests {
         let elsewhere = try await DryRunTests.context(
             ["--base", "main"],
             environment: ["GITHUB_SERVER_URL": "https://ghe.example.com"],
-            in: fixture
+            in: fixture,
         )
         #expect(elsewhere.pullRequest.base.repository.isEmpty)
         #expect(elsewhere.run.serverURL.absoluteString == "https://ghe.example.com")
@@ -32,7 +32,7 @@ struct DryRunRepositoryTests {
         let named = try await DryRunTests.context(
             ["--base", "main"],
             environment: ["GITHUB_REPOSITORY": "marosoaie/swift-steward"],
-            in: fixture
+            in: fixture,
         )
         #expect(named.pullRequest.base.repository == "marosoaie/swift-steward")
     }

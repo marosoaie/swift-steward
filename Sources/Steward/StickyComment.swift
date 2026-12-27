@@ -115,7 +115,7 @@ struct StickyComment: PullRequestPosting {
     /// found gone.
     private func deleteDuplicates(
         _ duplicates: some Sequence<SummaryComment>,
-        keeping kept: SummaryComment
+        keeping kept: SummaryComment,
     ) async throws -> Int {
         do {
             return try await duplicates.asyncReduce(0) { count, duplicate in

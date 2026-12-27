@@ -1,0 +1,1 @@
+extension SonarReportParser: ReportParsing {}

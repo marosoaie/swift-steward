@@ -31,7 +31,7 @@ struct FilterLineBreakTests {
         _ diff: String,
         log: String = log,
         tool: String = "generic",
-        exitCode: Int32
+        exitCode: Int32,
     ) throws -> (output: String, error: String) {
         let directory = try FilterPathTests.Directory()
         defer { directory.remove() }
@@ -39,11 +39,21 @@ struct FilterLineBreakTests {
         try directory.write(log, to: "build.log")
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", "/ci",
-                "--fail-on", "warning", "--tool", tool,
+                "filter",
+                "build.log",
+                "--diff",
+                "pr.diff",
+                "--format",
+                "text",
+                "--repo-root",
+                "/ci",
+                "--fail-on",
+                "warning",
+                "--tool",
+                tool,
             ],
             in: directory.url,
-            exitCode: exitCode
+            exitCode: exitCode,
         )
         return (result.output, result.error)
     }
@@ -65,7 +75,7 @@ struct FilterLineBreakTests {
 
     @Test(
         "line endings of CR LF, and a carriage return at the very end, leave a build log's results as they were",
-        arguments: [("\r\n", ""), ("\n", "\\ No newline at end of file\n")]
+        arguments: [("\r\n", ""), ("\n", "\\ No newline at end of file\n")],
     )
     func endings(ending: String, tail: String) throws {
         let diff = tail.isEmpty

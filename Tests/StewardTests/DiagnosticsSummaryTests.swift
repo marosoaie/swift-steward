@@ -1,8 +1,8 @@
 import BuildLogKit
 import DiffDiagnostics
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The built-in rule's findings in the summary the sticky comment posts:
 /// tool text escaped by `Markdown.escaped`, in table cells, and cut to the
@@ -20,13 +20,18 @@ struct DiagnosticsSummaryTests {
         _ message: String,
         _ severity: Diagnostic.Severity = .warning,
         rule: String? = nil,
-        line: Int = 1
+        line: Int = 1,
     ) -> Finding {
         ChangedLineDiagnostics.finding(
             for: MatchedDiagnostic(
-                path: "A.swift", line: line, column: 1, severity: severity, message: message, rule: rule
+                path: "A.swift",
+                line: line,
+                column: 1,
+                severity: severity,
+                message: message,
+                rule: rule,
             ),
-            failingOn: .error
+            failingOn: .error,
         )
     }
 
@@ -55,7 +60,7 @@ struct DiagnosticsSummaryTests {
                 "#\(line) ``` @a ＠b GH-\(line) | \\",
                 line.isMultiple(of: 2) ? .error : .warning,
                 rule: "r`\(line)",
-                line: line
+                line: line,
             )
         })
         let parts = summary.shownFindings.map { summary.part(for: $0) }
@@ -64,7 +69,7 @@ struct DiagnosticsSummaryTests {
                 Array(parts.prefix(kept)),
                 cutLine: kept == parts.count
                     ? nil
-                    : summary.cutLine(dropped: parts.count - kept, isTextCut: false, elsewhere: .log)
+                    : summary.cutLine(dropped: parts.count - kept, isTextCut: false, elsewhere: .log),
             )
         }
         let full = summary.text.utf8.count
@@ -95,7 +100,7 @@ struct DiagnosticsSummaryTests {
         // Every backtick of the escaped text follows a backslash, so two
         // fence the span, and GitHub links nothing inside it.
         let span = try #require(
-            row.dropFirst("| :no_entry_sign: | ``".count).components(separatedBy: "…``<br>[`A.swift:1`]").first
+            row.dropFirst("| :no_entry_sign: | ``".count).components(separatedBy: "…``<br>[`A.swift:1`]").first,
         )
         #expect(span.count > 100)
         #expect(Markdown.escaped(message).hasPrefix(span))

@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 /// Every rule at once, as pr.yml's run checks a pull request, against a
 /// fake host that records what the run posts.

@@ -21,10 +21,12 @@ struct ActionsVariables {
     /// value for github.com, when it's unset.
     func url(_ name: String, default fallback: String) throws -> URL {
         let value = environment[name].flatMap { $0.isEmpty ? nil : $0 } ?? fallback
-        guard let components = URLComponents(string: value),
-              let scheme = components.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              components.host?.isEmpty == false,
-              let url = components.url
+        guard
+            let components = URLComponents(string: value),
+            let scheme = components.scheme?.lowercased(),
+            scheme == "https" || scheme == "http",
+            components.host?.isEmpty == false,
+            let url = components.url
         else { throw ContextError.invalidURL(variable: name, value: value) }
         return url
     }
@@ -32,8 +34,9 @@ struct ActionsVariables {
     /// `value` in lowercase, as git prints SHAs, if it's a full commit
     /// SHA: 40 hexadecimal digits for SHA-1, 64 for SHA-256.
     static func commit(_ value: String, role: ContextError.CommitRole) throws -> String {
-        guard value.utf8.count == 40 || value.utf8.count == 64,
-              value.utf8.allSatisfy({ $0.isHexadecimalDigit })
+        guard
+            value.utf8.count == 40 || value.utf8.count == 64,
+            value.utf8.allSatisfy({ $0.isHexadecimalDigit })
         else { throw ContextError.invalidCommit(role, value: value) }
         return value.lowercased()
     }

@@ -12,7 +12,7 @@ struct ForbiddenTransport: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         Issue.record("\(request.method) \(request.path ?? "") went out from a run that must make no request")
         throw Refused()

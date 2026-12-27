@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// `LocalRepository.commit(named:)` and `lineMap(from:to:attributesFrom:)`:
 /// the git reader's, as a run's line map reads, and the protocol's
@@ -14,7 +14,7 @@ struct LocalRepositoryLineMapTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let files: any LocalRepository = context.localRepository
         #expect(try await files.commit(named: fixture.built) == fixture.built)
@@ -49,7 +49,7 @@ struct LocalRepositoryLineMapTests {
     /// only without context, which changes how it aligns the blank lines.
     @Test(
         "a test's map is git's -U0 diff: with context lines, git can align a repeated line elsewhere",
-        .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+        .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
     )
     func contextLines() async throws {
         let head = "b000024df6c37475658a4bb3a374a5752cbf190b"

@@ -35,10 +35,19 @@ struct EscapedForReadingTests {
     @Test(
         "the runner reads a command in each input and none once it's escaped, whatever line breaks are kept",
         arguments: [
-            "::error::x", "  ::warning file=a.swift,line=1::x", "\t::group::g", "\u{A0}::debug::d",
-            "a\n::endgroup::", "a\r::notice::b", "a\r\n::error::x", "::\u{301}e::x",
-            "x ##[error]legacy", "##[group]g", "###[x]y", "a\n##[section]s",
-        ]
+            "::error::x",
+            "  ::warning file=a.swift,line=1::x",
+            "\t::group::g",
+            "\u{A0}::debug::d",
+            "a\n::endgroup::",
+            "a\r::notice::b",
+            "a\r\n::error::x",
+            "::\u{301}e::x",
+            "x ##[error]legacy",
+            "##[group]g",
+            "###[x]y",
+            "a\n##[section]s",
+        ],
     )
     func runnerReadsNoCommand(input: String) {
         #expect(!WorkflowCommand.commands(in: input).isEmpty)

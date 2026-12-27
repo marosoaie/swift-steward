@@ -46,8 +46,6 @@ public struct ClangStyleLogParser: LogParsing, ByteLineConsumer {
     // or U+2029, so a line whose message held one wouldn't match. Lines are
     // split at line feeds, and a CR LF line's CR is dropped before this.
     private let diagnosticRegex =
-        // Regex literals cannot wrap across lines.
-        // swiftlint:disable:next line_length
         /^(?<path>[^:\n][^\n]*?):(?<line>\d+)(?::(?<column>\d+))?:\s*(?<severity>fatal error|error|warning|note|remark):\s*(?<message>[^\n]*)$/
 
     // [tool:] error : message, where the tool is one word, so prose such
@@ -109,7 +107,7 @@ public struct ClangStyleLogParser: LogParsing, ByteLineConsumer {
                 line: lineNumber,
                 column: match.column.flatMap { Int($0) },
                 severity: severity,
-                message: String(match.message)
+                message: String(match.message),
             ))
         } else if let match = text.firstMatch(of: unlocatedErrorRegex) {
             record(Diagnostic(path: nil, line: nil, severity: .error, message: String(match.message)))

@@ -26,7 +26,7 @@ extension Rule {
                 return context.git.diff.files.contains(where: matcher.matches) || !context.git.diff.damage.isEmpty
             },
             skipReason: "no changed file matches \(pattern)",
-            rules
+            rules,
         )
     }
 
@@ -55,7 +55,7 @@ extension Rule {
     public static func group(
         when condition: @escaping @Sendable (Context) throws -> Bool,
         skipReason: String,
-        @RuleBuilder _ rules: () -> [Rule]
+        @RuleBuilder _ rules: () -> [Rule],
     ) -> [Rule] {
         rules().map { rule in
             var grouped = rule

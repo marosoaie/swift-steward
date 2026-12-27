@@ -53,7 +53,8 @@ public actor FakePullRequestHost: PullRequestHost {
 
     /// What `GitHubHost` takes: 65,536 bytes less its marker line, for a
     /// run without an id.
-    @usableFromInline static let gitHubMaximumSummarySize = GitHubHost.stewardMaximumSummarySize
+    @usableFromInline
+    static let gitHubMaximumSummarySize = GitHubHost.stewardMaximumSummarySize
 
     /// The most UTF-8 bytes a summary comment or a review comment may have.
     nonisolated public let maximumSummarySize: Int
@@ -97,7 +98,7 @@ public actor FakePullRequestHost: PullRequestHost {
         comments: [String] = [],
         reviewComments: [ReviewComment] = [],
         reviewableLineNumbers: ChangedLineNumbers? = nil,
-        maximumSummarySize: Int = FakePullRequestHost.gitHubMaximumSummarySize
+        maximumSummarySize: Int = FakePullRequestHost.gitHubMaximumSummarySize,
     ) {
         self.pullRequest = pullRequest
         self.reviewableLineNumbers = reviewableLineNumbers
@@ -195,7 +196,7 @@ public actor FakePullRequestHost: PullRequestHost {
     public func createReview(
         onPullRequest number: Int,
         commit: String,
-        comments: [ReviewComment.Draft]
+        comments: [ReviewComment.Draft],
     ) async throws -> PullRequestReview {
         let operation = "pulls/create-review"
         requests.append(.createReview(pullRequest: number, commit: commit, comments: comments))
@@ -204,13 +205,14 @@ public actor FakePullRequestHost: PullRequestHost {
             throw PullRequestHostError(kind: .rejected, operation: operation, message: "A review needs a comment.")
         }
         try comments.forEach { try requireFitting($0.body, operation: operation) }
-        if let reviewableLineNumbers,
-           let outside = comments.first(where: { !reviewableLineNumbers.contains(line: $0.line, in: $0.path) }) {
+        if
+            let reviewableLineNumbers,
+            let outside = comments.first(where: { !reviewableLineNumbers.contains(line: $0.line, in: $0.path) }) {
             let unresolved = reviewableLineNumbers.ranges(in: outside.path).isEmpty ? "Path" : "Line"
             throw PullRequestHostError(
                 kind: .rejected,
                 operation: operation,
-                message: "Unprocessable Entity: \(unresolved) could not be resolved"
+                message: "Unprocessable Entity: \(unresolved) could not be resolved",
             )
         }
         reviewComments += comments.enumerated().map { offset, draft in
@@ -221,14 +223,14 @@ public actor FakePullRequestHost: PullRequestHost {
                 line: draft.line,
                 body: draft.body,
                 author: "github-actions[bot]",
-                webURL: "\(pullRequest.webURL)#discussion_r\(id)"
+                webURL: "\(pullRequest.webURL)#discussion_r\(id)",
             )
         }
         nextReviewCommentID += Int64(comments.count)
         reviews += 1
         return PullRequestReview(
             webURL: "\(pullRequest.webURL)#pullrequestreview-\(reviews)",
-            author: "github-actions[bot]"
+            author: "github-actions[bot]",
         )
     }
 
@@ -259,7 +261,7 @@ public actor FakePullRequestHost: PullRequestHost {
             throw PullRequestHostError(
                 kind: .notFound,
                 operation: operation,
-                message: "No pull request #\(number); this host serves #\(pullRequest.number)."
+                message: "No pull request #\(number); this host serves #\(pullRequest.number).",
             )
         }
     }
@@ -269,7 +271,7 @@ public actor FakePullRequestHost: PullRequestHost {
             throw PullRequestHostError(
                 kind: .rejected,
                 operation: operation,
-                message: "The comment has \(body.utf8.count) bytes, more than the \(maximumSummarySize) it may have."
+                message: "The comment has \(body.utf8.count) bytes, more than the \(maximumSummarySize) it may have.",
             )
         }
     }
@@ -279,7 +281,7 @@ public actor FakePullRequestHost: PullRequestHost {
             id: SummaryComment.ID(rawValue: id),
             body: body,
             author: "github-actions[bot]",
-            webURL: "\(pullRequest.webURL)#issuecomment-\(id)"
+            webURL: "\(pullRequest.webURL)#issuecomment-\(id)",
         )
     }
 }

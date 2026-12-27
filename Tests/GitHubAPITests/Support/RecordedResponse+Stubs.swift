@@ -7,7 +7,7 @@ extension RecordedResponse {
     init(fixture name: String) throws {
         let url = try #require(
             Bundle.module.url(forResource: name, withExtension: "http", subdirectory: "Fixtures"),
-            "no fixture \(name).http"
+            "no fixture \(name).http",
         )
         try self.init(contentsOf: url)
     }
@@ -19,7 +19,7 @@ extension RecordedResponse {
             + headers.map { HTTPField(name: HTTPField.Name($0.key)!, value: $0.value) }
         self.init(
             unfiltered: HTTPResponse(status: .init(code: status), headerFields: HTTPFields(fields)),
-            body: try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
+            body: try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys]),
         )
     }
 

@@ -1,8 +1,8 @@
-@testable import DangerfileFixture
 import Foundation
-@testable import Steward
 import StewardVersion
 import Testing
+@testable import DangerfileFixture
+@testable import Steward
 
 /// The fixture Dangerfile (`FixtureChecks`) on merged pull requests of this
 /// project's two repositories: run as its own process, as a workflow runs
@@ -16,7 +16,7 @@ import Testing
 @Suite(
     "The fixture Dangerfile on real pull requests",
     .serialized,
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct FixtureDangerfileTests {
     /// A merged pull request, recorded in Fixtures/pulls, and the mirror
@@ -53,7 +53,7 @@ struct FixtureDangerfileTests {
                 head: head,
                 counts: FixtureExpectation.Counts(payload: payload),
                 commits: RealPullRequestTests.recordedCommits(name),
-                asksToThrow: asksToThrow
+                asksToThrow: asksToThrow,
             )
         }
     }
@@ -66,18 +66,29 @@ struct FixtureDangerfileTests {
     }
 
     static let pullRequests = [
-        "swift-steward-17", "swift-steward-20", "swift-steward-22", "swift-steward-24", "swift-steward-26",
-        "git-diff-parser-1", "git-diff-parser-2", "git-diff-parser-5", "git-diff-parser-8",
+        "swift-steward-17",
+        "swift-steward-20",
+        "swift-steward-22",
+        "swift-steward-24",
+        "swift-steward-26",
+        "git-diff-parser-1",
+        "git-diff-parser-2",
+        "git-diff-parser-5",
+        "git-diff-parser-8",
     ]
 
     /// The job summary of each pull request's workflow run, as `Fingerprint`
     /// pins it with the footer's version taken out (`versionless`), so macOS
     /// and Linux write the same bytes, and a release needn't re-pin them.
     static let summaryFingerprints = [
-        "swift-steward-17": "2706:dba1a2812282f379", "swift-steward-20": "1608:d36373ff0f431b65",
-        "swift-steward-22": "12207:711f7ed0373919c6", "swift-steward-24": "8015:3f491566cab1a9b4",
-        "swift-steward-26": "955:94188ea63aaeec63", "git-diff-parser-1": "331:cc79f51ccf4bbcf9",
-        "git-diff-parser-2": "1709:822066d151275e32", "git-diff-parser-5": "9840:a04d7af473733094",
+        "swift-steward-17": "2706:dba1a2812282f379",
+        "swift-steward-20": "1608:d36373ff0f431b65",
+        "swift-steward-22": "12207:711f7ed0373919c6",
+        "swift-steward-24": "8015:3f491566cab1a9b4",
+        "swift-steward-26": "955:94188ea63aaeec63",
+        "git-diff-parser-1": "331:cc79f51ccf4bbcf9",
+        "git-diff-parser-2": "1709:822066d151275e32",
+        "git-diff-parser-5": "9840:a04d7af473733094",
         "git-diff-parser-8": "5450:2f54c522cf74d8cd",
     ]
 
@@ -96,20 +107,29 @@ struct FixtureDangerfileTests {
         summary.replacingOccurrences(of: "<sub>Steward \(Release.version) · ", with: "<sub>Steward · ")
     }
 
-    @Test("run as a workflow runs it, the fixture reports what git finds, writes the summary, and exits 0 or 1",
-          arguments: pullRequests)
+    @Test(
+        "run as a workflow runs it, the fixture reports what git finds, writes the summary, and exits 0 or 1",
+        arguments: pullRequests,
+    )
     func workflowRun(name: String) async throws {
         let pullRequest = try Merged(name)
         let expectation = try pullRequest.expectation()
         let run = try Self.workflowRun(of: pullRequest, payload: pullRequest.payload)
-        let expected = expectation.report(repository: pullRequest.repository, pullRequest: pullRequest.number,
-                                          head: pullRequest.head)
+        let expected = expectation.report(
+            repository: pullRequest.repository,
+            pullRequest: pullRequest.number,
+            head: pullRequest.head,
+        )
         #expect(run.outcome.status == expectation.status)
         #expect(run.outcome.output.isEmpty)
         #expect(run.report == expected)
         let runURL = Self.serverURL.appendingPathComponent("\(pullRequest.repository)/actions/runs/42")
-        let summary = Summary(report: expected, serverURL: Self.serverURL, origin: .workflowRun(runURL),
-                              unlinkedPaths: expectation.unlinkedPaths)
+        let summary = Summary(
+            report: expected,
+            serverURL: Self.serverURL,
+            origin: .workflowRun(runURL),
+            unlinkedPaths: expectation.unlinkedPaths,
+        )
         #expect(run.jobSummary == summary.text)
         #expect(Fingerprint.of(Self.versionless(run.jobSummary)) == Self.summaryFingerprints[name])
         #expect(run.outcome.log.hasPrefix("""
@@ -130,8 +150,10 @@ struct FixtureDangerfileTests {
         #expect(warnings.first?.hasPrefix("::warning title=Steward::GITHUB_TOKEN isn't set") == true)
     }
 
-    @Test("a dry run on a checkout of the head prints the same findings, makes no request, and exits alike",
-          arguments: pullRequests)
+    @Test(
+        "a dry run on a checkout of the head prints the same findings, makes no request, and exits alike",
+        arguments: pullRequests,
+    )
     func dryRun(name: String) async throws {
         let pullRequest = try Merged(name)
         let expectation = try pullRequest.expectation()
@@ -146,13 +168,17 @@ struct FixtureDangerfileTests {
             ["--base", pullRequest.base, "--report", reportURL.path],
             environment: environment,
             directory: clone.path,
-            recording: recording
+            recording: recording,
         ).run(FixtureChecks.rules)
         let (output, log) = await recording.finishStreams()
         // A placeholder: number 0, sized from git, which matches GitHub here.
         let expected = expectation.report(repository: pullRequest.repository, pullRequest: 0, head: pullRequest.head)
-        let summary = Summary(report: expected, serverURL: Self.serverURL, origin: .dryRun(isPlaceholder: true),
-                              unlinkedPaths: expectation.unlinkedPaths)
+        let summary = Summary(
+            report: expected,
+            serverURL: Self.serverURL,
+            origin: .dryRun(isPlaceholder: true),
+            unlinkedPaths: expectation.unlinkedPaths,
+        )
         #expect(Int32(status.rawValue) == expectation.status)
         #expect(output == summary.text)
         #expect(try Self.report(at: reportURL) == expected)
@@ -164,7 +190,7 @@ struct FixtureDangerfileTests {
         let process = try FixtureDangerfile.run(
             ["--base", pullRequest.base],
             environment: TestRepository.runEnvironment(adding: environment),
-            in: clone.url
+            in: clone.url,
         )
         #expect(process.status == expectation.status)
         #expect(process.output == summary.text)
@@ -180,8 +206,11 @@ struct FixtureDangerfileTests {
         let run = try Self.workflowRun(of: pullRequest, payload: payload)
         let expectation = try pullRequest.expectation(asksToThrow: true)
         #expect(run.outcome.status == 1)
-        #expect(run.report == expectation.report(repository: pullRequest.repository, pullRequest: pullRequest.number,
-                                                 head: pullRequest.head))
+        #expect(run.report == expectation.report(
+            repository: pullRequest.repository,
+            pullRequest: pullRequest.number,
+            head: pullRequest.head,
+        ))
         #expect(run.jobSummary.contains("| :no_entry_sign: | \(FixtureExpectation.thrownRule) |"))
         #expect(run.outcome.log.contains("Fixture marker: 1 finding, 1 failing\n"))
     }
@@ -209,12 +238,12 @@ struct FixtureDangerfileTests {
                 "GITHUB_RUN_ID": "42",
                 "GITHUB_STEP_SUMMARY": summaryURL.path,
             ]),
-            in: directory
+            in: directory,
         )
         return WorkflowRun(
             outcome: outcome,
             report: try? report(at: directory.appendingPathComponent("report.json")),
-            jobSummary: String(decoding: try Data(contentsOf: summaryURL), as: UTF8.self)
+            jobSummary: String(decoding: try Data(contentsOf: summaryURL), as: UTF8.self),
         )
     }
 

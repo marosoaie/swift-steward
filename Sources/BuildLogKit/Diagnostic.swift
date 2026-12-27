@@ -51,7 +51,7 @@ public struct Diagnostic: Sendable, Hashable, Codable {
         column: Int? = nil,
         severity: Severity,
         message: String,
-        rule: String? = nil
+        rule: String? = nil,
     ) {
         self.path = path
         self.line = line

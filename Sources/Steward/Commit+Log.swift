@@ -31,7 +31,7 @@ extension Commit {
             author: Signature(name: fields[2], email: fields[3], date: Self.date(fromTimestamp: fields[4])),
             committer: Signature(name: fields[5], email: fields[6], date: Self.date(fromTimestamp: fields[7])),
             subject: fields[8],
-            body: String(fields[9].reversed().drop { $0.isNewline }.reversed())
+            body: String(fields[9].reversed().drop { $0.isNewline }.reversed()),
         )
     }
 

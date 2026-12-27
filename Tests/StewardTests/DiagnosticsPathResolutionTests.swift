@@ -2,8 +2,8 @@ import BuildLogKit
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// How the rule resolves a diagnostic's path with the checkout at hand: to
 /// the file the checkout has at that path, when it has one, and otherwise to
@@ -23,7 +23,7 @@ struct DiagnosticsPathResolutionTests {
                 .appendingPathComponent("steward-checkout-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(
                 at: url.appendingPathComponent("Other", isDirectory: true),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
             try Data("let foo = 1\n".utf8).write(to: url.appendingPathComponent("Foo.swift"))
             try Data("let other = 1\n".utf8).write(to: url.appendingPathComponent("Other/Foo.swift"))
@@ -56,7 +56,7 @@ struct DiagnosticsPathResolutionTests {
             diagnostics,
             lineMap: .identity,
             changes: Self.changes,
-            workspace: checkout.path
+            workspace: checkout.path,
         )
         #expect(locations(matches.onChangedLines) == ["Foo.swift:3"])
         #expect(matches.dropped == 0)
@@ -68,7 +68,7 @@ struct DiagnosticsPathResolutionTests {
 
     @Test(
         "a path the checkout has no file at, or one not in plain form, still resolves by suffix, as filter resolves it",
-        arguments: ["{root}/Gone/Foo.swift", "Gone/Foo.swift", "/elsewhere/Other/Foo.swift", "./Foo.swift"]
+        arguments: ["{root}/Gone/Foo.swift", "Gone/Foo.swift", "/elsewhere/Other/Foo.swift", "./Foo.swift"],
     )
     func suffixFallback(path: String) throws {
         let checkout = try Checkout()
@@ -79,7 +79,7 @@ struct DiagnosticsPathResolutionTests {
             diagnostics,
             lineMap: .identity,
             changes: Self.changes,
-            workspace: checkout.path
+            workspace: checkout.path,
         )
         #expect(locations(matches.onChangedLines) == ["Foo.swift:2"])
         let filtered = DiagnosticMatcher.match(diagnostics, against: Self.changes, repoRoot: checkout.path)
@@ -101,7 +101,7 @@ struct DiagnosticsPathResolutionTests {
             diagnostics,
             lineMap: .identity,
             changes: changes,
-            workspace: checkout.path
+            workspace: checkout.path,
         )
         #expect(locations(matches.onChangedLines) == ["Sources/App/Greeter.swift:3"])
         #expect(locations(DiagnosticMatcher.match(diagnostics, against: changes)) == ["Sources/App/Greeter.swift:3"])
@@ -123,7 +123,7 @@ struct DiagnosticsPathResolutionTests {
             diagnostics,
             lineMap: .identity,
             changes: Self.changes,
-            workspace: link
+            workspace: link,
         )
         #expect(matches.onChangedLines.isEmpty)
     }
@@ -137,7 +137,7 @@ struct DiagnosticsPathResolutionTests {
         try FileManager.default.createDirectory(atPath: "\(checkout.path)/Sources", withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(
             atPath: "\(checkout.path)/Other/link",
-            withDestinationPath: "../Sources"
+            withDestinationPath: "../Sources",
         )
         let logPath = "\(checkout.path)/Other/link/../Foo.swift"
         #expect(try String(contentsOfFile: logPath, encoding: .utf8) == "let foo = 1\n")
@@ -146,7 +146,7 @@ struct DiagnosticsPathResolutionTests {
             [diagnostic(logPath, 2)],
             lineMap: .identity,
             changes: Self.changes,
-            workspace: checkout.path
+            workspace: checkout.path,
         )
         #expect(locations(matches.onChangedLines) == ["Foo.swift:2"])
     }
@@ -162,7 +162,7 @@ struct DiagnosticsPathResolutionTests {
             [diagnostic("\(checkout.path)/Other/Sub/../Foo.swift", 2)],
             lineMap: .identity,
             changes: Self.changes,
-            workspace: checkout.path
+            workspace: checkout.path,
         )
         #expect(matches.onChangedLines.isEmpty)
     }
@@ -176,7 +176,7 @@ struct DiagnosticsPathResolutionTests {
         try Data("let deep = 1\n".utf8).write(to: URL(fileURLWithPath: "\(checkout.path)/a/b/Foo.swift"))
         try FileManager.default.createSymbolicLink(
             atPath: "\(checkout.path)/Other/deep",
-            withDestinationPath: "../a/b/c"
+            withDestinationPath: "../a/b/c",
         )
         let logPath = "\(checkout.path)/Other/deep/../Foo.swift"
         #expect(try String(contentsOfFile: logPath, encoding: .utf8) == "let deep = 1\n")
@@ -188,7 +188,7 @@ struct DiagnosticsPathResolutionTests {
                 "Foo.swift": LineRangeSet([1...3]),
                 "a/b/Foo.swift": LineRangeSet([1...3]),
             ]),
-            workspace: checkout.path
+            workspace: checkout.path,
         )
         #expect(locations(matches.onChangedLines) == ["a/b/Foo.swift:2"])
     }
