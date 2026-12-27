@@ -142,7 +142,8 @@ run `brew install swiftlint`, then
 `swiftlint lint --quiet > "${STEWARD_LOG_DIR:?}/swiftlint.log" || [ $? -eq 2 ]`.
 
 Uncomment `diagnostics` in the template. The template reads `STEWARD_LOG_DIR`
-from the environment, so no Action input is needed. A local run without it
+from the environment, so no Action input is needed. GitHub Actions runs
+fail when it is missing or relative. A local run without it
 reads both files from the checkout root. To use a separate directory locally,
 set the variable to its absolute path for the run. A missing file fails the
 rule, even when a file of the same name exists in the checkout.

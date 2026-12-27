@@ -10,7 +10,12 @@ import Steward
 @main
 struct Checks: Dangerfile {
     static var rules: [Rule] {
-        diagnostics
+        configuredRules(environment: ProcessInfo.processInfo.environment)
+    }
+
+    @RuleBuilder
+    static func configuredRules(environment: [String: String]) -> [Rule] {
+        diagnosticsRule(environment: environment)
         releaseVersion
         thirdPartyNotices
         json
@@ -20,15 +25,15 @@ struct Checks: Dangerfile {
     /// changes, from the logs the job writes before it runs Steward. Warnings
     /// fail too, as `steward filter --fail-on warning` did: the build has
     /// none, and scripts/style requires a clean lint run.
-    static let diagnostics = diagnostics(in: ProcessInfo.processInfo.environment["STEWARD_LOG_DIR"])
-
-    static func diagnostics(in directory: String?) -> Rule {
-        // With no override, local runs still resolve both logs from the checkout.
-        if let directory, !directory.hasPrefix("/") {
+    static func diagnosticsRule(environment: [String: String]) -> Rule {
+        let directory = environment["STEWARD_LOG_DIR"]
+        let local = environment["GITHUB_ACTIONS"] != "true"
+        guard directory?.hasPrefix("/") ?? local else {
             return Rule("Diagnostic log directory") { _ in
-                [.failure("Set STEWARD_LOG_DIR to an absolute directory or unset it for local logs.")]
+                [.failure("Set STEWARD_LOG_DIR to an absolute directory. Only local runs may omit it.")]
             }
         }
+        // Local runs without an override resolve both logs from the checkout.
         let prefix = directory.map { "\($0)/" } ?? ""
         return Rule.diagnosticsOnChangedLines(
             in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")],

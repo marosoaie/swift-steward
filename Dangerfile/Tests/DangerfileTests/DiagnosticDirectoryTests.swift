@@ -24,16 +24,26 @@ struct DiagnosticDirectoryTests {
         ])
         defer { logs.remove() }
         let context = try Context.fixture(diff: Self.diff, workspace: checkout.path)
-        #expect(try await Checks.diagnostics(in: nil).evaluate(context).isEmpty)
-        let findings = try await Checks.diagnostics(in: logs.path).evaluate(context)
+        #expect(try await Checks.diagnosticsRule(environment: [:]).evaluate(context).isEmpty)
+        let findings = try await Checks.diagnosticsRule(environment: ["GITHUB_ACTIONS": "true", "STEWARD_LOG_DIR": logs.path]).evaluate(context)
         #expect(findings.map(\.kind) == [.failure, .failure])
         #expect(findings.allSatisfy { $0.location == Location(path: "File.swift", line: 1) })
     }
 
-    @Test("an invalid override cannot select checkout files", arguments: ["", ".", "logs"])
+    @Test("Actions cannot fall back to clean checkout logs when the directory is missing")
+    func missingDirectory() async throws {
+        let checkout = try ReportWorkspace(logs: ["build.log": "", "swiftlint.log": ""])
+        defer { checkout.remove() }
+        let context = try Context.fixture(diff: Self.diff, workspace: checkout.path)
+        let findings = try await Checks.diagnosticsRule(environment: ["GITHUB_ACTIONS": "true"]).evaluate(context)
+        #expect(findings.map(\.kind) == [.failure])
+        #expect(findings.first?.text.contains("STEWARD_LOG_DIR") == true)
+    }
+
+    @Test("empty and relative directory overrides fail", arguments: ["", ".", "logs"])
     func invalidDirectory(path: String) async throws {
         let context = try Context.fixture(diff: Self.diff)
-        let findings = try await Checks.diagnostics(in: path).evaluate(context)
+        let findings = try await Checks.diagnosticsRule(environment: ["STEWARD_LOG_DIR": path]).evaluate(context)
         #expect(findings.map(\.kind) == [.failure])
         #expect(findings.first?.text.contains("STEWARD_LOG_DIR") == true)
     }
@@ -45,7 +55,7 @@ struct DiagnosticDirectoryTests {
         let logs = try ReportWorkspace(logs: [name == "build.log" ? "swiftlint.log" : "build.log": ""])
         defer { logs.remove() }
         let context = try Context.fixture(diff: Self.diff, workspace: checkout.path)
-        let findings = try await Checks.diagnostics(in: logs.path).evaluate(context)
+        let findings = try await Checks.diagnosticsRule(environment: ["GITHUB_ACTIONS": "true", "STEWARD_LOG_DIR": logs.path]).evaluate(context)
         #expect(findings.map(\.kind) == [.failure])
         #expect(findings.first?.text.contains(name) == true)
     }

@@ -19,14 +19,18 @@ struct Checks: Dangerfile {
     }
 
     /// Missing logs fail the rule. In CI the workflow supplies a fresh directory.
-    static let diagnostics = diagnostics(in: ProcessInfo.processInfo.environment["STEWARD_LOG_DIR"])
+    static let diagnostics: Rule = diagnosticsRule(environment: ProcessInfo.processInfo.environment)
 
-    static func diagnostics(in directory: String?) -> Rule {
-        if let directory, !directory.hasPrefix("/") {
+    /// Local runs may omit the directory. Actions must supply it.
+    static func diagnosticsRule(environment: [String: String]) -> Rule {
+        let directory = environment["STEWARD_LOG_DIR"]
+        let local = environment["GITHUB_ACTIONS"] != "true"
+        guard directory?.hasPrefix("/") ?? local else {
             return Rule("Diagnostic log directory") { _ in
-                [.failure("Set STEWARD_LOG_DIR to an absolute directory or unset it for local logs.")]
+                [.failure("Set STEWARD_LOG_DIR to an absolute directory. Only local runs may omit it.")]
             }
         }
+        // Local runs without an override resolve both logs from the checkout.
         let prefix = directory.map { "\($0)/" } ?? ""
         return Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
     }

@@ -1,7 +1,6 @@
 import Foundation
 
-/// A directory of its own, for a fixture context's workspace: the checkout
-/// where the diagnostics rule reads the logs a test wrote.
+/// A disposable checkout or external log directory for one test.
 struct ReportWorkspace {
     let path: String
 
@@ -10,7 +9,8 @@ struct ReportWorkspace {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("dangerfile-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        try logs.forEach { name, text in
+        // Write one fixture at a time so an I/O failure stops setup.
+        for (name, text) in logs {
             try text.write(to: url.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }
         path = url.path

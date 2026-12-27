@@ -24,8 +24,7 @@ import Steward
 @main
 struct Checks: Dangerfile {
     static var rules: [Rule] {
-        let prefix = ProcessInfo.processInfo.environment["STEWARD_LOG_DIR"].map { "\($0)/" } ?? ""
-        Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
+        diagnostics
 
         Rule("Changelog") { context in
             guard !context.git.modifiedFiles.contains("CHANGELOG.md") else { return [] }
@@ -39,12 +38,23 @@ struct Checks: Dangerfile {
             }
         }
     }
+
+    static var diagnostics: Rule {
+        let env = ProcessInfo.processInfo.environment
+        let directory = env["STEWARD_LOG_DIR"]
+        let local = env["GITHUB_ACTIONS"] != "true"
+        guard directory?.hasPrefix("/") ?? local else {
+            return Rule("Diagnostic logs") { _ in [.failure("Set STEWARD_LOG_DIR to an absolute directory.")] }
+        }
+        let prefix = directory.map { "\($0)/" } ?? ""
+        return Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
+    }
 }
 ```
 
 The [quickstart](docs/quickstart.md) shows how to write both logs under
 the runner’s temporary directory and pass `STEWARD_LOG_DIR` to the Action.
-Without it, this example reads the logs from the checkout root.
+Without it, a local run of this example reads the logs from the checkout root.
 
 A group runs its rules only when the pull request changes a file its
 pattern matches, in git's `:(glob)` syntax, or when a condition of your

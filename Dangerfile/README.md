@@ -15,13 +15,17 @@ From the repository's root:
 
 ```sh
 swift test --package-path Dangerfile   # the rules' tests
-directory=$(mktemp -d) || exit 1
-swift build > "$directory/build.log" 2>&1
-swiftlint lint --quiet --strict > "$directory/swiftlint.log"
-STEWARD_LOG_DIR="$directory" swift run --package-path Dangerfile Dangerfile --base origin/main
+(
+  directory=$(mktemp -d) || exit 1
+  status=0
+  swift build --build-tests > "$directory/build.log" 2>&1 || status=$?
+  scripts/style > "$directory/swiftlint.log" || status=$?
+  STEWARD_LOG_DIR="$directory" swift run --package-path Dangerfile Dangerfile --base origin/main || status=$?
+  exit "$status"
+)
 ```
 
-Check the build and lint exit codes separately. Run Steward even after a
-failed build to see diagnostics on changed lines. CI passes a fresh directory
-under `RUNNER_TEMP` to all three steps. Without `STEWARD_LOG_DIR`, local runs
+The subshell returns a failure if any check fails. Steward still reports
+diagnostics on changed lines after a failed build. CI passes a fresh directory
+under `RUNNER_TEMP` to all three steps. GitHub Actions requires `STEWARD_LOG_DIR`. Without it, local runs
 read both files from the repository root. A missing log fails the rule.
