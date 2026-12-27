@@ -47,7 +47,6 @@ public struct ClangStyleLogParser: LogParsing, ByteLineConsumer {
     // split at line feeds, and a CR LF line's CR is dropped before this.
     private let diagnosticRegex =
         // Regex literals cannot wrap across lines.
-        // swiftlint:disable:next line_length
         /^(?<path>[^:\n][^\n]*?):(?<line>\d+)(?::(?<column>\d+))?:\s*(?<severity>fatal error|error|warning|note|remark):\s*(?<message>[^\n]*)$/
 
     // [tool:] error : message, where the tool is one word, so prose such

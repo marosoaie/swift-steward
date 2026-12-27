@@ -98,7 +98,8 @@ struct IncompleteDiffTests {
     func parserChunking(_ diff: Case, chunkSize: Int) {
         let bytes = Array(diff.diff.utf8)
         var parser = DiffEventParser(consumer: DiffSummary.Collector())
-        stride(from: 0, to: bytes.count, by: chunkSize).forEach { start in
+        // Each chunk advances the same parser.
+        for start in stride(from: 0, to: bytes.count, by: chunkSize) {
             parser.consume(bytes[start..<min(start + chunkSize, bytes.count)])
         }
         let damage = parser.finalize().summary.damage
@@ -117,7 +118,7 @@ struct IncompleteDiffTests {
         let bytes = Array(diff.diff.utf8)
         let read = { (size: Int) in
             var parser = DiffEventParser(consumer: StreamedChanges.Collector(readsLineBreaks: true))
-            stride(from: 0, to: bytes.count, by: size).forEach { start in
+            for start in stride(from: 0, to: bytes.count, by: size) {
                 parser.consume(bytes[start..<min(start + size, bytes.count)])
             }
             return parser.finalize()

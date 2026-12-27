@@ -1,0 +1,25 @@
+--min-version 0.64.8
+--swift-version 6.2
+--max-width 200
+--wrap-arguments before-first
+--wrap-parameters before-first
+--wrap-collections before-first
+--allow-partial-wrapping false
+--closing-paren balanced
+--exclude .local,.worktrees,.build,**/.build,**/Fixtures,Sources/GitHubAPI/Generated
+--trailing-commas always
+--import-grouping testable-last,access-control,alpha
+--stored-var-attributes prev-line
+--wrap-conditions before-first
+--guard-else next-line
+--else-position same-line
+--allman false
+--language-mode 6
+--indent 4
+--indent-strings true
+--ranges no-space
+--ifdef preserve
+--test-case-name-format preserve
+
+# Layout only. Keep explicit access, documentation, test names and control flow.
+--rules indent,linebreaks,trailingSpace,linebreakAtEndOfFile,consecutiveBlankLines,spaceInsideParens,spaceInsideBrackets,spaceInsideGenerics,spaceAroundBraces,spaceInsideBraces,spaceAroundOperators,braces,elseOnSameLine,wrap,wrapArguments,trailingCommas,sortImports,wrapAttributes

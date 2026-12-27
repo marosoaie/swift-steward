@@ -49,7 +49,8 @@ extension GitChanges {
         // Imperative: each call awaits git, which the combinators can't.
         for call in calls(for: text) {
             let output = try await git.output(arguments, appending: call)
-            Diff(diff: output).files.forEach { file in
+            // Accumulate files across git calls.
+            for file in Diff(diff: output).files {
                 if let path = file.header.newPath?.bytes { rediffed[path] = file }
             }
         }

@@ -1,3 +1,4 @@
+// Private helpers must remain with their consumers.
 import Foundation
 import GitDiffKit
 @testable import Steward
@@ -122,14 +123,14 @@ struct ContextFilesTests {
 }
 
 /// Reads every file as the path, commit, and limit it was asked for.
-private struct EchoingFiles: LocalRepository {
+private struct EchoingFiles: LocalRepository { // swiftlint:disable:this one_declaration_per_file
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {
         .bytes(Array("\(path) \(commit) \(limit)".utf8))
     }
 }
 
 /// Fails every read.
-private struct FailingFiles: LocalRepository {
+private struct FailingFiles: LocalRepository { // swiftlint:disable:this one_declaration_per_file
     struct Failure: Error {}
 
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents {

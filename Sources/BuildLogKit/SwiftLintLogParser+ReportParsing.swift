@@ -1,0 +1,1 @@
+extension SwiftLintLogParser: LineLogParsing {}

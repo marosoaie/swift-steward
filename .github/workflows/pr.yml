@@ -69,12 +69,21 @@ jobs:
           path: ~/Library/Caches/git-diff-parser-tests
           key: ${{ steps.fixture-key.outputs.key }}
 
-      - name: SwiftLint
+      - name: Install pinned Swift style tools
         if: ${{ !cancelled() }}
+        id: style-tools
+        run: scripts/install-style-tools
+
+      - name: Check formatting and lint
+        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
         run: |
           set -o pipefail
-          which swiftlint || brew install swiftlint
-          swiftlint lint --quiet | tee swiftlint.log
+          # Keep the plain diagnostics for Steward even if the build failed.
+          if ! scripts/style | tee swiftlint.log; then
+            swiftlint lint --quiet --strict --reporter github-actions-logging
+            exit 1
+          fi
+          scripts/test-style
 
       # This repository's own Dangerfile/, which depends on this checkout, so
       # the pull request is checked by its own Steward. Its diagnostics rule

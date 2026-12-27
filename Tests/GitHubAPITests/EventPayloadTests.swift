@@ -1,3 +1,4 @@
+// Private helpers must remain with their consumers.
 import Foundation
 @testable import GitHubAPI
 import Testing
@@ -24,7 +25,7 @@ private struct RawPullRequestEvent: Decodable {
 /// Payloads Actions wrote to `GITHUB_EVENT_PATH` on swift-steward#21 on
 /// 2026-10-24, when the 3.2 spike opened it and then pushed to it.
 @Suite("GITHUB_EVENT_PATH payloads decode with the REST schemas")
-struct EventPayloadTests {
+struct EventPayloadTests { // swiftlint:disable:this one_declaration_per_file
     /// Matches the runtime's default ISO 8601 date transcoder.
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()

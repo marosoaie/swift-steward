@@ -57,9 +57,11 @@ public struct SonarReportParser: LogParsing, Sendable {
             return .failure(.malformedSonar)
         }
         var seen = Set<Diagnostic>()
-        let diagnostics = issues
-            .flatMap(\.diagnostics)
-            .filter { seen.insert($0).inserted }
+        var diagnostics: [Diagnostic] = []
+        // Preserve first-seen order while tracking duplicates.
+        for diagnostic in issues.lazy.flatMap(\.diagnostics) where seen.insert(diagnostic).inserted {
+            diagnostics.append(diagnostic)
+        }
         return .success(diagnostics)
     }
 

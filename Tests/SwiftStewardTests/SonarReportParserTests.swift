@@ -238,7 +238,8 @@ struct SonarReportParserTests {
         var parser = SonarReportParser()
         func feed(_ text: String) {
             let bytes = Array(text.utf8)
-            stride(from: 0, to: bytes.count, by: chunkSize).forEach { start in
+            // Each chunk advances the same parser.
+            for start in stride(from: 0, to: bytes.count, by: chunkSize) {
                 parser.consume(bytes[start..<min(start + chunkSize, bytes.count)])
             }
         }

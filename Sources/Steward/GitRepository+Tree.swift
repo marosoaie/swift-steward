@@ -85,9 +85,8 @@ extension GitRepository {
                 ],
                 appending: paths
             )
-            try TreeEntry.entries(in: output)
-                .filter { names.contains($0.path) }
-                .forEach { entry in
+            // Check for conflicting entries across calls before inserting.
+            for entry in try TreeEntry.entries(in: output) where names.contains(entry.path) {
                     // The same entry twice is only `-t` listing a directory
                     // again, for a path inside it in a later call.
                     if let earlier = entries[entry.path], earlier != entry {

@@ -1,3 +1,4 @@
+// Private helpers must remain with their consumers.
 import GitDiffKit
 import Steward
 import Testing
@@ -28,21 +29,25 @@ struct LineRangeSetOverlapsTests {
     @Test("it answers as a scan of every range does, on seeded random sets", arguments: 0..<20)
     func oracle(seed: UInt64) {
         var generator = SplitMix(seed: seed)
-        let set = LineRangeSet((0..<Int.random(in: 0...12, using: &generator)).map { _ in
+        var ranges: [ClosedRange<Int>] = []
+        // Use the same seeded stream for the ranges and queries.
+        for _ in 0..<Int.random(in: 0...12, using: &generator) {
             let start = Int.random(in: 1...200, using: &generator)
-            return start...start + Int.random(in: 0...6, using: &generator)
-        })
-        let disagreements = (0..<300).compactMap { _ -> ClosedRange<Int>? in
+            ranges.append(start...start + Int.random(in: 0...6, using: &generator))
+        }
+        let set = LineRangeSet(ranges)
+        var disagreements: [ClosedRange<Int>] = []
+        for _ in 0..<300 {
             let start = Int.random(in: -5...210, using: &generator)
             let lineRange = start...start + Int.random(in: 0...15, using: &generator)
-            return set.overlaps(lineRange) == set.ranges.contains { $0.overlaps(lineRange) } ? nil : lineRange
+            if set.overlaps(lineRange) != set.ranges.contains(where: { $0.overlaps(lineRange) }) { disagreements.append(lineRange) }
         }
         #expect(disagreements.isEmpty, "\(set.ranges)")
     }
 }
 
 /// A seeded generator, so a failing seed reruns as it failed.
-private struct SplitMix: RandomNumberGenerator {
+private struct SplitMix: RandomNumberGenerator { // swiftlint:disable:this one_declaration_per_file
     var state: UInt64
 
     init(seed: UInt64) {

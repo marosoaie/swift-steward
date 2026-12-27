@@ -1,3 +1,4 @@
+// Private helpers must remain with their consumers.
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
@@ -41,7 +42,8 @@ extension ChangedLineDiagnostics {
         )
         let lineBreaks = try await lineBreaks(in: context, log: log).merging(inCheckout) { $0.union($1) }
             .filter { _, found in !found.isDisjoint(with: counted) }
-        lineBreaks.keys.sorted().forEach { path in
+        // Append to the log in sorted order.
+        for path in lineBreaks.keys.sorted() {
             log.write("""
                 \(path.escapedForReading(keeping: [])) holds a line break that git doesn't count and a tool here \
                 does, so that tool's diagnostics there are kept whatever their line
@@ -267,7 +269,7 @@ private enum Entry {
 }
 
 /// A batch read that gave another number of answers than it had paths.
-private struct AnswerCount: Error, CustomStringConvertible {
+private struct AnswerCount: Error, CustomStringConvertible { // swiftlint:disable:this one_declaration_per_file
     let answers: Int
     let paths: Int
 

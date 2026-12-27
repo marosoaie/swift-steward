@@ -65,7 +65,8 @@ extension GitChanges {
             // Git gives an empty side's start as the line before it.
             var next = hunk.header.newCount == 0 ? hunk.header.newStart + 1 : hunk.header.newStart
             var isDeleting = false
-            hunk.lines.forEach { line in
+            // Track deletion runs and the next line in one pass.
+            for line in hunk.lines {
                 if line.info.kind == .deletion {
                     isDeleting = true
                 } else if let number = line.info.newNumber {

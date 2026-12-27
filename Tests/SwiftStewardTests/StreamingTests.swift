@@ -65,7 +65,10 @@ struct StreamingTests {
 
         // One-byte chunks put every CR and its LF in different chunks.
         var parser = ClangStyleLogParser()
-        Array(crlf.utf8).forEach { parser.consume([$0]) }
+        // Each chunk advances the same parser.
+        for byte in Array(crlf.utf8) {
+            parser.consume([byte])
+        }
         #expect(parser.finalize() == expected)
     }
 }

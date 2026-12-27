@@ -144,7 +144,8 @@ struct GitRepositoryParsingTests {
         let valid = Self.printed
         let tree = Array("100644 blob \(Self.first)  12\tdir/a.swift\u{0}160000 commit \(Self.second) -\tVendor".utf8)
         let alphabet = Array("0123456789 \t\n-abcdef".utf8) + [0, 0xFF]
-        (0..<500).forEach { _ in
+        // Advance one seeded generator across samples.
+        for _ in (0..<500) {
             let damagedBatch = Self.mutate(valid, alphabet: alphabet, using: &generator)
             if let parsed = GitRepository.batch(damagedBatch, of: ids) {
                 #expect(Set(parsed.keys) == Set(ids))
@@ -163,7 +164,9 @@ struct GitRepositoryParsingTests {
         alphabet: [UInt8],
         using generator: inout SplitMix64
     ) -> [UInt8] {
-        (0..<Int.random(in: 1...4, using: &generator)).reduce(into: bytes) { bytes, _ in
+        var bytes = bytes
+        // Every mutation depends on the previous size and generator state.
+        for _ in 0..<Int.random(in: 1...4, using: &generator) {
             let index = Int.random(in: 0...bytes.count, using: &generator)
             let byte = alphabet.randomElement(using: &generator) ?? 0
             switch Int.random(in: 0..<3, using: &generator) {
@@ -172,6 +175,7 @@ struct GitRepositoryParsingTests {
             default: bytes.insert(byte, at: index)
             }
         }
+        return bytes
     }
 
     @Test("paths are split into calls within the budget, in order, and a longer path has a call of its own")

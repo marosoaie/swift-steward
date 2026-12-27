@@ -202,12 +202,16 @@ struct GitRepositoryTests {
         var generator = SplitMix64(seed: seed)
         let pieces = "ab*?[]:/.\\-!^ \t\n\u{0}\u{E9}\u{301}\u{37E};\u{FFFD}".unicodeScalars.map(String.init)
             + ["Sources", "App", "Loader.swift"]
-        let paths = (0..<200).map { _ in
-            (0..<Int.random(in: 0...12, using: &generator)).map { _ in
-                pieces.randomElement(using: &generator) ?? "a"
+        var paths: [String] = []
+        // Preserve seeded draws across paths and their pieces.
+        for _ in 0..<200 {
+            var path = ""
+            for _ in 0..<Int.random(in: 0...12, using: &generator) {
+                path += pieces.randomElement(using: &generator) ?? "a"
             }
-            .joined()
-        } + FilesFixture.names
+            paths.append(path)
+        }
+        paths += FilesFixture.names
         let read = try await Self.reader(of: fixture.repository)
             .contents(ofFilesAt: paths, in: fixture.head, limit: .max)
         #expect(read.count == paths.count)
@@ -226,23 +230,5 @@ struct GitRepositoryTests {
             directory: repository.path,
             environment: TestRepository.runEnvironment(adding: [:])
         ))
-    }
-}
-
-/// SplitMix64: a seeded generator, so a random test's inputs are the same
-/// on every run and every machine.
-struct SplitMix64: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed
-    }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var mixed = state
-        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-        return mixed ^ (mixed >> 31)
     }
 }

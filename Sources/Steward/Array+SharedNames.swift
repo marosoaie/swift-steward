@@ -1,4 +1,4 @@
-extension [Rule] {
+extension Array where Element == Rule {
     /// The run's warning when rules share a name, which the log and the
     /// report tell rules apart by, or nil when each rule's name is its own.
     ///

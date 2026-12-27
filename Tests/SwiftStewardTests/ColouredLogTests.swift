@@ -1,3 +1,4 @@
+// Private helpers must remain with their consumers.
 import Foundation
 import Testing
 @testable import BuildLogKit
@@ -25,7 +26,8 @@ struct ColouredLogTests {
                 case .swiftlint: SwiftLintLogParser()
                 case .swiftformat: SwiftFormatLogParser()
                 }
-            stride(from: 0, to: log.count, by: chunkSize).forEach { start in
+            // Each chunk advances the same parser.
+            for start in stride(from: 0, to: log.count, by: chunkSize) {
                 parser.consume(log[start...].prefix(chunkSize))
             }
             return parser.finalize()
@@ -143,7 +145,9 @@ struct ColouredLogTests {
         var generator = SeededGenerator(seed: seed)
         // Before any byte, a newline or a UTF-8 continuation byte too:
         // removal rejoins what a sequence splits.
-        let coloured = plain.reduce(into: [UInt8]()) { coloured, byte in
+        var coloured: [UInt8] = []
+        // Advance the same seeded generator across bytes.
+        for byte in plain {
             if Int.random(in: 0..<4, using: &generator) == 0 {
                 coloured += sequences.randomElement(using: &generator) ?? []
             }
@@ -195,19 +199,25 @@ struct ColouredLogTests {
     func arbitraryBytes(seed: UInt64) {
         let alphabet = Array("\u{1B}\u{1B}\u{1B}[]P_\\\u{07};:0129m(B 7w".utf8) + [0x7F, 0xC3, 0xFF]
         var generator = SeededGenerator(seed: seed)
-        (0..<200).forEach { _ in
-            let line = (0..<Int.random(in: 0...48, using: &generator)).compactMap { _ in
-                alphabet.randomElement(using: &generator)
+        // Each sample continues the same random stream.
+        for _ in 0..<200 {
+            var line: [UInt8] = []
+            for _ in 0..<Int.random(in: 0...48, using: &generator) {
+                if let byte = alphabet.randomElement(using: &generator) { line.append(byte) }
             }
             // A slice that doesn't start at zero, as the line splitter's don't.
             let padded = [UInt8(ascii: "x")] + line
             let plain = TerminalEscapes.removing(from: padded[1...])
             #expect(!plain.contains(TerminalEscapes.escape))
             var rest = line[...]
-            let keepsOrder = plain.allSatisfy { byte in
-                guard let found = rest.firstIndex(of: byte) else { return false }
+            var keepsOrder = true
+            // Each match advances the search cursor.
+            for byte in plain {
+                guard let found = rest.firstIndex(of: byte) else {
+                    keepsOrder = false
+                    break
+                }
                 rest = rest[rest.index(after: found)...]
-                return true
             }
             #expect(keepsOrder)
         }
@@ -235,7 +245,7 @@ struct ColouredLogTests {
 }
 
 /// SplitMix64: a fixed sequence per seed, so a failure names its case.
-private struct SeededGenerator: RandomNumberGenerator {
+private struct SeededGenerator: RandomNumberGenerator { // swiftlint:disable:this one_declaration_per_file
     var state: UInt64
 
     init(seed: UInt64) {
