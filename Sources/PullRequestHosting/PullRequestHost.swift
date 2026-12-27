@@ -60,7 +60,7 @@ public protocol PullRequestHost: Sendable {
     func createReview(
         onPullRequest number: Int,
         commit: String,
-        comments: [ReviewComment.Draft]
+        comments: [ReviewComment.Draft],
     ) async throws -> PullRequestReview
 
     /// Replaces a review comment's text.

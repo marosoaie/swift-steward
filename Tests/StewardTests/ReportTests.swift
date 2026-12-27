@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Reports")
 struct ReportTests {
@@ -13,11 +13,11 @@ struct ReportTests {
                 kind: .failure,
                 text: "Write Legacy.m in Swift.",
                 location: Location(path: "Sources/Legacy.m"),
-                rule: "No new Objective-C"
+                rule: "No new Objective-C",
             ),
             Finding(kind: .markdown, text: "## Notes/1", rule: "Notes"),
         ],
-        generator: "Steward"
+        generator: "Steward",
     )
 
     @Test("a report encodes to the same bytes every time: sorted snake-case keys, unescaped slashes")

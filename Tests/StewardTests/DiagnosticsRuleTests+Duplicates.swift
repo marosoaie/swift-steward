@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 extension DiagnosticsRuleTests {
     @Test("a diagnostic two reports give alike is reported once, and one that differs in any part isn't")

@@ -1,8 +1,8 @@
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The live summary comment test's fence, offline.
 @Suite("The live test's fence")
@@ -16,14 +16,14 @@ struct OwnCommentsMiddlewareTests {
         _ path: String,
         through fence: OwnCommentsMiddleware,
         baseURL: URL = api,
-        created: Int64 = 7
+        created: Int64 = 7,
     ) async -> Bool {
         do {
             _ = try await fence.intercept(
                 HTTPRequest(method: method, scheme: "https", authority: "api.github.com", path: path),
                 body: nil,
                 baseURL: baseURL,
-                operationID: "x"
+                operationID: "x",
             ) { request, _, _ in
                 guard request.method == .post else { return (HTTPResponse(status: .ok), nil) }
                 return (HTTPResponse(status: .created), HTTPBody(#"{"id": \#(created), "body": "b"}"#))

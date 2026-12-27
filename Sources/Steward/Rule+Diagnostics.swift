@@ -77,7 +77,7 @@ extension Rule {
     public static func diagnosticsOnChangedLines(
         in sources: [DiagnosticSource],
         failingOn severity: DiagnosticSeverity = .error,
-        named name: String = "Diagnostics on changed lines"
+        named name: String = "Diagnostics on changed lines",
     ) -> Rule {
         Rule(name) { context, log in
             try await ChangedLineDiagnostics.findings(for: sources, failingOn: severity, in: context, log: log)

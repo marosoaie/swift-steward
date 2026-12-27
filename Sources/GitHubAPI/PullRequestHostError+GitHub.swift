@@ -45,7 +45,7 @@ extension PullRequestHostError {
             kind: Self.kind(status: status, message: message),
             operation: operation,
             status: status,
-            message: message
+            message: message,
         )
     }
 
@@ -57,7 +57,7 @@ extension PullRequestHostError {
             kind: Self.kind(status: status, message: message),
             operation: operation,
             status: status,
-            message: message
+            message: message,
         )
     }
 
@@ -75,7 +75,7 @@ extension PullRequestHostError {
             self.init(
                 kind: Self.kind(status: status, message: nil),
                 operation: operation,
-                status: status
+                status: status,
             )
             return
         }
@@ -83,7 +83,7 @@ extension PullRequestHostError {
             kind: .malformedResponse,
             operation: operation,
             status: status,
-            message: String(describing: clientError.underlyingError)
+            message: String(describing: clientError.underlyingError),
         )
     }
 

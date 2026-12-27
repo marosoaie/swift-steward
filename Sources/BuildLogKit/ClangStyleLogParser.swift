@@ -108,7 +108,7 @@ public struct ClangStyleLogParser: LogParsing, ByteLineConsumer {
                 line: lineNumber,
                 column: match.column.flatMap { Int($0) },
                 severity: severity,
-                message: String(match.message)
+                message: String(match.message),
             ))
         } else if let match = text.firstMatch(of: unlocatedErrorRegex) {
             record(Diagnostic(path: nil, line: nil, severity: .error, message: String(match.message)))

@@ -47,7 +47,7 @@ package enum RunnerOutput {
     package static func couldHoldCommands(_ text: String) -> Bool {
         text.unicodeScalars.contains("##[".unicodeScalars)
             || text.unicodeScalars
-                .split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r" }
-                .contains { $0.drop { $0.properties.isWhitespace }.starts(with: "::".unicodeScalars) }
+            .split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r" }
+            .contains { $0.drop { $0.properties.isWhitespace }.starts(with: "::".unicodeScalars) }
     }
 }

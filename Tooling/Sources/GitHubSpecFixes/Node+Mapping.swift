@@ -35,7 +35,7 @@ extension Node {
     /// `transform` makes of it.
     func updating(
         at path: [String],
-        _ transform: (Node) throws(SpecFixFailure.Reason) -> Node
+        _ transform: (Node) throws(SpecFixFailure.Reason) -> Node,
     ) throws(SpecFixFailure.Reason) -> Node {
         try updating(at: path[...], from: [], transform)
     }
@@ -43,7 +43,7 @@ extension Node {
     private func updating(
         at path: ArraySlice<String>,
         from parent: [String],
-        _ transform: (Node) throws(SpecFixFailure.Reason) -> Node
+        _ transform: (Node) throws(SpecFixFailure.Reason) -> Node,
     ) throws(SpecFixFailure.Reason) -> Node {
         guard let key = path.first else {
             return try transform(self)

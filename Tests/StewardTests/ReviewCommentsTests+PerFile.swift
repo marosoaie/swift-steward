@@ -1,9 +1,9 @@
 import Foundation
 import GitDiffKit
 import PullRequestHosting
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// Reviews GitHub refuses for a line or a file its diff doesn't show, and
 /// who GitHub says posted a review.
@@ -11,14 +11,20 @@ extension ReviewCommentsTests {
     @Test("a refused review goes again a file at a time, so only the file with the line goes without")
     func perFile() async throws {
         let fixed = ReviewComment(
-            id: .init(rawValue: 9), path: "a.swift", line: 3, body: ":warning: Fixed", author: Self.bot, webURL: ""
+            id: .init(rawValue: 9),
+            path: "a.swift",
+            line: 3,
+            body: ":warning: Fixed",
+            author: Self.bot,
+            webURL: "",
         )
         // b.swift's line 7 is among the changed lines, but not the diff's.
         let host = FakePullRequestHost(
             reviewComments: [fixed],
             reviewableLineNumbers: ChangedLineNumbers(files: [
-                "a.swift": LineRangeSet([1...40]), "b.swift": LineRangeSet([1...1]),
-            ])
+                "a.swift": LineRangeSet([1...40]),
+                "b.swift": LineRangeSet([1...1]),
+            ]),
         )
         let pauses = StickyCommentTests.Pauses()
         let (outcome, log) = try await Self.post([
@@ -31,21 +37,28 @@ extension ReviewCommentsTests {
         let (one, two, three) = (
             ReviewComment.Draft(path: "a.swift", line: 1, body: ":warning: One"),
             ReviewComment.Draft(path: "b.swift", line: 7, body: ":warning: Two"),
-            ReviewComment.Draft(path: "a.swift", line: 2, body: ":warning: Three")
+            ReviewComment.Draft(path: "a.swift", line: 2, body: ":warning: Three"),
         )
         let pullRequest = await host.pullRequest
         let number = pullRequest.number
         let review = { (comments: [ReviewComment.Draft]) in
             FakePullRequestHost.Request.createReview(
-                pullRequest: number, commit: pullRequest.head.commit, comments: comments
+                pullRequest: number,
+                commit: pullRequest.head.commit,
+                comments: comments,
             )
         }
         // The head is read again after each refusal and each pause.
         let requests: [FakePullRequestHost.Request] = [
-            .reviewComments(pullRequest: number), .pullRequest(number: number),
-            review([one, two, three]), .pullRequest(number: number),
-            .pullRequest(number: number), review([one, three]),
-            .pullRequest(number: number), review([two]), .pullRequest(number: number),
+            .reviewComments(pullRequest: number),
+            .pullRequest(number: number),
+            review([one, two, three]),
+            .pullRequest(number: number),
+            .pullRequest(number: number),
+            review([one, three]),
+            .pullRequest(number: number),
+            review([two]),
+            .pullRequest(number: number),
             .deleteReviewComment(fixed.id),
         ]
         #expect(await host.requests == requests)
@@ -92,7 +105,7 @@ extension ReviewCommentsTests {
         await github.fail(
             "pulls/create-review",
             with: .status(422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]),
-            .status(422, message: "Unprocessable Entity", errors: ["was submitted too quickly"])
+            .status(422, message: "Unprocessable Entity", errors: ["was submitted too quickly"]),
         )
         let changed = ChangedLineNumbers(files: ["a.swift": [1], "b.swift": [7], "c.swift": [1]])
         let findings = [("a.swift", 1), ("b.swift", 7), ("c.swift", 1)].map { path, line in
@@ -118,7 +131,9 @@ extension ReviewCommentsTests {
     func oneFileRefused() async throws {
         let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(603, "a.swift", 3, ":warning: Fixed")])
         await github.fail("pulls/create-review", with: .status(
-            422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]
+            422,
+            message: "Unprocessable Entity",
+            errors: ["Line could not be resolved"],
         ))
         let findings = [
             Finding.warning("One", at: Location(path: "b.swift", line: 7)),
@@ -166,8 +181,10 @@ extension ReviewCommentsTests {
     func refusedKeepPlaces() async throws {
         let host = FakePullRequestHost(reviewableLineNumbers: ChangedLineNumbers(files: ["b.swift": [7]]))
         let onA = (1...25).map { (line: Int) in Finding.warning("A\(line)", at: Location(path: "a.swift", line: line)) }
-        let (outcome, log) = try await Self.post(onA + [.warning("B", at: Location(path: "b.swift", line: 7))],
-                                                 through: host)
+        let (outcome, log) = try await Self.post(
+            onA + [.warning("B", at: Location(path: "b.swift", line: 7))],
+            through: host,
+        )
         guard case .failed = outcome else { Issue.record("\(outcome)"); return }
         #expect(await host.requests.filter { if case .createReview = $0 { true } else { false } }.count == 1)
         #expect(await host.reviewComments.isEmpty)
@@ -180,8 +197,10 @@ extension ReviewCommentsTests {
             """))
     }
 
-    @Test("a failure part way through the reviews a file at a time still logs what was written before it",
-          arguments: ["Line could not be resolved", "Path could not be resolved"])
+    @Test(
+        "a failure part way through the reviews a file at a time still logs what was written before it",
+        arguments: ["Line could not be resolved", "Path could not be resolved"],
+    )
     func perFileFails(reason: String) async throws {
         let github = FakeGitHub(head: Self.head, reviewComments: [Self.posted(602, "a.swift", 2, ":warning: Before")])
         // As GitHub sends it: the reason in `errors`.
@@ -199,8 +218,15 @@ extension ReviewCommentsTests {
         }
         guard case .failed = posting.outcome else { Issue.record("\(posting.outcome)"); return }
         #expect(posting.paths == [
-            Self.list, Self.read, Self.edit(602), Self.review, Self.read,
-            Self.read, Self.review, Self.read, Self.review,
+            Self.list,
+            Self.read,
+            Self.edit(602),
+            Self.review,
+            Self.read,
+            Self.read,
+            Self.review,
+            Self.read,
+            Self.review,
         ])
         #expect(posting.pauses == [.seconds(1), .seconds(1)])
         #expect(posting.comments.map(\.body) == [Self.marker + ":warning: After", Self.marker + ":warning: One"])
@@ -212,12 +238,16 @@ extension ReviewCommentsTests {
             """))
     }
 
-    @Test("a review GitHub says another account posted warns once to set --summary-author, whatever the case",
-          arguments: ["GitHub-Actions[bot]", "steward-app[bot]"])
+    @Test(
+        "a review GitHub says another account posted warns once to set --summary-author, whatever the case",
+        arguments: ["GitHub-Actions[bot]", "steward-app[bot]"],
+    )
     func otherAuthor(login: String) async throws {
         let github = FakeGitHub(head: Self.head, login: login)
         await github.fail("pulls/create-review", with: .status(
-            422, message: "Unprocessable Entity", errors: ["Line could not be resolved"]
+            422,
+            message: "Unprocessable Entity",
+            errors: ["Line could not be resolved"],
         ))
         let findings = [
             Finding.warning("One", at: Location(path: "a.swift", line: 1)),
@@ -248,7 +278,7 @@ extension ReviewCommentsTests {
     private static func post(
         _ findings: [Finding],
         through host: FakePullRequestHost,
-        pausing: @escaping @Sendable (Duration) async -> Void = { _ in }
+        pausing: @escaping @Sendable (Duration) async -> Void = { _ in },
     ) async throws -> (outcome: ReviewComments.Outcome, log: String) {
         let pullRequest = await host.pullRequest
         let recording = RecordingConsole()
@@ -258,7 +288,7 @@ extension ReviewCommentsTests {
             headCommit: pullRequest.head.commit,
             summaryAuthor: bot,
             log: Log(mode: .actions, console: recording.console, makeToken: { "T0K3N" }),
-            sleep: pausing
+            sleep: pausing,
         ).post(findings.map { $0.postingReviewComment() }, on: changed)
         let (_, log) = await recording.finishStreams()
         return (outcome, log)

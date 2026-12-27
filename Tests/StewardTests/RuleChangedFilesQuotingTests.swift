@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// How `Rule.changedFiles`' failure for a name that isn't UTF-8 writes it:
 /// as git quotes a path.

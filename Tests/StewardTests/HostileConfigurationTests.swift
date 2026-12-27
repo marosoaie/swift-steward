@@ -1,7 +1,7 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("A user's git configuration can't change the context")
 struct HostileConfigurationTests {
@@ -100,7 +100,7 @@ struct HostileConfigurationTests {
         let plain = Git(directory: fixture.repository.path)
         let hostile = Git(
             directory: fixture.repository.path,
-            environment: ProcessInfo.processInfo.environment.merging(Self.variables) { $1 }
+            environment: ProcessInfo.processInfo.environment.merging(Self.variables) { $1 },
         )
 
         let changes = try await GitChanges(base: fixture.base, head: fixture.head, git: hostile)
@@ -112,13 +112,14 @@ struct HostileConfigurationTests {
         #expect(read == (try await GitRepository(git: plain).contents(
             ofFilesAt: paths,
             in: fixture.head,
-            limit: .max
+            limit: .max,
         )))
         #expect(read[1...3] == [.noSuchFile, .noSuchFile, .noSuchFile])
     }
 
     @Test("an attributes file outside the repository can't make its files binary", arguments: [
-        "core.attributesFile", "XDG_CONFIG_HOME",
+        "core.attributesFile",
+        "XDG_CONFIG_HOME",
     ])
     func userAttributes(source: String) async throws {
         let fixture = try PullRequestFixture()
@@ -126,7 +127,7 @@ struct HostileConfigurationTests {
         let attributes = fixture.repository.root.appendingPathComponent("git/attributes")
         try FileManager.default.createDirectory(
             at: attributes.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try "* -diff\n".write(to: attributes, atomically: true, encoding: .utf8)
         let configuration = fixture.repository.root.appendingPathComponent("gitconfig")
@@ -140,7 +141,7 @@ struct HostileConfigurationTests {
         let plain = Git(directory: fixture.repository.path)
         let hostile = Git(
             directory: fixture.repository.path,
-            environment: ProcessInfo.processInfo.environment.merging(variables) { $1 }
+            environment: ProcessInfo.processInfo.environment.merging(variables) { $1 },
         )
 
         let changes = try await GitChanges(base: fixture.base, head: fixture.head, git: hostile)
@@ -163,7 +164,7 @@ struct HostileConfigurationTests {
     /// `.gitattributes` of one line, `attributes`, and the base merges it.
     private static func context(addingAttributes attributes: String) async throws -> (
         changes: GitChanges,
-        map: LineMap
+        map: LineMap,
     ) {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
@@ -178,7 +179,7 @@ struct HostileConfigurationTests {
         let git = Git(directory: repository.path)
         return (
             try await GitChanges(base: fixture.base, head: head, git: git),
-            try await LineMap(built: built, head: head, attributesFrom: fixture.forkPoint, git: git)
+            try await LineMap(built: built, head: head, attributesFrom: fixture.forkPoint, git: git),
         )
     }
 

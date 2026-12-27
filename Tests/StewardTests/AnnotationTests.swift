@@ -1,15 +1,17 @@
 import BuildLogKit
 import DiffDiagnostics
 import OutputEscaping
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Findings as annotations in Files changed (docs/danger.md, section 6),
 /// read back as the Actions runner reads them (`WorkflowCommand`).
 @Suite("Findings as annotations")
 struct AnnotationTests {
     @Test("a located failure, warning, and message are an error, a warning, and a notice on their line", arguments: [
-        (Finding.Kind.failure, "error"), (.warning, "warning"), (.message, "notice"),
+        (Finding.Kind.failure, "error"),
+        (.warning, "warning"),
+        (.message, "notice"),
     ])
     func kinds(kind: Finding.Kind, command: String) throws {
         let location = Location(path: "Sources/A.swift", line: 12)
@@ -19,7 +21,7 @@ struct AnnotationTests {
         #expect(WorkflowCommand.commands(in: annotation) == [WorkflowCommand(
             name: command,
             properties: ["file": "Sources/A.swift", "line": "12", "title": "Steward"],
-            data: "Unused variable"
+            data: "Unused variable",
         )])
     }
 
@@ -94,7 +96,7 @@ struct AnnotationTests {
         #expect(WorkflowCommand.commands(in: annotation) == [WorkflowCommand(
             name: "warning",
             properties: ["file": Self.hostilePath, "line": "7", "title": "Steward"],
-            data: Self.hostileText
+            data: Self.hostileText,
         )])
         // The check above catches a missing escape: the same command
         // written without them reads as several, with other properties.

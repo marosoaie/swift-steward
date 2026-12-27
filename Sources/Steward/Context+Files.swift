@@ -31,7 +31,7 @@ extension Context {
     public func contents(
         ofFileAt path: String,
         at side: Side = .head,
-        limit: Int = FileContents.defaultLimit
+        limit: Int = FileContents.defaultLimit,
     ) async throws -> FileContents {
         try await localRepository.contents(ofFileAt: path, in: commit(at: side), limit: limit)
     }

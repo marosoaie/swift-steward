@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Steward's git runner as a launcher of processes: what each run leaves
 /// behind in the process that runs a Dangerfile.

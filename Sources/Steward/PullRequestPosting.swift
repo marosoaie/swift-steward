@@ -31,7 +31,7 @@ extension PullRequestPosting {
     /// waiting can fix, once `check` has passed after the pause.
     func retrying<Value>(
         checking check: () async throws -> Void = {},
-        _ request: () async throws -> Value
+        _ request: () async throws -> Value,
     ) async throws -> Value {
         do {
             return try await request()

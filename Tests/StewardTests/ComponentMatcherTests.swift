@@ -12,9 +12,15 @@ struct ComponentMatcherTests {
     @Test(
         "the ends are where a search of every part ending at each component finds a link",
         arguments: [
-            ["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["c/a/b", "a/b/c/a"], ["a/a/a", "a/a"],
-            ["c", "b/c"], ["c", "a/b/c", "b/c"],
-        ]
+            ["a"],
+            ["a/b"],
+            ["b/a/b", "a/a"],
+            ["a/b/a/b", "b/a", "b/b/b"],
+            ["c/a/b", "a/b/c/a"],
+            ["a/a/a", "a/a"],
+            ["c", "b/c"],
+            ["c", "a/b/c", "b/c"],
+        ],
     )
     func oracle(links: [String]) {
         let matcher = ComponentMatcher(links)
@@ -28,7 +34,7 @@ struct ComponentMatcherTests {
 
     @Test(
         "a path starts with a link when one of its runs from the start is one",
-        arguments: [["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["a/a/a", "a/a"]]
+        arguments: [["a"], ["a/b"], ["b/a/b", "a/a"], ["a/b/a/b", "b/a", "b/b/b"], ["a/a/a", "a/a"]],
     )
     func prefixOracle(links: [String]) {
         let matcher = ComponentMatcher(links)

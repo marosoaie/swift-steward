@@ -16,12 +16,12 @@ struct FixtureDefaultsTests {
         #expect(pullRequest.base == .init(
             name: "main",
             commit: String(repeating: "ba5e", count: 10),
-            repository: "octocat/hello-world"
+            repository: "octocat/hello-world",
         ))
         #expect(pullRequest.head == .init(
             name: "feature",
             commit: String(repeating: "4ead", count: 10),
-            repository: "octocat/hello-world"
+            repository: "octocat/hello-world",
         ))
         #expect(!pullRequest.isFromFork)
         #expect(pullRequest.labels.isEmpty)

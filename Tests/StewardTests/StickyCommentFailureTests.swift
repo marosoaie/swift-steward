@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import PullRequestHosting
-@testable import Steward
 import Testing
+@testable import GitHubAPI
+@testable import Steward
 
 /// Failing to post the summary comment: what's retried, and what's said.
 @Suite("Posting the sticky summary comment when GitHub fails")
@@ -39,7 +39,7 @@ struct StickyCommentFailureTests {
             warning: """
                 Couldn't post the summary comment: issues/create-comment failed (forbidden): HTTP 403: Resource not \
                 accessible by integration. The token needs permission to comment: give the job `pull-requests: write`
-                """
+                """,
         ),
         FailureCase(
             name: "unauthorized",
@@ -47,7 +47,7 @@ struct StickyCommentFailureTests {
             failures: [.status(401, message: "Bad credentials")],
             pauses: [],
             posts: false,
-            warning: "HTTP 401: Bad credentials. Check the token in GITHUB_TOKEN. The findings are in this run's log"
+            warning: "HTTP 401: Bad credentials. Check the token in GITHUB_TOKEN. The findings are in this run's log",
         ),
         FailureCase(
             name: "rejected",
@@ -55,14 +55,14 @@ struct StickyCommentFailureTests {
             failures: [.status(422, message: "Validation Failed")],
             pauses: [],
             posts: false,
-            warning: "failed (rejected): HTTP 422: Validation Failed. The findings"
+            warning: "failed (rejected): HTTP 422: Validation Failed. The findings",
         ),
         FailureCase(
             name: "server error, once",
             operation: "issues/create-comment",
             failures: [.status(502, message: "Bad Gateway")],
             pauses: [.seconds(2)],
-            posts: true
+            posts: true,
         ),
         FailureCase(
             name: "server error, twice",
@@ -70,14 +70,14 @@ struct StickyCommentFailureTests {
             failures: [.status(500, message: "Server Error"), .status(503, message: "Unavailable")],
             pauses: [.seconds(2)],
             posts: false,
-            warning: "pulls/get failed (serverError): HTTP 503: Unavailable."
+            warning: "pulls/get failed (serverError): HTTP 503: Unavailable.",
         ),
         FailureCase(
             name: "server error with a retry-after",
             operation: "issues/create-comment",
             failures: [.status(503, message: "Unavailable", headers: ["retry-after": "5"])],
             pauses: [.seconds(5)],
-            posts: true
+            posts: true,
         ),
         FailureCase(
             name: "server error asking for too long",
@@ -85,23 +85,28 @@ struct StickyCommentFailureTests {
             failures: [.status(503, message: "Unavailable", headers: ["retry-after": "120"])],
             pauses: [],
             posts: false,
-            warning: "(serverError): HTTP 503: Unavailable. GitHub asks to wait 120 seconds before trying again"
+            warning: "(serverError): HTTP 503: Unavailable. GitHub asks to wait 120 seconds before trying again",
         ),
-        FailureCase(name: "network, once", operation: "issues/list-comments", failures: [.network],
-                    pauses: [.seconds(2)], posts: true),
+        FailureCase(
+            name: "network, once",
+            operation: "issues/list-comments",
+            failures: [.network],
+            pauses: [.seconds(2)],
+            posts: true,
+        ),
         FailureCase(
             name: "rate limit with a retry-after",
             operation: "issues/create-comment",
             failures: [.status(429, message: "Slow down", headers: ["retry-after": "7"])],
             pauses: [.seconds(7)],
-            posts: true
+            posts: true,
         ),
         FailureCase(
             name: "rate limit without a wait",
             operation: "issues/create-comment",
             failures: [.status(403, message: "You have exceeded a secondary rate limit")],
             pauses: [.seconds(60)],
-            posts: true
+            posts: true,
         ),
         FailureCase(
             name: "rate limit asking for too long",
@@ -109,20 +114,27 @@ struct StickyCommentFailureTests {
             failures: [.status(403, message: "Abuse", headers: ["retry-after": "120"])],
             pauses: [],
             posts: false,
-            warning: "GitHub asks to wait 120 seconds before trying again, longer than Steward waits."
+            warning: "GitHub asks to wait 120 seconds before trying again, longer than Steward waits.",
         ),
         FailureCase(
             name: "rate limit used up",
             operation: "issues/list-comments",
             failures: [.status(403, message: "API rate limit exceeded", headers: [
-                "x-ratelimit-remaining": "0", "x-ratelimit-reset": "\(Int(Date().timeIntervalSince1970) + 3_000)",
+                "x-ratelimit-remaining": "0",
+                "x-ratelimit-reset": "\(Int(Date().timeIntervalSince1970) + 3_000)",
             ])],
             pauses: [],
             posts: false,
-            warning: "longer than Steward waits."
+            warning: "longer than Steward waits.",
         ),
-        FailureCase(name: "malformed", operation: "pulls/get", failures: [.malformed], pauses: [], posts: false,
-                    warning: "pulls/get failed (malformedResponse)"),
+        FailureCase(
+            name: "malformed",
+            operation: "pulls/get",
+            failures: [.malformed],
+            pauses: [],
+            posts: false,
+            warning: "pulls/get failed (malformedResponse)",
+        ),
     ]
 
     @Test("each failure warns with what to do, and only waiting's are retried, once", arguments: failureCases)
@@ -195,14 +207,14 @@ struct StickyCommentFailureTests {
             token: FakeGitHub.token,
             apiURL: URL(string: "https://api.github.com")!,
             summaryAuthor: StickyCommentTests.bot,
-            transport: github
+            transport: github,
         )
         let sticky = StickyComment(
             host: host,
             pullRequest: 21,
             headCommit: StickyCommentTests.head,
             log: Log(mode: .actions, console: RecordingConsole().console),
-            sleep: { _ in throw CancellationError() }
+            sleep: { _ in throw CancellationError() },
         )
         await #expect(throws: CancellationError.self) {
             _ = try await sticky.post(StickyCommentTests.summary(), elsewhere: .jobSummary)
@@ -221,7 +233,12 @@ struct StickyCommentFailureTests {
         #expect(error(.serverError, nil) == .seconds(2))
         #expect(error(.network, .seconds(5)) == .seconds(5))
         let never: [PullRequestHostError.Kind] = [
-            .notFound, .unauthorized, .forbidden, .rejected, .unexpectedStatus, .malformedResponse,
+            .notFound,
+            .unauthorized,
+            .forbidden,
+            .rejected,
+            .unexpectedStatus,
+            .malformedResponse,
         ]
         #expect(never.allSatisfy { error($0, .seconds(1)) == nil })
     }

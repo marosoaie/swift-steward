@@ -27,7 +27,7 @@ struct Changes: ParsableCommand {
 
             Example:
               git diff origin/main...HEAD | steward changes -
-            """
+            """,
     )
 
     enum OutputFormat: String, CaseIterable, ExpressibleByArgument {
@@ -55,7 +55,7 @@ struct Changes: ParsableCommand {
                 return FileEntry(
                     path: path,
                     lineCount: ranges.reduce(0) { $0 + $1.count },
-                    ranges: ranges.map { RangeEntry(start: $0.lowerBound, end: $0.upperBound) }
+                    ranges: ranges.map { RangeEntry(start: $0.lowerBound, end: $0.upperBound) },
                 )
             }
             print(try JSON.encode(entries))

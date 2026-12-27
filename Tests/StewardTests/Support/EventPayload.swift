@@ -34,7 +34,7 @@ struct EventPayload {
         action: String? = nil,
         base: String? = nil,
         head: String? = nil,
-        fields: [String: Any] = [:]
+        fields: [String: Any] = [:],
     ) -> EventPayload {
         var payload = self
         var pullRequest = (object["pull_request"] as? [String: Any] ?? [:]).merging(fields) { $1 }

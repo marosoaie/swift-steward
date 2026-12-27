@@ -3,9 +3,9 @@ import BuildLogKit
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// The rule on files whose lines a tool breaks where git doesn't.
 extension DiagnosticsRuleTests {
@@ -33,7 +33,7 @@ extension DiagnosticsRuleTests {
         let line = "let b = 2 // x\rlet z: Int = \"x\""
         let context = try Context.fixture(
             diff: Self.changeToLineTwo(line),
-            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"]
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"],
         )
         // As swiftc and SwiftLint count it: the carriage return breaks line 2.
         let path = try reports.write("/workspace/Sources/A.swift:3:14: warning: after the break\n", to: "build.log")
@@ -73,7 +73,7 @@ extension DiagnosticsRuleTests {
 
     @Test(
         "line endings of CR LF, and a carriage return at the very end, leave a build log's results as they were",
-        arguments: [("\r\n", "let a = 1\r\nlet b = 3\r\nlet c = 3\r\n"), ("\n", "let a = 1\nlet b = 3\nlet c = 3\r")]
+        arguments: [("\r\n", "let a = 1\r\nlet b = 3\r\nlet c = 3\r\n"), ("\n", "let a = 1\nlet b = 3\nlet c = 3\r")],
     )
     func endings(ending: String, contents: String) async throws {
         let reports = try Reports()
@@ -82,7 +82,7 @@ extension DiagnosticsRuleTests {
         let diff = ending == "\r\n"
             ? Self.changeToLineTwo("let b = 3", ending: "\r\n")
             : Self.changeToLineTwo("let b = 3")
-                .replacingOccurrences(of: " let c = 3\n", with: " let c = 3\r\n\\ No newline at end of file\n")
+            .replacingOccurrences(of: " let c = 3\n", with: " let c = 3\r\n\\ No newline at end of file\n")
         let context = try Context.fixture(diff: diff, files: ["Sources/A.swift": contents])
         let path = try reports.write("""
             /workspace/Sources/A.swift:2:1: warning: on the changed line
@@ -130,7 +130,7 @@ extension DiagnosticsRuleTests {
         defer { reports.remove() }
         let context = try Context.fixture(
             diff: Self.changeToLineTwo("let b = 3", ending: "\r\n"),
-            files: ["Sources/A.swift": "let a = 1\r\nlet b = 3\r\nlet c = 3\r\n"]
+            files: ["Sources/A.swift": "let a = 1\r\nlet b = 3\r\nlet c = 3\r\n"],
         )
         // Git's line 2 is SwiftLint's line 3, and git's line 3 a build's.
         let build = try reports.write("/workspace/Sources/A.swift:3:1: warning: on the line after\n", to: "build.log")
@@ -153,7 +153,7 @@ extension DiagnosticsRuleTests {
         let line = "let b = 2 // x\u{2028}let z = 0"
         let context = try Context.fixture(
             diff: Self.changeToLineTwo(line),
-            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"]
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"],
         )
         let build = try reports.write("/workspace/Sources/A.swift:3:1: warning: on the line after\n", to: "build.log")
         let sonar = try reports.write("""
@@ -174,12 +174,12 @@ extension DiagnosticsRuleTests {
         let line = "let b = 2 \u{0C}let q = [1, 2];"
         let context = try Context.fixture(
             diff: Self.changeToLineTwo(line),
-            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"]
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"],
         )
         let build = try reports.write("/workspace/Sources/A.swift:3:1: warning: on the line after\n", to: "build.log")
         let format = try reports.write(
             "/workspace/Sources/A.swift:3:1: warning: (semicolons) Remove semicolons.\n",
-            to: "swiftformat.log"
+            to: "swiftformat.log",
         )
 
         let (findings, _) = try await run([.xcodebuild(build), .swiftFormat(format)], failingOn: .warning, in: context)
@@ -194,7 +194,7 @@ extension DiagnosticsRuleTests {
         let workspace = reports.directory.appendingPathComponent("checkout")
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data("let a = 1\r\nlet b = 3\r\nlet c = 3\r\n".utf8)
             .write(to: workspace.appendingPathComponent("Sources/A.swift"))
@@ -202,11 +202,11 @@ extension DiagnosticsRuleTests {
         let context = try Context.fixture(
             diff: Self.changeToLineTwo("let b = 3"),
             files: ["Sources/A.swift": "let a = 1\nlet b = 3\nlet c = 3\n"],
-            workspace: workspace.path
+            workspace: workspace.path,
         )
         let build = try reports.write(
             "\(workspace.path)/Sources/A.swift:3:1: warning: on the line after\n",
-            to: "build.log"
+            to: "build.log",
         )
         let lint = try reports.write("""
             \(workspace.path)/Sources/A.swift:3:9: warning: Some Violation: on the changed line (some_rule)
@@ -220,7 +220,7 @@ extension DiagnosticsRuleTests {
 
     @Test(
         "when the changed files can't be read or the reader answers for fewer, each is judged by its diff's lines",
-        arguments: [FailingLocalRepository(), UnansweringLocalRepository()] as [any LocalRepository]
+        arguments: [FailingLocalRepository(), UnansweringLocalRepository()] as [any LocalRepository],
     )
     func unreadableFiles(reader: any LocalRepository) async throws {
         let reports = try Reports()
@@ -228,7 +228,7 @@ extension DiagnosticsRuleTests {
         let line = "let b = 2 // x\rlet z: Int = \"x\""
         var context = try Context.fixture(
             diff: Self.changeToLineTwo(line),
-            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"]
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n"],
         )
         context.localRepository = reader
         let path = try reports.write("/workspace/Sources/A.swift:3:14: warning: after the break\n", to: "build.log")
@@ -240,17 +240,27 @@ extension DiagnosticsRuleTests {
 
     /// Contents, and the line breaks git doesn't count in them.
     private static let contentsAndLineBreaks: [(String, LineBreaks)] = [
-        ("a\rb", .loneCarriageReturn), ("a\r\r\n", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
-        ("\rb", .loneCarriageReturn), ("a\r\n", .carriageReturnBeforeLineFeed),
-        ("a\r\nb", .carriageReturnBeforeLineFeed), ("a\r\nb\rc", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
-        ("a\u{2028}b", .unicodeLineBreaks), ("a\u{2029}\n", .unicodeLineBreaks), ("a\u{85}b", .unicodeLineBreaks),
-        ("a\u{0C}b", .verticalTabsAndFormFeeds), ("a\u{0B}b", .verticalTabsAndFormFeeds), ("a\u{0C}", []),
-        ("a\r", []), ("a\u{2028}", []), ("a\nb", []), ("", []),
+        ("a\rb", .loneCarriageReturn),
+        ("a\r\r\n", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
+        ("\rb", .loneCarriageReturn),
+        ("a\r\n", .carriageReturnBeforeLineFeed),
+        ("a\r\nb", .carriageReturnBeforeLineFeed),
+        ("a\r\nb\rc", [.loneCarriageReturn, .carriageReturnBeforeLineFeed]),
+        ("a\u{2028}b", .unicodeLineBreaks),
+        ("a\u{2029}\n", .unicodeLineBreaks),
+        ("a\u{85}b", .unicodeLineBreaks),
+        ("a\u{0C}b", .verticalTabsAndFormFeeds),
+        ("a\u{0B}b", .verticalTabsAndFormFeeds),
+        ("a\u{0C}", []),
+        ("a\r", []),
+        ("a\u{2028}", []),
+        ("a\nb", []),
+        ("", []),
     ]
 
     @Test(
         "the line breaks git doesn't count in a file are those with a byte after them, and every CR LF",
-        arguments: contentsAndLineBreaks
+        arguments: contentsAndLineBreaks,
     )
     func lineBreaksInContents(text: String, found: LineBreaks) {
         #expect(LineBreaks(inContents: Array(text.utf8)) == found)
@@ -272,7 +282,11 @@ extension DiagnosticsRuleTests {
 
             """)
         let diagnostic = Diagnostic(
-            path: "/workspace/Sources/A.swift", line: 8, column: 1, severity: .warning, message: "m"
+            path: "/workspace/Sources/A.swift",
+            line: 8,
+            column: 1,
+            severity: .warning,
+            message: "m",
         )
         let kept = { (broken: Set<String>) in
             ChangedLineDiagnostics.matched(
@@ -281,7 +295,7 @@ extension DiagnosticsRuleTests {
                 changes: ChangedLineNumbers(files: ["Sources/A.swift": LineRangeSet([2...2])]),
                 workspace: "/workspace",
                 wholeFiles: ["Sources/A.swift"],
-                lineBroken: broken
+                lineBroken: broken,
             )
             .onChangedLines.map { "\($0.path):\($0.line)" }
         }
@@ -297,7 +311,7 @@ extension DiagnosticsRuleTests {
         let padding = String(repeating: "// \(String(repeating: "p", count: 1_000))\n", count: 1_100)
         let context = try Context.fixture(
             diff: Self.changeToLineTwo(line),
-            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n" + padding]
+            files: ["Sources/A.swift": "let a = 1\n\(line)\nlet c = 3\n" + padding],
         )
         let path = try reports.write("/workspace/Sources/A.swift:3:14: warning: after the break\n", to: "build.log")
 
@@ -325,7 +339,10 @@ extension DiagnosticsRuleTests {
         let removed = LineInfo(kind: .deletion, oldNumber: 1, newNumber: nil, isTruncated: true)
         let content = Array("a\rb".utf8)
         #expect(LineBreaks(shownBy: cut, content: content.span) == [
-            .loneCarriageReturn, .carriageReturnBeforeLineFeed, .unicodeLineBreaks, .verticalTabsAndFormFeeds,
+            .loneCarriageReturn,
+            .carriageReturnBeforeLineFeed,
+            .unicodeLineBreaks,
+            .verticalTabsAndFormFeeds,
         ])
         #expect(LineBreaks(shownBy: removed, content: content.span).isEmpty)
     }

@@ -1,5 +1,5 @@
-@testable import GitHubAPI
 import Testing
+@testable import GitHubAPI
 
 /// One test per fix in Specs/github/fixes.yaml that corrects upstream, on the
 /// fixture the fix names. Each fails once its fix is dropped and the client
@@ -12,7 +12,7 @@ struct SpecFixRegressionTests {
         let output = try await Client.replaying("issues-update-comment.macos-update-deleted")
             .issuesUpdateComment(
                 path: .init(owner: "marosoaie", repo: "swift-steward", commentId: 1),
-                body: .json(.init(body: "gone"))
+                body: .json(.init(body: "gone")),
             )
         #expect(try output.notFound.body.json.message == "Not Found")
     }

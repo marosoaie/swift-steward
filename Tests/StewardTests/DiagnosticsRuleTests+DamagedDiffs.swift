@@ -1,7 +1,7 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// How the rule treats a diff the parser found damaged: one that may be
 /// missing changed lines fails it, since a diagnostic on a lost line would
@@ -28,7 +28,7 @@ extension DiagnosticsRuleTests {
                     The diff is damaged at line 5 (Sources/\\<b\\>.swift): a hunk ends before its line counts are \
                     used up. Changed lines may be missing there, so Steward can't tell whether a diagnostic is on one.
                     """,
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
         ])
     }
@@ -57,7 +57,7 @@ extension DiagnosticsRuleTests {
                 kind: .warning,
                 text: "on a changed line",
                 location: Location(path: "Sources/A.swift", line: 2),
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
         ])
     }
@@ -90,7 +90,7 @@ extension DiagnosticsRuleTests {
                     The diff is damaged at line 65 (Sources/A.swift): the file's header is too large. Changed \
                     lines may be missing there, so Steward can't tell whether a diagnostic is on one.
                     """,
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
         ])
     }

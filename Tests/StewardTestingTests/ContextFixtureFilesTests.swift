@@ -16,7 +16,7 @@ struct ContextFixtureFilesTests {
     func reads() async throws {
         let context = try Context.fixture(
             diff: SampleDiff.mixed,
-            files: Self.mixedFiles.merging(["README.md": "# App\n"]) { $1 }
+            files: Self.mixedFiles.merging(["README.md": "# App\n"]) { $1 },
         )
         #expect(try await context.contents(ofFileAt: "Sources/App.swift")
             == .bytes(Array("import Foundation\nimport Logging\n\nstruct App {}\n".utf8)))
@@ -32,8 +32,10 @@ struct ContextFixtureFilesTests {
         _ = try Context.fixture(diff: sample.diff, files: sample.files)
     }
 
-    @Test("a file that disagrees with the diff throws, naming the file and its first line that does",
-          arguments: Disagreement.allCases)
+    @Test(
+        "a file that disagrees with the diff throws, naming the file and its first line that does",
+        arguments: Disagreement.allCases,
+    )
     func disagreement(sample: Disagreement) throws {
         let error = #expect(throws: Context.FixtureError.self) {
             try Context.fixture(diff: sample.diff, files: sample.files)
@@ -48,8 +50,10 @@ struct ContextFixtureFilesTests {
         #expect(error?.description.contains(mismatch.description) == true)
     }
 
-    @Test("a file given at a path no file in git has is refused, before any file that disagrees",
-          arguments: ["./Sources/App.swift", "/a.swift", "a//b.swift", "a/../b.swift", "a.swift/", ""])
+    @Test(
+        "a file given at a path no file in git has is refused, before any file that disagrees",
+        arguments: ["./Sources/App.swift", "/a.swift", "a//b.swift", "a/../b.swift", "a.swift/", ""],
+    )
     func invalidPath(path: String) {
         let error = #expect(throws: Context.FixtureError.self) {
             try Context.fixture(diff: SampleDiff.mixed, files: [
@@ -86,8 +90,9 @@ struct ContextFixtureFilesTests {
 
     /// docs/rule-tests.md's rule that reads a file.
     static let toolsVersion = Rule("Tools version") { context in
-        guard context.git.modifiedFiles.contains("Package.swift"),
-              case .bytes(let bytes) = try await context.contents(ofFileAt: "Package.swift")
+        guard
+            context.git.modifiedFiles.contains("Package.swift"),
+            case .bytes(let bytes) = try await context.contents(ofFileAt: "Package.swift")
         else { return [] }
         let firstLine = String(decoding: bytes.prefix { $0 != UInt8(ascii: "\n") }, as: UTF8.self)
         return firstLine == "// swift-tools-version: 6.2"
@@ -120,7 +125,7 @@ struct ContextFixtureFilesTests {
                     platforms: [.macOS(.v14)]
                 )
 
-                """]
+                """],
         )
         let findings = try await Self.toolsVersion.evaluate(context)
         #expect(findings == [.warning("Build with Swift 6.2.", at: Location(path: "Package.swift", line: 1))])

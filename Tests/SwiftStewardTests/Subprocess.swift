@@ -10,7 +10,7 @@ enum Subprocess {
     static func output(
         of arguments: [String],
         in directory: URL? = nil,
-        environment: [String: String] = [:]
+        environment: [String: String] = [:],
     ) throws -> Data {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")

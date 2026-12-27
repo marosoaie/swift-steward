@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 @Suite("GitHubHost says how long GitHub asks callers to wait")
 struct GitHubHostWaitTests {
@@ -20,7 +20,7 @@ struct GitHubHostWaitTests {
             operation: "issues/create-comment",
             status: 403,
             message: message,
-            retryAfter: .seconds(120)
+            retryAfter: .seconds(120),
         ))
     }
 
@@ -41,7 +41,7 @@ struct GitHubHostWaitTests {
         Throttle(headers: ["retry-after": "0"], wait: .zero),
         Throttle(
             headers: ["retry-after": "30", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1"],
-            wait: .seconds(30)
+            wait: .seconds(30),
         ),
         Throttle(headers: ["retry-after": "soon"], wait: nil),
         Throttle(headers: ["retry-after": "-5"], wait: nil),
@@ -79,7 +79,7 @@ struct GitHubHostWaitTests {
             operation: "pulls/get",
             status: 503,
             message: "Down",
-            retryAfter: .seconds(120)
+            retryAfter: .seconds(120),
         ))
         let failed = try RecordedResponse(status: 502, json: ["message": "Bad Gateway"])
         let error = await GitHubHostErrorTests.hostError([failed])

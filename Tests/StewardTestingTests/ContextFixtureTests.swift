@@ -53,7 +53,7 @@ struct ContextFixtureTests {
             sha: pullRequest.head.commit,
             parents: [pullRequest.base.commit],
             subject: "Fix the build",
-            body: "Details."
+            body: "Details.",
         )])
     }
 
@@ -72,7 +72,7 @@ struct ContextFixtureTests {
     func takesCommitsFromThePullRequest() throws {
         let pullRequest = PullRequest.fixture(
             base: .init(name: "release", commit: String(repeating: "a", count: 40), repository: "o/r"),
-            head: .init(name: "fix", commit: String(repeating: "b", count: 40), repository: "o/r")
+            head: .init(name: "fix", commit: String(repeating: "b", count: 40), repository: "o/r"),
         )
         let context = try Context.fixture(diff: SampleDiff.mixed, pullRequest: pullRequest)
         #expect(context.git.mergeBase == String(repeating: "a", count: 40))

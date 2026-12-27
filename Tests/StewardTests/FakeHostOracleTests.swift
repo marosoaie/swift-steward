@@ -1,7 +1,7 @@
 import Foundation
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// StewardTesting's `FakePullRequestHost` against `GitHubHost` over the
 /// simulated REST API: the same rules on the same pull request, once as
@@ -74,7 +74,7 @@ struct FakeHostOracleTests {
                     line: comment.line,
                     body: String(comment.body.dropFirst(RunnerPostingTests.marker.count)),
                     author: comment.login,
-                    webURL: "\(pullRequest.webURL)#discussion_r\(comment.id)"
+                    webURL: "\(pullRequest.webURL)#discussion_r\(comment.id)",
                 )
             }
         }
@@ -109,10 +109,13 @@ struct FakeHostOracleTests {
         let github = FakeGitHub(
             head: scenario == .staleHead ? Self.pushed : fixture.head,
             comments: summaries.enumerated().map { offset, body in
-                FakeGitHub.Comment(id: Int64(offset) + 1, body: RunnerPostingTests.marker + body,
-                                   login: "github-actions[bot]")
+                FakeGitHub.Comment(
+                    id: Int64(offset) + 1,
+                    body: RunnerPostingTests.marker + body,
+                    login: "github-actions[bot]",
+                )
             } + [FakeGitHub.Comment(id: 500, body: "Looks good to me.", login: "octocat")],
-            reviewComments: scenario.reviewComments
+            reviewComments: scenario.reviewComments,
         )
         let real = try await RunnerTests.run(rules, on: fixture, environment: environment, github: github)
 
@@ -120,7 +123,7 @@ struct FakeHostOracleTests {
             pullRequest: context.pullRequest,
             comments: summaries,
             reviewComments: scenario.hostReviewComments(on: context.pullRequest),
-            reviewableLineNumbers: context.git.changedLineNumbers
+            reviewableLineNumbers: context.git.changedLineNumbers,
         )
         if scenario == .staleHead {
             await host.push(Self.pushed)
@@ -140,8 +143,11 @@ struct FakeHostOracleTests {
             == Self.withoutNewIDs(real.log, above: summaries.count))
         let realComments = real.comments.compactMap { comment in
             comment.body.hasPrefix(RunnerPostingTests.marker)
-                ? Self.Comment(comment.id, String(comment.body.dropFirst(RunnerPostingTests.marker.count)),
-                               above: summaries.count)
+                ? Self.Comment(
+                    comment.id,
+                    String(comment.body.dropFirst(RunnerPostingTests.marker.count)),
+                    above: summaries.count,
+                )
                 : nil
         }
         let fakeComments = await host.comments.map { Self.Comment($0.id.rawValue, $0.body, above: summaries.count) }
@@ -155,13 +161,18 @@ struct FakeHostOracleTests {
     static func expectSameReviewComments(
         on github: FakeGitHub,
         _ host: FakePullRequestHost,
-        startingWith seeded: [FakeGitHub.ReviewComment]
+        startingWith seeded: [FakeGitHub.ReviewComment],
     ) async {
         let posted = seeded.filter { $0.login == "github-actions[bot]" }.map(\.id).max() ?? 0
         let realReviewComments = await github.reviewComments.compactMap { comment in
             comment.body.hasPrefix(RunnerPostingTests.marker) && comment.login == "github-actions[bot]"
-                ? PostedReviewComment(comment.id, comment.path, comment.line,
-                                      String(comment.body.dropFirst(RunnerPostingTests.marker.count)), above: posted)
+                ? PostedReviewComment(
+                    comment.id,
+                    comment.path,
+                    comment.line,
+                    String(comment.body.dropFirst(RunnerPostingTests.marker.count)),
+                    above: posted,
+                )
                 : nil
         }
         let fakeReviewComments = await host.reviewComments.map {
@@ -177,7 +188,7 @@ struct FakeHostOracleTests {
         _ scenario: Scenario,
         _ methods: [String],
         _ jobSummary: String,
-        _ comments: [FakeGitHub.Comment]
+        _ comments: [FakeGitHub.Comment],
     ) {
         let writes = methods.filter { $0 != "GET" }
         switch scenario {

@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The built-in rule for diagnostics on changed lines")
 struct DiagnosticsRuleTests {
@@ -59,7 +59,7 @@ struct DiagnosticsRuleTests {
     func run(
         _ sources: [DiagnosticSource],
         failingOn severity: DiagnosticSeverity? = nil,
-        in context: Context = .stub(diff: diff)
+        in context: Context = .stub(diff: diff),
     ) async throws -> (findings: [Finding], log: [String]) {
         let console = RecordingConsole()
         let rule = severity.map { Rule.diagnosticsOnChangedLines(in: sources, failingOn: $0) }
@@ -91,13 +91,13 @@ struct DiagnosticsRuleTests {
                 kind: .warning,
                 text: "Line Length Violation: Too long (`line_length`)",
                 location: Location(path: "Sources/A.swift", line: 2),
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
             Finding(
                 kind: .failure,
                 text: "Force Cast Violation: Don't (`force_cast`)",
                 location: Location(path: "Sources/B.swift", line: 2),
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
         ])
         #expect(log == [
@@ -126,7 +126,9 @@ struct DiagnosticsRuleTests {
         let (findings, _) = try await run([.xcodebuild(path)])
         #expect(findings.map(\.kind) == [.failure, .warning, .message])
         #expect(findings.map(\.text) == [
-            "cannot find 'x' in scope", "unused variable 'y' (`-Wunused-variable`)", "did you mean 'z'?",
+            "cannot find 'x' in scope",
+            "unused variable 'y' (`-Wunused-variable`)",
+            "did you mean 'z'?",
         ])
     }
 
@@ -186,13 +188,19 @@ struct DiagnosticsRuleTests {
         let (findings, _) = try await run([.swiftFormat(swiftFormat), .sonar(sonar)])
         #expect(findings.map(\.text) == ["Indent code. (`indent`)", "Remove this variable. (`swift:S1481`)"])
         #expect(findings.map(\.location) == [
-            Location(path: "Sources/A.swift", line: 4), Location(path: "Sources/B.swift", line: 1),
+            Location(path: "Sources/A.swift", line: 4),
+            Location(path: "Sources/B.swift", line: 1),
         ])
     }
 
     @Test("a tool's text can't render as Markdown or HTML, mention anyone, or link an issue", arguments: [
-        "<img src=x onerror=alert(1)>", "**bold** _it_ ~gone~", "[click](https://example.com)", "cc @octocat",
-        "`code` & <!-- comment -->", "| a | b |", "fixes #12, GH-3 and owner/repo#4",
+        "<img src=x onerror=alert(1)>",
+        "**bold** _it_ ~gone~",
+        "[click](https://example.com)",
+        "cc @octocat",
+        "`code` & <!-- comment -->",
+        "| a | b |",
+        "fixes #12, GH-3 and owner/repo#4",
     ])
     func hostileText(message: String) async throws {
         let reports = try Reports()
@@ -243,7 +251,9 @@ extension DiagnosticsRuleTests {
     }
 
     @Test("unrecognized log lines are ignored and a valid empty Sonar report logs zero diagnostics", arguments: [
-        Data("{\"issues\": [".utf8), Data([0xFF, 0xFE, 0x00, 0x89, 0x50, 0x4E, 0x47, 0x0A]), Data(),
+        Data("{\"issues\": [".utf8),
+        Data([0xFF, 0xFE, 0x00, 0x89, 0x50, 0x4E, 0x47, 0x0A]),
+        Data(),
         Data("Sources/A.swift:99999999999999999999:1: warning: huge\n".utf8),
     ])
     func unrecognizedReport(contents: Data) async throws {
@@ -262,7 +272,9 @@ extension DiagnosticsRuleTests {
     }
 
     @Test("a malformed Sonar report fails once and later reports are still checked", arguments: [
-        Data(), Data([0xFF, 0xFE, 0x00, 0x89]), Data(#"{"issues":["#.utf8),
+        Data(),
+        Data([0xFF, 0xFE, 0x00, 0x89]),
+        Data(#"{"issues":["#.utf8),
         Data(#"{"errors":[{"msg":"private details"}]}"#.utf8),
         Data(#"[{"component":"p:Sources/A.swift","line":2},{}]"#.utf8),
         Data(#"{"issues":[{"component":"p:Sources/A.swift","line":2},null]}"#.utf8),

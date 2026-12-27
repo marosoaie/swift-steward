@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Changed files whose paths a build log can't carry, and log paths in
 /// other spellings.
@@ -58,7 +58,7 @@ extension DiagnosticsRuleTests {
                     `Sources/App/a\\u{1B}]b/Other.swift`
                     `Sources/App/x:1:note:y/Greeter.swift`
                     """,
-                rule: "Diagnostics on changed lines"
+                rule: "Diagnostics on changed lines",
             ),
         ])
         #expect(log.last == "Diagnostics on changed lines: 1 finding, 1 failing")

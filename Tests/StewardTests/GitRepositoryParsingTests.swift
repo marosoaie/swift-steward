@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// What the git reader makes of `ls-tree` and `cat-file` output, and of
 /// the paths and numbers it's given: damaged output is refused or
@@ -37,8 +37,11 @@ struct GitRepositoryParsingTests {
     }
 
     @Test("a link, a submodule, or a directory isn't a regular file, whatever its size", arguments: [
-        "120000 blob \(first) 13\tlink", "160000 commit \(first) -\tVendor", "040000 tree \(first) -\tSources",
-        "100644 tree \(first) 12\todd", "100644 commit \(first) -\todd",
+        "120000 blob \(first) 13\tlink",
+        "160000 commit \(first) -\tVendor",
+        "040000 tree \(first) -\tSources",
+        "100644 tree \(first) 12\todd",
+        "100644 commit \(first) -\todd",
     ])
     func notRegular(record: String) throws {
         let entry = try #require(TreeEntry(record: Self.record(record)))
@@ -46,7 +49,8 @@ struct GitRepositoryParsingTests {
     }
 
     @Test("a size that isn't a number, or doesn't fit, is no size", arguments: [
-        "100644 blob \(first) -\tno-size", "100644 blob \(first) BAD\tmissing",
+        "100644 blob \(first) -\tno-size",
+        "100644 blob \(first) BAD\tmissing",
         "100644 blob \(first) 99999999999999999999\toverflow",
     ])
     func noSize(record: String) throws {
@@ -56,9 +60,15 @@ struct GitRepositoryParsingTests {
     }
 
     @Test("a record ls-tree doesn't write is refused", arguments: [
-        "", "\t", "100644 blob \(first) 12", "100644 blob \(first)\tpath", "100644 blob \(first) 12 extra\tpath",
-        "100644 blob \(first.uppercased()) 12\tpath", "100644 blob \(first.dropLast()) 12\tpath",
-        "100644 blob \(first)0 12\tpath", "100644 blob \(String(repeating: "g", count: 40)) 12\tpath",
+        "",
+        "\t",
+        "100644 blob \(first) 12",
+        "100644 blob \(first)\tpath",
+        "100644 blob \(first) 12 extra\tpath",
+        "100644 blob \(first.uppercased()) 12\tpath",
+        "100644 blob \(first.dropLast()) 12\tpath",
+        "100644 blob \(first)0 12\tpath",
+        "100644 blob \(String(repeating: "g", count: 40)) 12\tpath",
         "100644\tblob \(first) 12\tpath",
     ])
     func refusedRecord(record: String) {
@@ -122,8 +132,10 @@ struct GitRepositoryParsingTests {
         "output for no objects": (printed, []),
     ]
 
-    @Test("cat-file output that isn't the objects asked for, in turn and in full, is refused",
-          arguments: damagedBatches.keys.sorted())
+    @Test(
+        "cat-file output that isn't the objects asked for, in turn and in full, is refused",
+        arguments: damagedBatches.keys.sorted(),
+    )
     func refusedBatch(damage: String) throws {
         let damaged = try #require(Self.damagedBatches[damage])
         #expect(GitRepository.batch(damaged.output, of: damaged.objects) == nil)
@@ -136,8 +148,10 @@ struct GitRepositoryParsingTests {
         #expect((0..<valid.count).allSatisfy { GitRepository.batch(Array(valid.prefix($0)), of: ids) == nil })
     }
 
-    @Test("seeded noise in git's output never traps, and a batch that parses has every object asked for",
-          arguments: 0..<8)
+    @Test(
+        "seeded noise in git's output never traps, and a batch that parses has every object asked for",
+        arguments: 0..<8,
+    )
     func noise(seed: UInt64) {
         var generator = SplitMix64(seed: seed)
         let ids = Self.objects.map(\.id)
@@ -162,7 +176,7 @@ struct GitRepositoryParsingTests {
     static func mutate(
         _ bytes: [UInt8],
         alphabet: [UInt8],
-        using generator: inout SplitMix64
+        using generator: inout SplitMix64,
     ) -> [UInt8] {
         var bytes = bytes
         // Every mutation depends on the previous size and generator state.
@@ -184,7 +198,9 @@ struct GitRepositoryParsingTests {
         // Each path counts its length and a separator: 2 + 3 + 4 fill 9.
         let calls = GitRepository.calls(for: paths, upTo: 9)
         #expect(calls.map { $0.map { String(decoding: $0, as: UTF8.self) } } == [
-            ["a", "bb", "ccc"], [String(repeating: "d", count: 20)], ["e", "ff"],
+            ["a", "bb", "ccc"],
+            [String(repeating: "d", count: 20)],
+            ["e", "ff"],
         ])
         #expect(calls.flatMap(\.self) == paths)
         #expect(GitRepository.calls(for: [], upTo: 9).isEmpty)
@@ -196,19 +212,48 @@ struct GitRepositoryParsingTests {
     }
 
     @Test("a path names a tree entry only when every component is a name", arguments: [
-        ("a", true), ("a/b/c.swift", true), (".hidden", true), ("..a", true), ("a..", true), ("...", true),
-        ("a/.b", true), ("with space/ x ", true), ("new\nline", true), ("", false), ("/", false), ("/a", false),
-        ("a/", false), ("a//b", false), (".", false), ("..", false), ("./a", false), ("a/./b", false),
-        ("a/..", false), ("../a", false), ("a\u{0}b", false), ("\u{0}", false),
+        ("a", true),
+        ("a/b/c.swift", true),
+        (".hidden", true),
+        ("..a", true),
+        ("a..", true),
+        ("...", true),
+        ("a/.b", true),
+        ("with space/ x ", true),
+        ("new\nline", true),
+        ("", false),
+        ("/", false),
+        ("/a", false),
+        ("a/", false),
+        ("a//b", false),
+        (".", false),
+        ("..", false),
+        ("./a", false),
+        ("a/./b", false),
+        ("a/..", false),
+        ("../a", false),
+        ("a\u{0}b", false),
+        ("\u{0}", false),
     ])
     func treePath(path: String, isValid: Bool) {
         #expect(GitRepository.treePath(path) == (isValid ? Array(path.utf8) : nil))
     }
 
     @Test("a decimal is all ASCII digits and fits in an Int", arguments: [
-        ("0", 0), ("007", 7), ("1048576", 1 << 20), ("9223372036854775807", Int.max),
-        ("9223372036854775808", nil), ("99999999999999999999999", nil), ("", nil), ("-1", nil), ("+1", nil),
-        (" 1", nil), ("1 ", nil), ("1a", nil), ("\u{661}", nil), ("\u{FF11}", nil),
+        ("0", 0),
+        ("007", 7),
+        ("1048576", 1 << 20),
+        ("9223372036854775807", Int.max),
+        ("9223372036854775808", nil),
+        ("99999999999999999999999", nil),
+        ("", nil),
+        ("-1", nil),
+        ("+1", nil),
+        (" 1", nil),
+        ("1 ", nil),
+        ("1a", nil),
+        ("\u{661}", nil),
+        ("\u{FF11}", nil),
     ] as [(String, Int?)])
     func decimal(text: String, value: Int?) {
         #expect(GitRepository.decimal(Array(text.utf8)) == value)

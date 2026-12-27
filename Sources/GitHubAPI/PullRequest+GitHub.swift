@@ -18,7 +18,7 @@ extension PullRequest {
             additions: pull.additions,
             deletions: pull.deletions,
             changedFiles: pull.changedFiles,
-            commits: pull.commits
+            commits: pull.commits,
         )
     }
 }

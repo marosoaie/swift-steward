@@ -1,7 +1,7 @@
+import GitDiffKit
 import Testing
 @testable import BuildLogKit
 @testable import DiffDiagnostics
-import GitDiffKit
 
 @Suite("DiagnosticMatcher")
 struct DiagnosticMatcherTests {
@@ -15,16 +15,22 @@ struct DiagnosticMatcherTests {
     func suffixMatching() {
         let diagnostics = [
             Diagnostic(
-                path: "/ci/checkout/Sources/App/Foo.swift", line: 11,
-                severity: .warning, message: "on changed line"
+                path: "/ci/checkout/Sources/App/Foo.swift",
+                line: 11,
+                severity: .warning,
+                message: "on changed line",
             ),
             Diagnostic(
-                path: "/ci/checkout/Sources/App/Foo.swift", line: 99,
-                severity: .warning, message: "elsewhere"
+                path: "/ci/checkout/Sources/App/Foo.swift",
+                line: 99,
+                severity: .warning,
+                message: "elsewhere",
             ),
             Diagnostic(
-                path: "/ci/checkout/Sources/App/Other.swift", line: 11,
-                severity: .warning, message: "untouched file"
+                path: "/ci/checkout/Sources/App/Other.swift",
+                line: 11,
+                severity: .warning,
+                message: "untouched file",
             ),
         ]
         let matched = DiagnosticMatcher.match(diagnostics, against: changes)
@@ -35,7 +41,7 @@ struct DiagnosticMatcherTests {
     @Test("the longest suffix wins over shorter ambiguous ones")
     func longestSuffixWins() {
         let diagnostics = [
-            Diagnostic(path: "/ci/Sources/App/Foo.swift", line: 10, severity: .warning, message: "m")
+            Diagnostic(path: "/ci/Sources/App/Foo.swift", line: 10, severity: .warning, message: "m"),
         ]
         let matched = DiagnosticMatcher.match(diagnostics, against: changes)
         // Must resolve to Sources/App/Foo.swift (line 10 changed), not the
@@ -48,7 +54,7 @@ struct DiagnosticMatcherTests {
     func componentAligned() {
         let changes = ChangedLineNumbers(files: ["Bar.swift": [5]])
         let diagnostics = [
-            Diagnostic(path: "/ci/FooBar.swift", line: 5, severity: .warning, message: "m")
+            Diagnostic(path: "/ci/FooBar.swift", line: 5, severity: .warning, message: "m"),
         ]
         #expect(DiagnosticMatcher.match(diagnostics, against: changes).isEmpty)
     }
@@ -56,10 +62,12 @@ struct DiagnosticMatcherTests {
     @Test("explicit repo root strips the prefix before matching")
     func repoRoot() {
         let diagnostics = [
-            Diagnostic(path: "/ci/checkout/Sources/App/Bar.swift", line: 5, severity: .error, message: "m")
+            Diagnostic(path: "/ci/checkout/Sources/App/Bar.swift", line: 5, severity: .error, message: "m"),
         ]
         let matched = DiagnosticMatcher.match(
-            diagnostics, against: changes, repoRoot: "/ci/checkout"
+            diagnostics,
+            against: changes,
+            repoRoot: "/ci/checkout",
         )
         #expect(matched.count == 1)
         #expect(matched[0].path == "Sources/App/Bar.swift")
@@ -68,11 +76,14 @@ struct DiagnosticMatcherTests {
     @Test("tolerance widens line matching")
     func tolerance() {
         let diagnostics = [
-            Diagnostic(path: "Sources/App/Bar.swift", line: 7, severity: .warning, message: "near")
+            Diagnostic(path: "Sources/App/Bar.swift", line: 7, severity: .warning, message: "near"),
         ]
         #expect(DiagnosticMatcher.match(diagnostics, against: changes).isEmpty)
         let matched = DiagnosticMatcher.match(
-            diagnostics, against: changes, tolerance: 2)
+            diagnostics,
+            against: changes,
+            tolerance: 2,
+        )
         #expect(matched.map(\.message) == ["near"])
     }
 

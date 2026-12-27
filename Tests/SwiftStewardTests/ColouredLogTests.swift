@@ -44,7 +44,7 @@ struct ColouredLogTests {
 
     @Test(
         "a coloured Swift 6.4 log gives the diagnostics of its plain twin, through each line parser",
-        arguments: Tool.allCases
+        arguments: Tool.allCases,
     )
     func colouredTwin(tool: Tool) throws {
         let coloured = try Self.bytes(of: "swift-6.4.log")
@@ -58,27 +58,38 @@ struct ColouredLogTests {
     func cleanDiagnostics() throws {
         #expect(Tool.xcodebuild.diagnostics(in: try Self.bytes(of: "swift-6.4.log")) == [
             Diagnostic(
-                path: "/ci/Scratch/Sources/CScratch/probe.c", line: 4, column: 2,
-                severity: .warning, message: "\"hand-rolled warning\"", rule: "-W#warnings"
+                path: "/ci/Scratch/Sources/CScratch/probe.c",
+                line: 4,
+                column: 2,
+                severity: .warning,
+                message: "\"hand-rolled warning\"",
+                rule: "-W#warnings",
             ),
             Diagnostic(
-                path: nil, line: nil, severity: .error,
+                path: nil,
+                line: nil,
+                severity: .error,
                 message: """
                     SwiftCompile normal arm64 /ci/Scratch/Sources/Scratch/Error.swift failed with a nonzero \
                     exit code. Command line:     cd /ci
-                    """
+                    """,
             ),
             Diagnostic(
-                path: "/ci/Scratch/Sources/Scratch/Error.swift", line: 2, column: 12,
-                severity: .error, message: "cannot convert return expression of type 'String' to return type 'Int'"
+                path: "/ci/Scratch/Sources/Scratch/Error.swift",
+                line: 2,
+                column: 12,
+                severity: .error,
+                message: "cannot convert return expression of type 'String' to return type 'Int'",
             ),
             Diagnostic(
-                path: "/ci/Scratch/Sources/Scratch/Warning.swift", line: 2, column: 9,
+                path: "/ci/Scratch/Sources/Scratch/Warning.swift",
+                line: 2,
+                column: 9,
                 severity: .warning,
                 message: """
                     initialization of immutable value 'unused' was never used; consider replacing with \
                     assignment to '_' or removing it [#NoUsage]
-                    """
+                    """,
             ),
             Diagnostic(path: nil, line: nil, severity: .error, message: "Build failed"),
         ])
@@ -116,10 +127,18 @@ struct ColouredLogTests {
         func filter(_ log: String) throws -> String {
             String(decoding: try CommandLineTool.run(
                 arguments: [
-                    "filter", try Self.fixture(log).path, "--diff", diff,
-                    "--tool", "xcodebuild", "--format", "github", "--fail-on", "warning",
+                    "filter",
+                    try Self.fixture(log).path,
+                    "--diff",
+                    diff,
+                    "--tool",
+                    "xcodebuild",
+                    "--format",
+                    "github",
+                    "--fail-on",
+                    "warning",
                 ],
-                exitCode: 1
+                exitCode: 1,
             ), as: UTF8.self)
         }
         let plain = try filter("swift-6.4-no-color.log")
@@ -129,7 +148,7 @@ struct ColouredLogTests {
 
     @Test(
         "sequences in the middle of a line parse like the plain line, wherever they sit",
-        arguments: 0..<200
+        arguments: 0..<200,
     )
     func insertedSequences(seed: UInt64) {
         let plain = Array("""
@@ -138,9 +157,17 @@ struct ColouredLogTests {
 
             """.utf8)
         let sequences = [
-            "\u{1B}[0m", "\u{1B}[1;33m", "\u{1B}[38;5;196m", "\u{1B}[38:2::255:0:0m", "\u{1B}[m",
-            "\u{1B}]8;;https://docs.swift.org/x\u{1B}\\", "\u{1B}]8;;\u{1B}\\", "\u{1B}]0;title\u{07}",
-            "\u{1B}(B", "\u{1B}7", "\u{1B}[?25l",
+            "\u{1B}[0m",
+            "\u{1B}[1;33m",
+            "\u{1B}[38;5;196m",
+            "\u{1B}[38:2::255:0:0m",
+            "\u{1B}[m",
+            "\u{1B}]8;;https://docs.swift.org/x\u{1B}\\",
+            "\u{1B}]8;;\u{1B}\\",
+            "\u{1B}]0;title\u{07}",
+            "\u{1B}(B",
+            "\u{1B}7",
+            "\u{1B}[?25l",
         ].map { Array($0.utf8) }
         var generator = SeededGenerator(seed: seed)
         // Before any byte, a newline or a UTF-8 continuation byte too:
@@ -224,7 +251,13 @@ struct ColouredLogTests {
     }
 
     @Test("damaged sequences never trap and leave the lines around them alone", arguments: [
-        "\u{1B}", "\u{1B}[", "\u{1B}[1;3", "\u{1B}]8;;https://x", "\u{1B}]8;;\u{1B}", "\u{1B}\u{1B}", "\u{1B}(",
+        "\u{1B}",
+        "\u{1B}[",
+        "\u{1B}[1;3",
+        "\u{1B}]8;;https://x",
+        "\u{1B}]8;;\u{1B}",
+        "\u{1B}\u{1B}",
+        "\u{1B}(",
     ])
     func damagedLines(damage: String) {
         let diagnostic = "/ci/a.swift:1:2: warning: kept"
@@ -236,11 +269,13 @@ struct ColouredLogTests {
 
     @Test("an unterminated control string hides the rest of its line, as a terminal would")
     func unterminatedControlString() {
-        #expect(Tool.generic.diagnostics(in: Array("""
-            /ci/a.swift:1:2: \u{1B}]8;;https://x warning: hidden
-            /ci/b.swift:3:4: warning: shown
+        #expect(Tool.generic.diagnostics(
+            in: Array("""
+                /ci/a.swift:1:2: \u{1B}]8;;https://x warning: hidden
+                /ci/b.swift:3:4: warning: shown
 
-            """.utf8)).map(\.path) == ["/ci/b.swift"])
+                """.utf8),
+        ).map(\.path) == ["/ci/b.swift"])
     }
 }
 

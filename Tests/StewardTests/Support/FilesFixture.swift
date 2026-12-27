@@ -23,10 +23,27 @@ struct FilesFixture {
     /// `é` precomposed and decomposed, and the Greek question mark beside
     /// a semicolon.
     static let names = [
-        "Sources/App/Loader.swift", "with space.swift", "tab\t.swift", "new\nline.swift", "trailing space ",
-        "a*.swift", "ab.swift", "[ab].swift", "?.swift", "*", ":(glob)*.swift", ":/top.swift",
-        "-dash.swift", "back\\slash.swift", "quote\".swift", ".hidden",
-        "caf\u{E9}.swift", "cafe\u{301}.swift", "q\u{37E}.swift", "q;.swift", "caf\u{FFFD}.swift",
+        "Sources/App/Loader.swift",
+        "with space.swift",
+        "tab\t.swift",
+        "new\nline.swift",
+        "trailing space ",
+        "a*.swift",
+        "ab.swift",
+        "[ab].swift",
+        "?.swift",
+        "*",
+        ":(glob)*.swift",
+        ":/top.swift",
+        "-dash.swift",
+        "back\\slash.swift",
+        "quote\".swift",
+        ".hidden",
+        "caf\u{E9}.swift",
+        "cafe\u{301}.swift",
+        "q\u{37E}.swift",
+        "q;.swift",
+        "caf\u{FFFD}.swift",
         "\u{65E5}\u{672C}.swift",
     ]
 
@@ -68,7 +85,7 @@ struct FilesFixture {
                 .file("link-later.swift", Array("a file at first\n".utf8), in: repository),
             ],
             "Start",
-            at: PullRequestFixture.time
+            at: PullRequestFixture.time,
         )
         let files = try Self.names.map {
             try TestRepository.IndexEntry.file($0, Self.defaultContents(of: $0), in: repository)

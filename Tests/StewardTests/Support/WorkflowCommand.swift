@@ -34,8 +34,10 @@ extension WorkflowCommand {
         let properties = Self.trimmed(Array(rest))
             .split(separator: ",")
             .compactMap { pair -> (String, String)? in
-                guard let equals = pair.firstIndex(of: "="), equals > pair.startIndex,
-                      equals < pair.index(before: pair.endIndex)
+                guard
+                    let equals = pair.firstIndex(of: "="),
+                    equals > pair.startIndex,
+                    equals < pair.index(before: pair.endIndex)
                 else { return nil }
                 let value = Self.unescaped(Array(pair[pair.index(after: equals)...]), mappings: Self.propertyMappings)
                 return (Self.string(pair[..<equals]), value)
@@ -47,8 +49,9 @@ extension WorkflowCommand {
     }
 
     private init?(legacyLine line: [Unicode.Scalar]) {
-        guard let start = Self.index(of: ["#", "#", "["], in: line, from: 0),
-              let close = line[(start + 3)...].firstIndex(of: "]")
+        guard
+            let start = Self.index(of: ["#", "#", "["], in: line, from: 0),
+            let close = line[(start + 3)...].firstIndex(of: "]")
         else { return nil }
         name = Self.string(line[(start + 3)..<close].prefix { $0 != " " })
         data = Self.string(line[(close + 1)...])
@@ -60,7 +63,11 @@ extension WorkflowCommand {
     /// throughout, `%25` last.
     private static let dataMappings: [(String, String)] = [("%0D", "\r"), ("%0A", "\n"), ("%25", "%")]
     private static let propertyMappings: [(String, String)] = [
-        ("%0D", "\r"), ("%0A", "\n"), ("%3A", ":"), ("%2C", ","), ("%25", "%"),
+        ("%0D", "\r"),
+        ("%0A", "\n"),
+        ("%3A", ":"),
+        ("%2C", ","),
+        ("%25", "%"),
     ]
 
     private static func unescaped(_ scalars: [Unicode.Scalar], mappings: [(String, String)]) -> String {
@@ -74,7 +81,7 @@ extension WorkflowCommand {
     private static func replacing(
         _ target: [Unicode.Scalar],
         with replacement: [Unicode.Scalar],
-        in text: [Unicode.Scalar]
+        in text: [Unicode.Scalar],
     ) -> [Unicode.Scalar] {
         guard let match = index(of: target, in: text, from: 0) else { return text }
         return Array(text[..<match]) + replacement

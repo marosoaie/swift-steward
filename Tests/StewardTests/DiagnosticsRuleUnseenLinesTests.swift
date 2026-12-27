@@ -2,8 +2,8 @@ import BuildLogKit
 import DiffDiagnostics
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The rule on files whose changed lines a plain diff doesn't show: text
 /// git takes for binary, files the pull request adds, and code reached
@@ -85,7 +85,7 @@ struct DiagnosticsRuleUnseenLinesTests {
             let url = repository.url.appendingPathComponent(path)
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
             try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
         }
@@ -97,7 +97,7 @@ struct DiagnosticsRuleUnseenLinesTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let console = RecordingConsole()
         let rule = Rule.diagnosticsOnChangedLines(in: [.swiftLint("reports/swiftlint.log")])
@@ -121,7 +121,7 @@ struct DiagnosticsRuleUnseenLinesTests {
         let changes = try await GitChanges(
             base: fixture.base,
             head: fixture.head,
-            git: Git(directory: fixture.repository.path)
+            git: Git(directory: fixture.repository.path),
         )
         let changed = changes.changedLineNumbers
         #expect(changed.files["a.swift"] == LineRangeSet([3...3]))
@@ -184,7 +184,7 @@ struct DiagnosticsRuleUnseenLinesTests {
                 .file(Array("a\u{FFFD}.swift".utf8), Array("let other = 1 // \u{0}\n".utf8), in: repository),
             ],
             "Add files",
-            at: Self.time + 100
+            at: Self.time + 100,
         )
         let changes = try await GitChanges(base: base, head: head, git: Git(directory: repository.path))
         #expect(!changes.diff.files.contains { $0.header.isBinary })

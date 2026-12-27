@@ -1,8 +1,8 @@
-@testable import DangerfileFixture
 import Foundation
-@testable import Steward
 import StewardVersion
 import Testing
+@testable import DangerfileFixture
+@testable import Steward
 
 /// The fixture Dangerfile (`FixtureChecks`) as its own process, over
 /// `PullRequestFixture`: what it prints, and every status it exits with.
@@ -13,21 +13,26 @@ struct FixtureProcessTests {
         let outcome = try FixtureDangerfile.run(
             ["--help"],
             environment: TestRepository.runEnvironment(adding: [:]),
-            in: FileManager.default.temporaryDirectory
+            in: FileManager.default.temporaryDirectory,
         )
         #expect(outcome.status == 0)
         #expect(outcome.output == Options.usage(program: "DangerfileFixture"))
         #expect(outcome.log.isEmpty)
     }
 
-    @Test("a workflow run exits 0 without a failure and 1 with one, writing the summary either way",
-          arguments: [false, true])
+    @Test(
+        "a workflow run exits 0 without a failure and 1 with one, writing the summary either way",
+        arguments: [false, true],
+    )
     func workflowRun(asksToThrow: Bool) throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
         let environment = try Self.environment(for: fixture, title: asksToThrow ? FixtureChecks.throwMarker : "Fix")
-        let outcome = try FixtureDangerfile.run(["--report", "report.json"], environment: environment,
-                                                in: fixture.repository.root)
+        let outcome = try FixtureDangerfile.run(
+            ["--report", "report.json"],
+            environment: environment,
+            in: fixture.repository.root,
+        )
         let summary = try Self.jobSummary(of: fixture)
         let short = fixture.head.prefix(7)
         #expect(outcome.status == (asksToThrow ? 1 : 0))
@@ -41,7 +46,7 @@ struct FixtureProcessTests {
             """))
         let report = try JSONDecoder().decode(
             Report.self,
-            from: Data(contentsOf: fixture.repository.root.appendingPathComponent("report.json"))
+            from: Data(contentsOf: fixture.repository.root.appendingPathComponent("report.json")),
         )
         #expect(report.hasFailures == asksToThrow)
         #expect(outcome.log.hasPrefix("::group::Context\nPull request #21 in marosoaie/swift-steward: "))
@@ -84,7 +89,7 @@ struct FixtureProcessTests {
         let outcome = try FixtureDangerfile.run(
             ["--base", "main"],
             environment: TestRepository.runEnvironment(adding: [:]),
-            in: fixture.repository.url
+            in: fixture.repository.url,
         )
         #expect(outcome.status == 0)
         #expect(outcome.output.contains("| :book: | Renamed from `old.swift`<br>`new.swift` |"))
@@ -156,7 +161,9 @@ struct FixtureProcessTests {
     }
 
     static func jobSummary(of fixture: PullRequestFixture) throws -> String {
-        String(decoding: try Data(contentsOf: fixture.repository.root.appendingPathComponent("summary.md")),
-               as: UTF8.self)
+        String(
+            decoding: try Data(contentsOf: fixture.repository.root.appendingPathComponent("summary.md")),
+            as: UTF8.self,
+        )
     }
 }

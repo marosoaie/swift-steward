@@ -36,7 +36,7 @@ struct DiagnosticPathResolverTests {
             paths: ["src/a.h", "include/a.h"],
             repoRoots: ["/ci"],
             existsInCheckout: { _ in true },
-            realPathInCheckout: real
+            realPathInCheckout: real,
         )
         #expect(resolver.resolve("/ci/include/a.h") == ["src/a.h"])
         #expect(resolver.resolve("include/a.h") == ["src/a.h"])
@@ -105,7 +105,7 @@ struct DiagnosticPathResolverTests {
             ("/", "/"),
             ("a/b/../\u{301}c", "a/\u{301}c"),
             ("/\u{301}a/../b", "/b"),
-        ]
+        ],
     )
     func normalized(path: String, expected: String) {
         #expect(DiagnosticPathResolver.normalized(path) == expected)
@@ -169,7 +169,7 @@ struct DiagnosticPathResolverTests {
 
     @Test(
         "a path with a line feed, an escape, or a part that reads as a line number can't be read back from a log",
-        arguments: readability
+        arguments: readability,
     )
     func unreadableInLogs(path: String, isUnreadable: Bool) {
         #expect(DiagnosticPathResolver.isUnreadableInLogs(path) == isUnreadable)
@@ -177,7 +177,7 @@ struct DiagnosticPathResolverTests {
 
     @Test(
         "a path is unreadable in logs exactly when a warning in it, absolute or from the top level, misses its line",
-        arguments: readability.map(\.0)
+        arguments: readability.map(\.0),
     )
     func unreadableOracle(path: String) {
         #expect(Self.missesItsLine(path) == DiagnosticPathResolver.isUnreadableInLogs(path))
@@ -186,7 +186,7 @@ struct DiagnosticPathResolverTests {
     @Test(
         "a path of printable ASCII without a colon is read back, as the parser reads it, wherever the character",
         arguments: (0x20...0x7E).filter { $0 != UInt8(ascii: ":") && $0 != UInt8(ascii: "/") }
-            .map { String(UnicodeScalar(UInt8($0))) }
+            .map { String(UnicodeScalar(UInt8($0))) },
     )
     func printableASCII(character: String) {
         for path in ["\(character)a.c", "d/a\(character)b.c", "a.c\(character)"] {
@@ -204,7 +204,7 @@ struct DiagnosticPathResolverTests {
                 parser.consume("\(spelling):\(place): warning: w\n")
                 return DiagnosticMatcher.match(
                     parser.finalize(),
-                    against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])])
+                    against: ChangedLineNumbers(files: [path: LineRangeSet([3...3])]),
                 ).isEmpty
             }
         }
@@ -227,25 +227,28 @@ struct DiagnosticPathResolverTests {
             let url = root.appendingPathComponent(file)
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
             try Data(file.utf8).write(to: url)
         }
         for directory in ["Sources", "lib/src"] {
             try FileManager.default.createDirectory(
                 at: root.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try FileManager.default.createSymbolicLink(
             atPath: root.appendingPathComponent("vendor/link").path,
-            withDestinationPath: "../Sources"
+            withDestinationPath: "../Sources",
         )
         var resolver = DiagnosticPathResolver(paths: files, repoRoots: [root.path])
 
         let logPaths = [
-            "vendor/link/../Foo.h", "lib/src/../include/helper.h", "vendor/../Foo.h",
-            "vendor/link/../include/./helper.h", "vendor/link/..//include//helper.h",
+            "vendor/link/../Foo.h",
+            "lib/src/../include/helper.h",
+            "vendor/../Foo.h",
+            "vendor/link/../include/./helper.h",
+            "vendor/link/..//include//helper.h",
         ]
         for logPath in logPaths {
             let opened = try String(contentsOfFile: "\(root.path)/\(logPath)", encoding: .utf8)
@@ -273,7 +276,7 @@ struct DiagnosticPathResolverTests {
 
     @Test(
         "a root's physical spelling, which on macOS starts with /private, is stripped too",
-        .enabled(if: FileManager.default.fileExists(atPath: "/private/tmp"))
+        .enabled(if: FileManager.default.fileExists(atPath: "/private/tmp")),
     )
     func physicalSpelling() throws {
         let directory = FileManager.default.temporaryDirectory
@@ -285,7 +288,7 @@ struct DiagnosticPathResolverTests {
         #expect(!root.hasPrefix("/private/"))
         var resolver = DiagnosticPathResolver(
             paths: ["Foo.swift", "Sources/Foo.swift"],
-            repoRoots: DiagnosticPathResolver.spellings(of: root)
+            repoRoots: DiagnosticPathResolver.spellings(of: root),
         )
         #expect(resolver.resolve("/private\(root)/Sources/Foo.swift") == ["Sources/Foo.swift"])
     }

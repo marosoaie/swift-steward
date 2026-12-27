@@ -11,8 +11,11 @@ struct MalformedInputTests {
         let log = "/repo/t.c:1:10: fatal error: 'nope.h' file not found"
         #expect(ClangStyleLogParser.diagnostics(in: log) == [
             Diagnostic(
-                path: "/repo/t.c", line: 1, column: 10,
-                severity: .error, message: "'nope.h' file not found"
+                path: "/repo/t.c",
+                line: 1,
+                column: 10,
+                severity: .error,
+                message: "'nope.h' file not found",
             ),
         ])
     }

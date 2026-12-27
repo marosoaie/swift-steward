@@ -59,7 +59,7 @@ struct FilterPathTests {
         let failing = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "github", "--fail-on", "warning"],
             in: directory.url,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(failing.output.isEmpty)
         #expect(failing.error == """
@@ -69,7 +69,7 @@ struct FilterPathTests {
             """)
         let warning = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "github"],
-            in: directory.url
+            in: directory.url,
         )
         #expect(warning.error == failing.error)
     }
@@ -84,7 +84,7 @@ struct FilterPathTests {
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--fail-on", "error"],
             in: directory.url,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.error.contains("'Sources/App/a\\u{1B}]b/Greeter.swift'"))
         #expect(!result.error.contains("\u{1B}"))
@@ -99,7 +99,7 @@ struct FilterPathTests {
 
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text", "--fail-on", "error"],
-            in: directory.url
+            in: directory.url,
         )
         // Text output keeps a tab, which moves nothing off its line.
         #expect(result.output == "Sources/App/a\tb/Greeter.swift:3:1: note: a note\n")
@@ -118,7 +118,7 @@ struct FilterPathTests {
 
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "sonar.json", "--diff", "pr.diff", "--tool", "sonar", "--fail-on", "error"],
-            in: directory.url
+            in: directory.url,
         )
         #expect(result.output.contains(#""line" : 3"#))
         #expect(result.error.isEmpty)
@@ -126,14 +126,14 @@ struct FilterPathTests {
 
     @Test(
         "a Sonar issue on a changed file with a colon in its path is matched, with the issue's project key or without",
-        arguments: [true, false]
+        arguments: [true, false],
     )
     func sonarColonInPath(withProjectKey: Bool) throws {
         let directory = try Directory()
         defer { directory.remove() }
         try directory.write(
             Self.newFile("Sources/App/a:b.swift") + Self.newFile("a:b.swift") + Self.newFile("b.swift"),
-            to: "pr.diff"
+            to: "pr.diff",
         )
         let project = withProjectKey ? #""project": "my-org:app", "# : ""
         try directory.write("""
@@ -147,11 +147,19 @@ struct FilterPathTests {
 
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "sonar.json", "--diff", "pr.diff", "--tool", "sonar",
-                "--format", "text", "--fail-on", "error",
+                "filter",
+                "sonar.json",
+                "--diff",
+                "pr.diff",
+                "--tool",
+                "sonar",
+                "--format",
+                "text",
+                "--fail-on",
+                "error",
             ],
             in: directory.url,
-            exitCode: 1
+            exitCode: 1,
         )
         // Without the key, the top-level file's issue is also read at its
         // name's `:`, and lands on `b.swift`.
@@ -173,14 +181,14 @@ struct FilterPathTests {
         // changed file of its own, whose line 3 isn't changed.
         try directory.write(
             Self.newFile("Sources/App/Foo.swift") + Self.newFile("App/Foo.swift", lines: 1),
-            to: "pr.diff"
+            to: "pr.diff",
         )
         try directory.write("\(directory.url.path)/Sources/App/Foo.swift:3:1: warning: w\n", to: "build.log")
 
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "../build.log", "--diff", "../pr.diff", "--format", "text", "--fail-on", "warning"],
             in: sources,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
     }
@@ -196,11 +204,19 @@ struct FilterPathTests {
 
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "../build.log", "--diff", "../pr.diff", "--repo-root", "", "--format", "text",
-                "--fail-on", "warning",
+                "filter",
+                "../build.log",
+                "--diff",
+                "../pr.diff",
+                "--repo-root",
+                "",
+                "--format",
+                "text",
+                "--fail-on",
+                "warning",
             ],
             in: sources,
-            exitCode: 1
+            exitCode: 1,
         )
         #expect(result.output == "Sources/App/Foo.swift:3:1: warning: w\n")
     }
@@ -217,10 +233,16 @@ struct FilterPathTests {
         // by matching nothing.
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text",
-                "--repo-root", directory.url.appendingPathComponent("Sources").path,
+                "filter",
+                "build.log",
+                "--diff",
+                "pr.diff",
+                "--format",
+                "text",
+                "--repo-root",
+                directory.url.appendingPathComponent("Sources").path,
             ],
-            in: directory.url
+            in: directory.url,
         )
         #expect(result.output.isEmpty)
     }
@@ -236,17 +258,25 @@ struct FilterPathTests {
 
         let result = try CommandLineTool.outputs(
             arguments: [
-                "filter", "build.log", "--diff", "pr.diff", "--format", "text", "--repo-root", root.path,
-                "--fail-on", "warning",
+                "filter",
+                "build.log",
+                "--diff",
+                "pr.diff",
+                "--format",
+                "text",
+                "--repo-root",
+                root.path,
+                "--fail-on",
+                "warning",
             ],
-            in: directory.url
+            in: directory.url,
         )
         #expect(result.output.isEmpty)
         // Without the root, it is checked against every changed path it
         // ends with.
         let unrooted = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text"],
-            in: directory.url
+            in: directory.url,
         )
         #expect(unrooted.output == "MyApp/Config.swift:3:1: warning: w\n")
     }
@@ -259,7 +289,7 @@ struct FilterPathTests {
         try directory.write(
             Self.newFile("Sources/App/Greeter.swift")
                 + Self.newFile("\(directory.url.lastPathComponent)/Sources/App/Greeter.swift"),
-            to: "pr.diff"
+            to: "pr.diff",
         )
         try directory.write("""
             \(directory.url.path)/Sources/App/Greeter.swift:3:13: warning: initialization of immutable value \
@@ -270,7 +300,7 @@ struct FilterPathTests {
         let arguments = ["filter", "build.log", "--diff", "pr.diff", "--format", "text"]
         let rooted = try CommandLineTool.outputs(
             arguments: arguments + ["--repo-root", directory.url.path],
-            in: directory.url
+            in: directory.url,
         )
         #expect(rooted.output == """
             Sources/App/Greeter.swift:3:13: warning: initialization of immutable value was never used
@@ -289,7 +319,7 @@ struct FilterPathTests {
         let result = try CommandLineTool.outputs(
             arguments: ["changes", "no such file\n::notice::from an argument"],
             in: directory.url,
-            exitCode: 64
+            exitCode: 64,
         )
         // The line break is written out, so nothing after it starts a line.
         #expect(result.error.contains("'no such file\\u{A}::notice::from an argument'"))

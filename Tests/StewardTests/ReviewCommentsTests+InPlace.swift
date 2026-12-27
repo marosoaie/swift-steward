@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 extension ReviewCommentsTests {
     @Test("a finding has its comment when posting leaves it, edits it or posts it, and not when it gets none")
@@ -19,7 +19,10 @@ extension ReviewCommentsTests {
         ]
         let posting = try await Self.post(findings, to: github)
         #expect(posting.changes == ReviewComments.Changes(
-            kept: 1, updated: 1, created: 1, reviews: ["\(Self.pullRequestURL)#pullrequestreview-1002"]
+            kept: 1,
+            updated: 1,
+            created: 1,
+            reviews: ["\(Self.pullRequestURL)#pullrequestreview-1002"],
         ))
         #expect(findings.map(posting.outcome.hasComment(for:)) == [true, true, true, false, false])
     }

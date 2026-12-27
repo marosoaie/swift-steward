@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import OpenAPIRuntime
 import Testing
+@testable import GitHubAPI
 
 /// The pieces `LiveGitHub` builds its client from, checked offline: nothing
 /// here touches the network.
@@ -34,7 +34,7 @@ struct LiveClientSupportTests {
         let created = await underlyingError {
             _ = try await client.issuesCreateComment(
                 path: .init(owner: path.owner, repo: path.repo, issueNumber: 21),
-                body: .json(.init(body: "comment"))
+                body: .json(.init(body: "comment")),
             )
         }
         let updated = await underlyingError {
@@ -42,7 +42,7 @@ struct LiveClientSupportTests {
         }
         let deleted = await underlyingError {
             _ = try await client.issuesDeleteComment(
-                path: .init(owner: path.owner, repo: path.repo, commentId: path.commentId)
+                path: .init(owner: path.owner, repo: path.repo, commentId: path.commentId),
             )
         }
         let methods = [created, updated, deleted].map { ($0 as? ReadOnlyMiddleware.Refusal)?.method }
@@ -83,12 +83,12 @@ struct LiveClientSupportTests {
     @Test("a failed request's error shows the request's headers, but never the token")
     func tokenStaysOutOfErrors() async throws {
         let fixture = try #require(
-            Bundle.module.url(forResource: "pulls-get.macos-diff", withExtension: "http", subdirectory: "Fixtures")
+            Bundle.module.url(forResource: "pulls-get.macos-diff", withExtension: "http", subdirectory: "Fixtures"),
         )
         let client = Client(
             serverURL: serverURL,
             transport: FixtureTransport(recorded: try RecordedResponse(contentsOf: fixture)),
-            middlewares: [GitHubHeadersMiddleware(token: "probe-token")]
+            middlewares: [GitHubHeadersMiddleware(token: "probe-token")],
         )
         let error = await #expect(throws: ClientError.self) {
             _ = try await client.pullsGet(path: .init(owner: path.owner, repo: path.repo, pullNumber: 20))
@@ -110,7 +110,7 @@ struct LiveClientSupportTests {
         ].map { HTTPField(name: HTTPField.Name($0.0)!, value: $0.1) }
         let recorded = RecordedResponse(
             response: HTTPResponse(status: .ok, headerFields: HTTPFields(fields)),
-            body: Data(#"[{"id":1}]"#.utf8)
+            body: Data(#"[{"id":1}]"#.utf8),
         )
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("recording-\(UUID().uuidString).http")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -139,7 +139,7 @@ struct LiveClientSupportTests {
     @Test("recording a fixture's response again reproduces the fixture byte for byte", arguments: try fixtures())
     func rerecording(fixture: String) async throws {
         let original = try #require(
-            Bundle.module.url(forResource: fixture, withExtension: nil, subdirectory: "Fixtures")
+            Bundle.module.url(forResource: fixture, withExtension: nil, subdirectory: "Fixtures"),
         )
         let recorded = try RecordedResponse(contentsOf: original)
         let directory = FileManager.default.temporaryDirectory
@@ -151,7 +151,7 @@ struct LiveClientSupportTests {
             HTTPRequest(method: .get, scheme: "https", authority: "api.github.com", path: "/"),
             body: nil,
             baseURL: serverURL,
-            operationID: operation.replacing("-", with: "/", maxReplacements: 1)
+            operationID: operation.replacing("-", with: "/", maxReplacements: 1),
         ) { _, _, _ in
             (recorded.response, HTTPBody(recorded.body))
         }

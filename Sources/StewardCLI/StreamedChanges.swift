@@ -133,9 +133,11 @@ struct StreamedChanges {
             var lineStart = 0
             while lineStart + 4 <= header.count {
                 let marker = header[lineStart]
-                if marker == UInt8(ascii: "-") || marker == UInt8(ascii: "+"),
-                   header[lineStart + 1] == marker, header[lineStart + 2] == marker,
-                   header[lineStart + 3] == UInt8(ascii: " ") {
+                if
+                    marker == UInt8(ascii: "-") || marker == UInt8(ascii: "+"),
+                    header[lineStart + 1] == marker,
+                    header[lineStart + 2] == marker,
+                    header[lineStart + 3] == UInt8(ascii: " ") {
                     return true
                 }
                 var index = lineStart

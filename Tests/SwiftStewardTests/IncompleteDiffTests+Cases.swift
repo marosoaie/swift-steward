@@ -22,7 +22,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.hunkCutShort],
-            error: "The diff is damaged at line 6 (F.swift): a hunk ends before its line counts are used up."
+            error: "The diff is damaged at line 6 (F.swift): a hunk ends before its line counts are used up.",
         ),
         Case(
             name: "cut in a hunk",
@@ -34,7 +34,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.hunkCutShort],
-            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up."
+            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up.",
         ),
         Case(
             name: "cut before the next file",
@@ -52,7 +52,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.hunkCutShort],
-            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up."
+            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up.",
         ),
         Case(
             name: "a hunk header that doesn't parse",
@@ -64,7 +64,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.malformedHunkHeader],
-            error: "The diff is damaged at line 4 (F.swift): an @@ line isn't a valid hunk header."
+            error: "The diff is damaged at line 4 (F.swift): an @@ line isn't a valid hunk header.",
         ),
         Case(
             name: "a hunk before any file",
@@ -75,7 +75,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.hunkWithoutFile],
-            error: "The diff is damaged at line 1: a hunk comes before any file header."
+            error: "The diff is damaged at line 1: a hunk comes before any file header.",
         ),
         Case(
             // Its 65th header line is one past the parser's bound.
@@ -91,7 +91,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.headerTooLarge],
-            error: "The diff is damaged at line 65 (F.swift): the file's header is too large."
+            error: "The diff is damaged at line 65 (F.swift): the file's header is too large.",
         ),
         Case(
             // A combined diff's hunk header has one more `@` on each side
@@ -109,7 +109,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.tooManyParents],
-            error: "The diff is damaged at line 5 (F.swift): a combined diff has more than 64 parents."
+            error: "The diff is damaged at line 5 (F.swift): a combined diff has more than 64 parents.",
         ),
         Case(
             name: "cut, at a path with an escape character",
@@ -121,7 +121,7 @@ extension IncompleteDiffTests {
 
                 """#,
             reasons: [.hunkCutShort],
-            error: #"The diff is damaged at line 5 (F\u{1B}.swift): a hunk ends before its line counts are used up."#
+            error: #"The diff is damaged at line 5 (F\u{1B}.swift): a hunk ends before its line counts are used up."#,
         ),
         Case(
             // The first place changed lines may be missing is the one named.
@@ -137,7 +137,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.hunkCutShort],
-            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up."
+            error: "The diff is damaged at line 7 (F.swift): a hunk ends before its line counts are used up.",
         ),
     ]
 
@@ -155,7 +155,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.ignoredHeaderValue],
-            error: "The diff adds a line to a file without a new path (a/F.swift)."
+            error: "The diff adds a line to a file without a new path (a/F.swift).",
         ),
         Case(
             name: "an added line in a deleted file",
@@ -171,7 +171,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            error: "The diff adds a line to a file without a new path (F.swift)."
+            error: "The diff adds a line to a file without a new path (F.swift).",
         ),
     ]
 
@@ -187,7 +187,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift).",
         ),
         Case(
             name: "cut after the +++ line",
@@ -199,7 +199,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift).",
         ),
         Case(
             name: "cut after the --- line, before the next file",
@@ -216,7 +216,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift).",
         ),
         Case(
             name: "cut after the +++ line, before the next file",
@@ -234,7 +234,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift)."
+            error: "The diff has a --- or +++ line for a file but no hunk after it (F.swift).",
         ),
     ]
 }

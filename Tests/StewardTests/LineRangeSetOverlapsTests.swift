@@ -9,9 +9,21 @@ struct LineRangeSetOverlapsTests {
     static let set = LineRangeSet([3...5, 10...10, 20...30])
 
     @Test("a range overlaps where it shares a line, edges and extremes included", arguments: [
-        (1...2, false), (1...3, true), (5...9, true), (6...9, false), (4...4, true), (10...10, true),
-        (11...19, false), (9...11, true), (30...31, true), (31...40, false), (Int.min...Int.max, true),
-        (Int.min...2, false), (Int.max...Int.max, false), (Int.min...Int.min, false), (0...100, true),
+        (1...2, false),
+        (1...3, true),
+        (5...9, true),
+        (6...9, false),
+        (4...4, true),
+        (10...10, true),
+        (11...19, false),
+        (9...11, true),
+        (30...31, true),
+        (31...40, false),
+        (Int.min...Int.max, true),
+        (Int.min...2, false),
+        (Int.max...Int.max, false),
+        (Int.min...Int.min, false),
+        (0...100, true),
     ])
     func cases(lineRange: ClosedRange<Int>, overlaps: Bool) {
         #expect(Self.set.overlaps(lineRange) == overlaps)

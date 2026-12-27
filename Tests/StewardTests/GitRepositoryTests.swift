@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The git reader of files against git itself: what it reads is what
 /// `git show <commit>:<path>` prints, byte for byte, and what isn't a
@@ -30,20 +30,31 @@ struct GitRepositoryTests {
     }
 
     @Test("a path is the file of that name, never a pattern", arguments: [
-        "*.swift", "a?.swift", "[a]b.swift", "Sources/*", "Sources/**", ":(glob)**/*.swift", ":(icase)AB.swift",
-        ":/Changed.swift", "AB.swift", "*.SWIFT",
+        "*.swift",
+        "a?.swift",
+        "[a]b.swift",
+        "Sources/*",
+        "Sources/**",
+        ":(glob)**/*.swift",
+        ":(icase)AB.swift",
+        ":/Changed.swift",
+        "AB.swift",
+        "*.SWIFT",
     ])
     func patternsAreLiteral(pattern: String) async throws {
         let fixture = try FilesFixture()
         defer { fixture.remove() }
         #expect(try fixture.oracle.show(pattern, at: fixture.head) == nil)
         #expect(try await Self.reader(of: fixture.repository).contents(
-            ofFileAt: pattern, in: fixture.head, limit: .max
+            ofFileAt: pattern,
+            in: fixture.head,
+            limit: .max,
         ) == .noSuchFile)
     }
 
     @Test("a name and its canonical twin are two files, each read as its own, on macOS too", arguments: [
-        ["caf\u{E9}.swift", "cafe\u{301}.swift"], ["q\u{37E}.swift", "q;.swift"],
+        ["caf\u{E9}.swift", "cafe\u{301}.swift"],
+        ["q\u{37E}.swift", "q;.swift"],
     ])
     func unicodeSpellings(twins: [String]) async throws {
         let fixture = try FilesFixture()
@@ -89,7 +100,9 @@ struct GitRepositoryTests {
         // What git show prints for a link is its target, never a file's bytes.
         #expect(try fixture.oracle.show(name, at: fixture.head) == Array((FilesFixture.links[name] ?? "").utf8))
         #expect(try await Self.reader(of: fixture.repository).contents(
-            ofFileAt: name, in: fixture.head, limit: .max
+            ofFileAt: name,
+            in: fixture.head,
+            limit: .max,
         ) == .notRegularFile)
     }
 
@@ -114,7 +127,7 @@ struct GitRepositoryTests {
         let read = try await reader.contents(
             ofFilesAt: [FilesFixture.submodule, "Vendor", "Sources", "Sources/App", "Sources/App/"],
             in: fixture.head,
-            limit: .max
+            limit: .max,
         )
         #expect(read == [.notRegularFile, .notRegularFile, .notRegularFile, .notRegularFile, .noSuchFile])
     }
@@ -156,9 +169,21 @@ struct GitRepositoryTests {
     }
 
     @Test("a path no file can have names no file, and doesn't stop the others being read", arguments: [
-        "", "/", "/Changed.swift", "../Changed.swift", "./Changed.swift", "Sources/../Changed.swift",
-        "Sources//App/Loader.swift", "Sources/App/Loader.swift/", "Sources/./App/Loader.swift", ".", "..",
-        "Changed.swift\u{0}", "\u{0}", ".git", ".git/config",
+        "",
+        "/",
+        "/Changed.swift",
+        "../Changed.swift",
+        "./Changed.swift",
+        "Sources/../Changed.swift",
+        "Sources//App/Loader.swift",
+        "Sources/App/Loader.swift/",
+        "Sources/./App/Loader.swift",
+        ".",
+        "..",
+        "Changed.swift\u{0}",
+        "\u{0}",
+        ".git",
+        ".git/config",
     ])
     func impossiblePath(path: String) async throws {
         let fixture = try FilesFixture()
@@ -166,7 +191,7 @@ struct GitRepositoryTests {
         let read = try await Self.reader(of: fixture.repository).contents(
             ofFilesAt: [path, "Changed.swift"],
             in: fixture.head,
-            limit: .max
+            limit: .max,
         )
         #expect(read == [.noSuchFile, .bytes(Array("after\n".utf8))])
     }
@@ -186,7 +211,7 @@ struct GitRepositoryTests {
             ofFilesAt: paths,
             in: commit,
             limit: .max,
-            pathBytesPerCall: 128
+            pathBytesPerCall: 128,
         )
         let oracle = GitOracle(directory: repository.path)
         let expected = try paths.map { try oracle.show($0, at: commit).map(FileContents.bytes) ?? .noSuchFile }
@@ -228,7 +253,7 @@ struct GitRepositoryTests {
     static func reader(of repository: TestRepository) -> GitRepository {
         GitRepository(git: Git(
             directory: repository.path,
-            environment: TestRepository.runEnvironment(adding: [:])
+            environment: TestRepository.runEnvironment(adding: [:]),
         ))
     }
 }

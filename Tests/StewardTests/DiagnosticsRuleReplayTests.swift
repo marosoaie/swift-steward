@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// docs/danger.md's shifted case (section 2, and Checks), replayed: had
 /// git-diff-parser#2 landed before #1, CI would have built a merge tree in
@@ -11,7 +11,7 @@ import Testing
 /// `GIT_DIFF_PARSER_SKIP_NETWORK_TESTS` to skip.
 @Suite(
     "The diagnostics rule on git-diff-parser#1 replayed onto #2",
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct DiagnosticsRuleReplayTests {
     /// #2's head, which stands in for the base.
@@ -36,7 +36,7 @@ struct DiagnosticsRuleReplayTests {
         let context = try await Context.actions(environment: clone.actionsEnvironment(
             base: Self.base,
             head: Self.head,
-            built: built
+            built: built,
         ))
         let rule = Rule.diagnosticsOnChangedLines(in: [.swiftLint("lint.log")])
         #expect(try await rule.evaluate(context) == [
@@ -50,7 +50,7 @@ struct DiagnosticsRuleReplayTests {
         of text: String,
         in path: String,
         at commit: String,
-        in repository: TestRepository
+        in repository: TestRepository,
     ) throws -> Int {
         let contents = String(decoding: try repository.gitBytes(["show", "\(commit):\(path)"]), as: UTF8.self)
         let lines = contents.split(separator: "\n", omittingEmptySubsequences: false)

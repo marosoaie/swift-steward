@@ -42,7 +42,9 @@ struct CommandLineEscapingTests {
     func changesText() throws {
         let output = try Self.steward(reading: [Self.diff]) { ["changes", $0[0], "--format", "text"] }
         #expect(output.split(separator: "\n", omittingEmptySubsequences: false) == [
-            #"\u{3A}:notice::n.swift:1"#, #"e\u{1B}[31mf\u{D}.swift:1"#, #"p#\u{23}[group]q,line=9,title=E%2C.swift:1"#,
+            #"\u{3A}:notice::n.swift:1"#,
+            #"e\u{1B}[31mf\u{D}.swift:1"#,
+            #"p#\u{23}[group]q,line=9,title=E%2C.swift:1"#,
             "",
         ])
         #expect(WorkflowCommand.commands(in: output).isEmpty)
@@ -62,7 +64,7 @@ struct CommandLineEscapingTests {
         #expect(WorkflowCommand.commands(in: output) == [WorkflowCommand(
             name: "warning",
             properties: ["file": Self.propertyPath, "line": "1", "title": "rule,a:b"],
-            data: Self.message
+            data: Self.message,
         )])
     }
 
@@ -93,8 +95,11 @@ struct CommandLineEscapingTests {
     /// file, with the diff, in `format`.
     private static func filter(_ format: String) throws -> String {
         let issue: [String: Any] = [
-            "component": "project:\(propertyPath)", "line": 1, "message": message,
-            "rule": "rule,a:b", "severity": "MAJOR",
+            "component": "project:\(propertyPath)",
+            "line": 1,
+            "message": message,
+            "rule": "rule,a:b",
+            "severity": "MAJOR",
         ]
         let report = String(decoding: try JSONSerialization.data(withJSONObject: ["issues": [issue]]), as: UTF8.self)
         return try steward(reading: [report, diff]) {

@@ -1,7 +1,7 @@
 import Foundation
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// The rule on submodules the pull request adds or changes, whose files'
 /// lines no diff shows.
@@ -36,7 +36,7 @@ extension DiagnosticsRuleTests {
 
     @Test(
         "a submodule the pull request adds or changes is a finding, of its most severe diagnostic's kind",
-        arguments: [true, false]
+        arguments: [true, false],
     )
     func submoduleWithDiagnostics(isAdded: Bool) async throws {
         let reports = try Reports()
@@ -83,8 +83,15 @@ extension DiagnosticsRuleTests {
     }()
 
     @Test("a diagnostic under a changed submodule counts however its path is spelled", arguments: [
-        "link out of it", "from above the checkout", "relative link and `..`", "missing directory, `..` and a link",
-        "climb", "other checkout", "absolute link", "relative link", "case",
+        "link out of it",
+        "from above the checkout",
+        "relative link and `..`",
+        "missing directory, `..` and a link",
+        "climb",
+        "other checkout",
+        "absolute link",
+        "relative link",
+        "case",
     ])
     func submoduleSpellings(spelling: String) async throws {
         let reports = try Reports()
@@ -92,31 +99,31 @@ extension DiagnosticsRuleTests {
         let workspace = reports.directory.appendingPathComponent("checkout")
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources/vendor"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data("let s = 1\nlet t = 2\n".utf8).write(to: workspace.appendingPathComponent("Sources/vendor/s.swift"))
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("Alias").path,
-            withDestinationPath: "Sources/vendor"
+            withDestinationPath: "Sources/vendor",
         )
         // A link into the submodule, read from its target by a `..`.
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources/vendor/deep"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("DL").path,
-            withDestinationPath: "Sources/vendor/deep"
+            withDestinationPath: "Sources/vendor/deep",
         )
         // A link in the submodule to a file outside it.
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Other"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data("let o = 1\nlet p = 2\n".utf8).write(to: workspace.appendingPathComponent("Other/o.swift"))
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("Sources/vendor/l.swift").path,
-            withDestinationPath: "../../Other/o.swift"
+            withDestinationPath: "../../Other/o.swift",
         )
         let paths = [
             "link out of it": "\(workspace.path)/Sources/vendor/l.swift",
@@ -141,10 +148,15 @@ extension DiagnosticsRuleTests {
     @Test(
         "a diagnostic outside a changed submodule doesn't count under it, though its path holds the submodule's",
         arguments: [
-            "in the checkout", "relative, in the checkout", "under a root that holds it",
-            "with the submodule's directory missing", "through a link and `..`", "relative, through a link and `..`",
-            "climbing out of it", "relative, climbing out of it",
-        ]
+            "in the checkout",
+            "relative, in the checkout",
+            "under a root that holds it",
+            "with the submodule's directory missing",
+            "through a link and `..`",
+            "relative, through a link and `..`",
+            "climbing out of it",
+            "relative, climbing out of it",
+        ],
     )
     func submoduleNamedOutside(place: String) async throws {
         let reports = try Reports()
@@ -156,23 +168,23 @@ extension DiagnosticsRuleTests {
         if place != "with the submodule's directory missing" {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent("Sources/vendor"),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try Data("let y = 1\n".utf8).write(to: other.appendingPathComponent("y.swift"))
         // `LK/..` is `Packages`, which the system reads, not `.`.
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("LK").path,
-            withDestinationPath: "Packages/K"
+            withDestinationPath: "Packages/K",
         )
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Packages/Sources/vendor"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data().write(to: workspace.appendingPathComponent("Packages/Sources/vendor/z.swift"))
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources/App"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data().write(to: workspace.appendingPathComponent("Sources/App/x.h"))
         let paths = [
@@ -202,16 +214,16 @@ extension DiagnosticsRuleTests {
         let deep = Array(repeating: "d", count: 300).joined(separator: "/")
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent(deep),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data().write(to: workspace.appendingPathComponent("\(deep)/f.swift"))
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources/vendor"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let log = try reports.write(
             (1...1_000).map { "\(workspace.path)/\(deep)/f.swift:1:\($0): warning: w\n" }.joined(),
-            to: "build.log"
+            to: "build.log",
         )
         let clock = ContinuousClock()
         let time = { (diff: String) in
@@ -241,7 +253,7 @@ extension DiagnosticsRuleTests {
         try (submodules + files.map { ($0 as NSString).deletingLastPathComponent }).forEach { path in
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(path),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try files.forEach { try Data().write(to: workspace.appendingPathComponent($0)) }

@@ -1,7 +1,7 @@
 import Foundation
-@testable import GitHubAPI
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 /// GitHubHost against api.github.com, read-only: the pull requests and
 /// comments `LiveTests` reads, each result compared with the raw response
@@ -9,7 +9,7 @@ import Testing
 /// `STEWARD_LIVE_GITHUB_TESTS=1`.
 @Suite(
     "GitHubHost reads real pull requests and finds comments across pages (opt-in)",
-    .enabled(if: LiveGitHub.current != nil)
+    .enabled(if: LiveGitHub.current != nil),
 )
 struct LiveHostTests {
     let live: LiveGitHub
@@ -18,8 +18,10 @@ struct LiveHostTests {
         live = try #require(LiveGitHub.current)
     }
 
-    @Test("a same-repository and a fork pull request map field for field from the response they came from",
-          arguments: [false, true])
+    @Test(
+        "a same-repository and a fork pull request map field for field from the response they came from",
+        arguments: [false, true],
+    )
     func pullRequest(fromFork: Bool) async throws {
         let (owner, repo, number) = fromFork ? LiveTests.fork : LiveTests.own
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("live-host-\(UUID().uuidString)")
@@ -46,7 +48,7 @@ struct LiveHostTests {
         let firstLine = try #require(all.last?.body).utf8.prefix { $0 != UInt8(ascii: "\n") }
         let marker = SummaryMarker(line: String(
             decoding: firstLine.last == UInt8(ascii: "\r") ? firstLine.dropLast() : firstLine,
-            as: UTF8.self
+            as: UTF8.self,
         ))
         let expected = all.filter { $0.body.flatMap(marker.body(ofMarked:)) != nil }.map(\.id)
 
@@ -55,7 +57,7 @@ struct LiveHostTests {
             repository: repo,
             scenario: "host-pages",
             marker: marker,
-            commentsPerPage: 5
+            commentsPerPage: 5,
         ).summaryComments(onPullRequest: number)
         #expect(found.map(\.id.rawValue) == expected)
         #expect(found.last?.id.rawValue == all.last?.id)

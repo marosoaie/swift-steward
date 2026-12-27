@@ -117,7 +117,7 @@ enum ContextError: Error, Equatable, CustomStringConvertible {
         // A git older than 2.41 stops at the option with its usage and status
         // 129, and the option's name reads the same in every language.
         case .gitFailed(let arguments, let status, let message)
-        where status == 129 && message.contains("--attr-source"):
+            where status == 129 && message.contains("--attr-source"):
             """
             git \(arguments.joined(separator: " ")) exited with status \(status): \(message.prefix { $0 != "\n" })
 

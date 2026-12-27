@@ -13,7 +13,7 @@ extension Context {
         diff: String = "",
         commits: [Commit] = [],
         title: String = "Add a feature",
-        labels: [String] = []
+        labels: [String] = [],
     ) -> Context {
         Context(
             pullRequest: PullRequest(
@@ -30,7 +30,7 @@ extension Context {
                 additions: 0,
                 deletions: 0,
                 changedFiles: 0,
-                commits: commits.count
+                commits: commits.count,
             ),
             git: GitChanges(diff: Diff(diff: diff), commits: commits, mergeBase: stubBase, head: stubHead),
             run: Run(
@@ -39,9 +39,9 @@ extension Context {
                 builtCommit: stubHead,
                 lineMap: .identity,
                 apiURL: URL(string: "https://api.github.com")!,
-                serverURL: URL(string: "https://github.com")!
+                serverURL: URL(string: "https://github.com")!,
             ),
-            localRepository: NoLocalRepository()
+            localRepository: NoLocalRepository(),
         )
     }
 }

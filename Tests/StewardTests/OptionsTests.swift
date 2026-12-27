@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("A run's options")
 struct OptionsTests {
@@ -11,10 +11,27 @@ struct OptionsTests {
     }
 
     @Test("every option parses, its value either after = or as the next argument", arguments: [
-        ["--base", "main", "--pull-request", "27", "--report", "out.json", "--fail-on-post-error",
-         "--summary-author", "app[bot]", "--id", "ios_17.x"],
-        ["--base=main", "--pull-request=27", "--report=out.json", "--fail-on-post-error", "--summary-author=app[bot]",
-         "--id=ios_17.x"],
+        [
+            "--base",
+            "main",
+            "--pull-request",
+            "27",
+            "--report",
+            "out.json",
+            "--fail-on-post-error",
+            "--summary-author",
+            "app[bot]",
+            "--id",
+            "ios_17.x",
+        ],
+        [
+            "--base=main",
+            "--pull-request=27",
+            "--report=out.json",
+            "--fail-on-post-error",
+            "--summary-author=app[bot]",
+            "--id=ios_17.x",
+        ],
     ])
     func everyOption(arguments: [String]) throws {
         var expected = Options()
@@ -30,7 +47,13 @@ struct OptionsTests {
     @Test("a value may hold = signs, and a repeated option keeps its last value")
     func repeatedAndEquals() throws {
         let options = try Options(arguments: [
-            "--base", "a", "--base=refs/x=y", "--report=r=1.json", "--id", "a", "--id=b",
+            "--base",
+            "a",
+            "--base=refs/x=y",
+            "--report=r=1.json",
+            "--id",
+            "a",
+            "--id=b",
         ])
         #expect(options.base == "refs/x=y")
         #expect(options.reportPath == "r=1.json")
@@ -74,9 +97,16 @@ struct OptionsTests {
         let usage = Options.usage(program: "PullRequestChecks")
         #expect(usage.hasPrefix("USAGE: PullRequestChecks [--base <ref>]"))
         let mentions = [
-            "--base <ref>", "--pull-request <number>", "--report <path>", "--fail-on-post-error",
-            "--summary-author <login>", "\n  --id <id>                An id for this run", "-h, --help",
-            "  0  ", "  1  ", "  2  ",
+            "--base <ref>",
+            "--pull-request <number>",
+            "--report <path>",
+            "--fail-on-post-error",
+            "--summary-author <login>",
+            "\n  --id <id>                An id for this run",
+            "-h, --help",
+            "  0  ",
+            "  1  ",
+            "  2  ",
         ]
         #expect(mentions.allSatisfy { usage.contains($0) })
     }

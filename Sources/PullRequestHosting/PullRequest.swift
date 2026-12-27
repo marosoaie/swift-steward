@@ -71,7 +71,7 @@ public struct PullRequest: Sendable, Hashable {
         additions: Int,
         deletions: Int,
         changedFiles: Int,
-        commits: Int
+        commits: Int,
     ) {
         self.number = number
         self.title = title

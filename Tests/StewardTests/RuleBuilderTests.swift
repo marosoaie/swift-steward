@@ -1,6 +1,6 @@
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The rule builder")
 struct RuleBuilderTests {
@@ -133,7 +133,7 @@ struct RuleBuilderTests {
 
 private extension Array {
     func asyncFlatMap<Transformed>(
-        _ transform: (Element) async throws -> [Transformed]
+        _ transform: (Element) async throws -> [Transformed],
     ) async rethrows -> [Transformed] {
         var result: [Transformed] = []
         // Imperative: each element awaits, which the combinators can't.

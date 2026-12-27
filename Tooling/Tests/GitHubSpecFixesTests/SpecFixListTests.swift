@@ -45,7 +45,7 @@ struct SpecFixListTests {
                 path: "/repos/{owner}/{repo}/issues/comments/{comment_id}",
                 method: "patch",
                 status: "404",
-                response: "not_found"
+                response: "not_found",
             ),
         ])
         #expect(list.fixes.map(\.fixture) == ["f.http", "f.http", "f.http", nil, nil, "f.http"])
@@ -65,27 +65,27 @@ struct SpecFixListTests {
     @Test("the list's rules reject an entry that breaks them", arguments: [
         (
             [.removal(named: "a"), .removal(named: "a")],
-            "two fixes are named a"
+            "two fixes are named a",
         ),
         (
             [SpecFix(name: "a", why: "", edit: .remove(path: ["x"]))],
-            "every fix needs a name and a why (a)"
+            "every fix needs a name and a why (a)",
         ),
         (
             [SpecFix(name: "a", why: "w", edit: .addResponse(path: "/x", method: "get", status: "404", response: "r"))],
-            "a corrects upstream but names no fixture that shows the discrepancy"
+            "a corrects upstream but names no fixture that shows the discrepancy",
         ),
         (
             [SpecFix(name: "a", why: "w", fixture: "", edit: .makeOptional(schema: ["s"], property: "p"))],
-            "a corrects upstream but names no fixture that shows the discrepancy"
+            "a corrects upstream but names no fixture that shows the discrepancy",
         ),
         (
             [SpecFix(name: "a", why: "w", fixture: "f", edit: .makeNullable(schema: [], property: "p"))],
-            "a has an empty schema or path"
+            "a has an empty schema or path",
         ),
         (
             [SpecFix(name: "a", why: "w", edit: .remove(path: []))],
-            "a has an empty schema or path"
+            "a has an empty schema or path",
         ),
     ])
     func rejectsInvalidLists(fixes: [SpecFix], message: String) {

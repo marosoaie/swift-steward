@@ -9,7 +9,7 @@ extension ReviewComment {
             line: comment.line,
             body: body,
             author: comment.user?.login,
-            webURL: comment.htmlUrl
+            webURL: comment.htmlUrl,
         )
     }
 }

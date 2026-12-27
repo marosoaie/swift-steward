@@ -1,7 +1,7 @@
 import Foundation
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// StewardTesting's in-memory repository against the git reader: given a
 /// commit's regular files, it answers every path of that commit as the
@@ -19,7 +19,7 @@ struct FakeLocalRepositoryOracleTests {
 
     @Test(
         "on a real repository, it answers as the git reader",
-        .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+        .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
     )
     func realRepository() async throws {
         let head = try EventPayload.pullRequest("git-diff-parser-8").sha(of: "head")
@@ -38,7 +38,7 @@ struct FakeLocalRepositoryOracleTests {
     private static func expectSameAnswers(
         of reader: GitRepository,
         in oracle: GitOracle,
-        at commit: String
+        at commit: String,
     ) async throws {
         let modes = try oracle.modes(at: commit)
         let regular = modes.filter { $0.value.hasPrefix("100") }.keys.sorted()
@@ -55,8 +55,17 @@ struct FakeLocalRepositoryOracleTests {
         }
         let someFile = try #require(regular.first)
         let missing = ([
-            "", "/", ".", "Missing.swift", "\(someFile)/", "./\(someFile)", "/\(someFile)", "\(someFile).swift",
-            String(someFile.dropLast()), someFile.uppercased(), someFile.lowercased(),
+            "",
+            "/",
+            ".",
+            "Missing.swift",
+            "\(someFile)/",
+            "./\(someFile)",
+            "/\(someFile)",
+            "\(someFile).swift",
+            String(someFile.dropLast()),
+            someFile.uppercased(),
+            someFile.lowercased(),
         ] + directories.prefix(1).flatMap { ["\($0)/", "\($0)/Missing.swift"] }).filter { modes[$0] == nil }
 
         let sizes = files.values.map(\.count).sorted()

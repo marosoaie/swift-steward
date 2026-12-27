@@ -15,7 +15,7 @@ enum RealWorldFixtureStore {
         #else
         xdgCacheHome(
             environment: ProcessInfo.processInfo.environment,
-            fallbackHome: FileManager.default.homeDirectoryForCurrentUser
+            fallbackHome: FileManager.default.homeDirectoryForCurrentUser,
         )
         #endif
     }
@@ -41,8 +41,9 @@ enum RealWorldFixtureStore {
         if FileManager.default.fileExists(atPath: cached.path) {
             // A crashed earlier run or a failed download must not poison
             // every subsequent run: re-validate before trusting the cache.
-            if let head = try? FileHandle(forReadingFrom: cached).read(upToCount: 4096),
-               looksLikeDiff(head) {
+            if
+                let head = try? FileHandle(forReadingFrom: cached).read(upToCount: 4096),
+                looksLikeDiff(head) {
                 return cached
             }
             try? FileManager.default.removeItem(at: cached)

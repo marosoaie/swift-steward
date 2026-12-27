@@ -1,10 +1,10 @@
 import Foundation
 import GitDiffKit
-@testable import GitHubAPI
 import PullRequestHosting
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import GitHubAPI
+@testable import Steward
 
 /// Posting a run's review comments through `GitHubHost`, against
 /// `FakeGitHub`.
@@ -39,7 +39,8 @@ struct ReviewCommentsTests {
         ]))
         #expect(posting.comments.map(\.id) == [1_001, 1_002, 1_003, 1_004])
         #expect(posting.changes == ReviewComments.Changes(
-            created: 4, reviews: ["\(Self.pullRequestURL)#pullrequestreview-1005"]
+            created: 4,
+            reviews: ["\(Self.pullRequestURL)#pullrequestreview-1005"],
         ))
         #expect(posting.log == """
             Review comments: posted 4 in \(Self.pullRequestURL)#pullrequestreview-1005.
@@ -70,8 +71,10 @@ struct ReviewCommentsTests {
             """))
     }
 
-    @Test("a finding with no text, or only whitespace, gets none, as its comment would say nothing",
-          arguments: ["", " \n"])
+    @Test(
+        "a finding with no text, or only whitespace, gets none, as its comment would say nothing",
+        arguments: ["", " \n"],
+    )
     func blank(text: String) async throws {
         let findings: [Finding] = [
             .markdown(text, at: Location(path: "a.swift", line: 1)).postingReviewComment(),
@@ -107,7 +110,7 @@ struct ReviewCommentsTests {
             changedLineNumbers: {
                 Issue.record("the changed lines were read")
                 return Self.changed
-            }
+            },
         )
         #expect(posting.paths == [Self.list, Self.read, Self.delete(601)])
         #expect(posting.log == "Review comments: deleted 1.\n")
@@ -130,7 +133,13 @@ struct ReviewCommentsTests {
         ].map { $0.postingReviewComment() }
         let posting = try await Self.post(findings, to: github)
         #expect(posting.paths == [
-            Self.list, Self.read, Self.edit(602), Self.review, Self.delete(603), Self.delete(604), Self.delete(606),
+            Self.list,
+            Self.read,
+            Self.edit(602),
+            Self.review,
+            Self.delete(603),
+            Self.delete(604),
+            Self.delete(606),
         ])
         #expect(posting.requests[2].text == Self.marker + ":no_entry_sign: After")
         #expect(posting.comments == [
@@ -150,7 +159,7 @@ struct ReviewCommentsTests {
     func nothingToChange(hasComment: Bool) async throws {
         let github = FakeGitHub(
             head: Self.head,
-            reviewComments: hasComment ? [Self.posted(601, "a.swift", 1, ":warning: Same")] : []
+            reviewComments: hasComment ? [Self.posted(601, "a.swift", 1, ":warning: Same")] : [],
         )
         let finding = Finding.warning("Same", at: Location(path: "a.swift", line: hasComment ? 1 : 41))
         let posting = try await Self.post([finding.postingReviewComment()], to: github)
@@ -186,8 +195,10 @@ struct ReviewCommentsTests {
         #expect(posting.log.contains("so this run stops posting: the run for the newer commit posts its review"))
     }
 
-    @Test("a review that fails with a server error is posted after a pause, unless the head moved on in it",
-          arguments: [false, true])
+    @Test(
+        "a review that fails with a server error is posted after a pause, unless the head moved on in it",
+        arguments: [false, true],
+    )
     func retry(pushedInPause: Bool) async throws {
         let github = FakeGitHub(head: Self.head)
         await github.fail("pulls/create-review", with: .status(502, message: "Bad Gateway"))
@@ -329,8 +340,10 @@ extension ReviewCommentsTests {
             """))
     }
 
-    @Test("a finding past the 25 doesn't take the comment of one that's still there, even on its line",
-          arguments: [false, true])
+    @Test(
+        "a finding past the 25 doesn't take the comment of one that's still there, even on its line",
+        arguments: [false, true],
+    )
     func limitKeepsComments(onItsLine: Bool) async throws {
         let lines = onItsLine ? 1...25 : 2...26
         let github = FakeGitHub(head: Self.head, reviewComments: lines.map { (line: Int) in

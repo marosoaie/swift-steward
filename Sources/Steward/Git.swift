@@ -26,9 +26,18 @@ struct Git: Sendable {
     /// regardless of case, and beside `--literal-pathspecs` git refuses to
     /// run at all.
     static let ignoredVariables: Set<String> = [
-        "GIT_DIFF_OPTS", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
-        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
-        "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
+        "GIT_DIFF_OPTS",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_NAMESPACE",
+        "GIT_LITERAL_PATHSPECS",
+        "GIT_GLOB_PATHSPECS",
+        "GIT_NOGLOB_PATHSPECS",
+        "GIT_ICASE_PATHSPECS",
     ]
 
     init(directory: String, environment: [String: String] = ProcessInfo.processInfo.environment) {
@@ -56,7 +65,7 @@ struct Git: Sendable {
         input: [UInt8] = [],
         through launcher: [String] = [],
         into initial: Output,
-        consume: @escaping @Sendable (inout Output, ArraySlice<UInt8>) -> Void
+        consume: @escaping @Sendable (inout Output, ArraySlice<UInt8>) -> Void,
     ) async throws -> Outcome<Output> {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -128,7 +137,7 @@ struct Git: Sendable {
             arguments,
             input: trailing.flatMap { $0 + [0] },
             through: ["xargs", "-0"],
-            into: [UInt8]()
+            into: [UInt8](),
         ) { $0.append(contentsOf: $1) }
         let message = outcome.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
         // `env` and `xargs` exit with 127 when what they'd run isn't on
@@ -144,7 +153,7 @@ struct Git: Sendable {
             throw ContextError.gitFailed(
                 arguments: arguments,
                 status: outcome.status,
-                message: "\(message) (the status is that of xargs -0, which ran git with the paths)"
+                message: "\(message) (the status is that of xargs -0, which ran git with the paths)",
             )
         }
         return outcome.output
@@ -158,7 +167,7 @@ struct Git: Sendable {
     /// ends this process on macOS and Linux alike.
     static func handle(
         reading input: [UInt8],
-        in parent: URL = FileManager.default.temporaryDirectory
+        in parent: URL = FileManager.default.temporaryDirectory,
     ) throws -> FileHandle {
         let directory = parent.appendingPathComponent("steward-git-input-\(UUID().uuidString)", isDirectory: true)
         // Before anything is written, so a write that fails partway, as on
@@ -172,14 +181,14 @@ struct Git: Sendable {
             try FileManager.default.createDirectory(
                 at: directory,
                 withIntermediateDirectories: false,
-                attributes: [.posixPermissions: 0o700]
+                attributes: [.posixPermissions: 0o700],
             )
             let url = directory.appendingPathComponent("input", isDirectory: false)
             try Data(input).write(to: url, options: .withoutOverwriting)
             return try FileHandle(forReadingFrom: url)
         } catch {
             throw ContextError.gitUnavailable(
-                "couldn't write its input to \(directory.path): \(error.localizedDescription)"
+                "couldn't write its input to \(directory.path): \(error.localizedDescription)",
             )
         }
     }
@@ -189,7 +198,7 @@ struct Git: Sendable {
             throw ContextError.gitFailed(
                 arguments: arguments,
                 status: outcome.status,
-                message: outcome.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
+                message: outcome.standardError.trimmingCharacters(in: .whitespacesAndNewlines),
             )
         }
     }
@@ -197,7 +206,7 @@ struct Git: Sendable {
     private static func read<Output>(
         _ handle: FileHandle,
         into initial: Output,
-        consume: (inout Output, ArraySlice<UInt8>) -> Void
+        consume: (inout Output, ArraySlice<UInt8>) -> Void,
     ) throws -> Output {
         // Now, not when the pipe is freed: on Linux a leaked Process keeps
         // its pipes, and `Process.run()` crashes once about 1,360

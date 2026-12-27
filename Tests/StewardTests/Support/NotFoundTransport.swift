@@ -9,7 +9,7 @@ struct NotFoundTransport: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var fields = HTTPFields()
         fields[.contentType] = "application/json; charset=utf-8"

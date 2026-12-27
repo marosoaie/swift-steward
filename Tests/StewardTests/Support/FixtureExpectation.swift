@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import StewardVersion
+@testable import Steward
 
 /// What the fixture Dangerfile (`FixtureChecks`) should find in a pull
 /// request, worked out from git's raw output, the commits' raw objects, and
@@ -50,7 +50,7 @@ struct FixtureExpectation {
         head: String,
         counts: Counts,
         commits: [String],
-        asksToThrow: Bool = false
+        asksToThrow: Bool = false,
     ) throws {
         let mergeBase = try oracle.text(["merge-base", base, head])
         let entries = try oracle.rawStatus(from: mergeBase, to: head)
@@ -99,7 +99,7 @@ struct FixtureExpectation {
             pullRequestNumber: pullRequest,
             headCommit: head,
             findings: findings,
-            generator: "Steward \(Release.version)"
+            generator: "Steward \(Release.version)",
         )
     }
 
@@ -136,11 +136,11 @@ struct FixtureExpectation {
         of paths: [String],
         from old: String,
         to new: String,
-        oracle: GitOracle
+        oracle: GitOracle,
     ) throws -> Int? {
         let patch = try oracle.text(
             ["--literal-pathspecs"] + Git.diffConfiguration + ["diff"] + Git.diffOptions
-                + ["--unified=0", old, new, "--"] + paths
+                + ["--unified=0", old, new, "--"] + paths,
         )
         return patch.split(separator: "\n").lazy.filter { $0.hasPrefix("@@ -") }.compactMap { header -> Int? in
             let words = header.split(separator: " ", omittingEmptySubsequences: false)

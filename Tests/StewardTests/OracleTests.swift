@@ -1,7 +1,7 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// The Actions-run suite checks every pull request's context with these
 /// oracles, so one that rejects a valid pull request fails its CI.
@@ -30,7 +30,7 @@ struct OracleTests {
         let built = try repository.merge("feature", at: Self.time + 30)
 
         let context = try await Context.actions(
-            environment: repository.actionsEnvironment(base: base, head: head, built: built)
+            environment: repository.actionsEnvironment(base: base, head: head, built: built),
         )
         #expect(context.git.modifiedFiles == paths)
         #expect(context.run.lineMap.headLocation(ofLine: 10, inFile: paths[1]) == Location(path: paths[1], line: 8))
@@ -50,7 +50,7 @@ struct OracleTests {
         let head = try Self.commit(
             Array("Caf".utf8) + [0xE9] + Array("\n\nNa".utf8) + [0xEF] + Array("ve.\n".utf8),
             in: repository,
-            with: ["-c", "i18n.commitEncoding=ISO-8859-1", "commit"]
+            with: ["-c", "i18n.commitEncoding=ISO-8859-1", "commit"],
         )
 
         let context = try await Context.actions(environment: repository.actionsEnvironment(base: base, head: head))
@@ -70,7 +70,7 @@ struct OracleTests {
         let head = try Self.commit(
             Array("Subject one  \nsubject two\t\n \t\r\n\nBody line\n\n".utf8),
             in: repository,
-            with: ["commit", "--cleanup=verbatim"]
+            with: ["commit", "--cleanup=verbatim"],
         )
 
         let context = try await Context.actions(environment: repository.actionsEnvironment(base: base, head: head))
@@ -95,7 +95,7 @@ struct OracleTests {
         let built = try repository.merge("feature", at: Self.time + 30)
 
         let context = try await Context.actions(
-            environment: repository.actionsEnvironment(base: base, head: head, built: built)
+            environment: repository.actionsEnvironment(base: base, head: head, built: built),
         )
         #expect(context.git.createdFiles == ["tools"])
         let oracle = GitOracle(directory: repository.path)
@@ -122,7 +122,7 @@ struct OracleTests {
         let built = try repository.merge("feature", at: Self.time + 30)
 
         let context = try await Context.actions(
-            environment: repository.actionsEnvironment(base: base, head: head, built: built)
+            environment: repository.actionsEnvironment(base: base, head: head, built: built),
         )
         #expect(context.run.lineMap.headLocation(ofLine: 2, inFile: "data.dat") == nil)
         let oracle = GitOracle(directory: repository.path)
@@ -140,7 +140,7 @@ struct OracleTests {
         try FileManager.default.removeItem(at: repository.url.appendingPathComponent("file.swift"))
         try FileManager.default.createSymbolicLink(
             at: repository.url.appendingPathComponent("file.swift"),
-            withDestinationURL: URL(fileURLWithPath: "target.swift")
+            withDestinationURL: URL(fileURLWithPath: "target.swift"),
         )
         let head = try repository.commit("Link the file", at: Self.time + 10)
         let environment = try repository.actionsEnvironment(base: base, head: head)
@@ -161,7 +161,7 @@ struct OracleTests {
     private static func commit(
         _ message: [UInt8],
         in repository: TestRepository,
-        with arguments: [String]
+        with arguments: [String],
     ) throws -> String {
         try repository.git(["add", "--all"])
         let file = repository.root.appendingPathComponent("message")
@@ -169,7 +169,7 @@ struct OracleTests {
         let date = "@\(time + 10) +0000"
         try repository.git(
             arguments + ["--quiet", "--no-verify", "--file", file.path],
-            environment: ["GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date]
+            environment: ["GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date],
         )
         return try repository.git(["rev-parse", "HEAD"])
     }
@@ -180,7 +180,7 @@ struct OracleTests {
     private static func addGitlink(_ path: String, in repository: TestRepository) throws {
         try FileManager.default.createDirectory(
             at: repository.url.appendingPathComponent(path),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let commit = String(repeating: "ab", count: 20)
         try repository.git(["update-index", "--add", "--cacheinfo", "160000,\(commit),\(path)"])

@@ -22,7 +22,7 @@ struct Checks: Dangerfile {
     /// none, and SwiftLint prints nothing (AGENTS.md).
     static let diagnostics = Rule.diagnosticsOnChangedLines(
         in: [.xcodebuild("build.log"), .swiftLint("swiftlint.log")],
-        failingOn: .warning
+        failingOn: .warning,
     )
 
     /// The file that holds `Release.version`, which only the release

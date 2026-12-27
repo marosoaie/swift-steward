@@ -5,77 +5,84 @@ import Testing
 @Suite("SonarReportParser")
 struct SonarReportParserTests {
     static let report = """
-    {
-      "total": 5,
-      "issues": [
         {
-          "key": "a1",
-          "rule": "swift:S1481",
-          "severity": "MINOR",
-          "project": "my-org:my-project",
-          "component": "my-org:my-project:Sources/App/Foo.swift",
-          "line": 42,
-          "textRange": { "startLine": 42, "endLine": 42, "startOffset": 8, "endOffset": 14 },
-          "message": "Remove this unused variable"
-        },
-        {
-          "key": "a2",
-          "rule": "swift:S2068",
-          "severity": "BLOCKER",
-          "project": "my-org:my-project",
-          "component": "my-org:my-project:Sources/App/Secrets.swift",
-          "line": 7,
-          "message": "Review this hardcoded credential"
-        },
-        {
-          "key": "a3",
-          "rule": "swift:S1135",
-          "severity": "INFO",
-          "project": "my-org:my-project",
-          "component": "my-org:my-project:Sources/App/Foo.swift",
-          "line": 3,
-          "message": "Complete the task associated to this TODO"
-        },
-        {
-          "key": "file-level",
-          "rule": "swift:S104",
-          "severity": "MAJOR",
-          "project": "my-org:my-project",
-          "component": "my-org:my-project:Sources/App/Huge.swift",
-          "message": "File has too many lines"
-        },
-        {
-          "key": "already-fixed",
-          "rule": "swift:S1481",
-          "severity": "MAJOR",
-          "project": "my-org:my-project",
-          "component": "my-org:my-project:Sources/App/Foo.swift",
-          "line": 99,
-          "resolution": "FIXED",
-          "message": "Remove this unused variable"
+          "total": 5,
+          "issues": [
+            {
+              "key": "a1",
+              "rule": "swift:S1481",
+              "severity": "MINOR",
+              "project": "my-org:my-project",
+              "component": "my-org:my-project:Sources/App/Foo.swift",
+              "line": 42,
+              "textRange": { "startLine": 42, "endLine": 42, "startOffset": 8, "endOffset": 14 },
+              "message": "Remove this unused variable"
+            },
+            {
+              "key": "a2",
+              "rule": "swift:S2068",
+              "severity": "BLOCKER",
+              "project": "my-org:my-project",
+              "component": "my-org:my-project:Sources/App/Secrets.swift",
+              "line": 7,
+              "message": "Review this hardcoded credential"
+            },
+            {
+              "key": "a3",
+              "rule": "swift:S1135",
+              "severity": "INFO",
+              "project": "my-org:my-project",
+              "component": "my-org:my-project:Sources/App/Foo.swift",
+              "line": 3,
+              "message": "Complete the task associated to this TODO"
+            },
+            {
+              "key": "file-level",
+              "rule": "swift:S104",
+              "severity": "MAJOR",
+              "project": "my-org:my-project",
+              "component": "my-org:my-project:Sources/App/Huge.swift",
+              "message": "File has too many lines"
+            },
+            {
+              "key": "already-fixed",
+              "rule": "swift:S1481",
+              "severity": "MAJOR",
+              "project": "my-org:my-project",
+              "component": "my-org:my-project:Sources/App/Foo.swift",
+              "line": 99,
+              "resolution": "FIXED",
+              "message": "Remove this unused variable"
+            }
+          ]
         }
-      ]
-    }
-    """
+        """
 
     @Test("maps issues to diagnostics: path, line, column, severity, rule")
     func mapsIssues() {
         let diagnostics = SonarReportParser.diagnostics(in: Self.report)
         #expect(diagnostics == [
             Diagnostic(
-                path: "Sources/App/Foo.swift", line: 42, column: 9,
-                severity: .warning, message: "Remove this unused variable",
-                rule: "swift:S1481"
+                path: "Sources/App/Foo.swift",
+                line: 42,
+                column: 9,
+                severity: .warning,
+                message: "Remove this unused variable",
+                rule: "swift:S1481",
             ),
             Diagnostic(
-                path: "Sources/App/Secrets.swift", line: 7,
-                severity: .error, message: "Review this hardcoded credential",
-                rule: "swift:S2068"
+                path: "Sources/App/Secrets.swift",
+                line: 7,
+                severity: .error,
+                message: "Review this hardcoded credential",
+                rule: "swift:S2068",
             ),
             Diagnostic(
-                path: "Sources/App/Foo.swift", line: 3,
-                severity: .note, message: "Complete the task associated to this TODO",
-                rule: "swift:S1135"
+                path: "Sources/App/Foo.swift",
+                line: 3,
+                severity: .note,
+                message: "Complete the task associated to this TODO",
+                rule: "swift:S1135",
             ),
         ])
     }
@@ -90,29 +97,29 @@ struct SonarReportParserTests {
     @Test("the 10.x impacts taxonomy maps when legacy severity is absent")
     func impactsTaxonomy() {
         let report = """
-        {
-          "issues": [
             {
-              "component": "p:A.swift",
-              "line": 1,
-              "message": "m1",
-              "impacts": [ { "softwareQuality": "SECURITY", "severity": "HIGH" } ]
-            },
-            {
-              "component": "p:A.swift",
-              "line": 2,
-              "message": "m2",
-              "impacts": [ { "softwareQuality": "MAINTAINABILITY", "severity": "LOW" } ]
-            },
-            {
-              "component": "p:A.swift",
-              "line": 3,
-              "message": "m3",
-              "impacts": [ { "softwareQuality": "MAINTAINABILITY", "severity": "INFO" } ]
+              "issues": [
+                {
+                  "component": "p:A.swift",
+                  "line": 1,
+                  "message": "m1",
+                  "impacts": [ { "softwareQuality": "SECURITY", "severity": "HIGH" } ]
+                },
+                {
+                  "component": "p:A.swift",
+                  "line": 2,
+                  "message": "m2",
+                  "impacts": [ { "softwareQuality": "MAINTAINABILITY", "severity": "LOW" } ]
+                },
+                {
+                  "component": "p:A.swift",
+                  "line": 3,
+                  "message": "m3",
+                  "impacts": [ { "softwareQuality": "MAINTAINABILITY", "severity": "INFO" } ]
+                }
+              ]
             }
-          ]
-        }
-        """
+            """
         let severities = SonarReportParser.diagnostics(in: report).map(\.severity)
         #expect(severities == [.error, .warning, .note])
     }
@@ -120,8 +127,8 @@ struct SonarReportParserTests {
     @Test("a merged top-level array of issues is accepted")
     func topLevelArray() {
         let report = """
-        [ { "component": "p:A.swift", "line": 5, "severity": "MAJOR", "message": "m" } ]
-        """
+            [ { "component": "p:A.swift", "line": 5, "severity": "MAJOR", "message": "m" } ]
+            """
         let diagnostics = SonarReportParser.diagnostics(in: report)
         #expect(diagnostics.map(\.line) == [5])
     }
@@ -136,13 +143,13 @@ struct SonarReportParserTests {
     @Test("duplicate issues collapse")
     func deduplicates() {
         let report = """
-        {
-          "issues": [
-            { "component": "p:A.swift", "line": 1, "severity": "MAJOR", "message": "m" },
-            { "component": "p:A.swift", "line": 1, "severity": "MAJOR", "message": "m" }
-          ]
-        }
-        """
+            {
+              "issues": [
+                { "component": "p:A.swift", "line": 1, "severity": "MAJOR", "message": "m" },
+                { "component": "p:A.swift", "line": 1, "severity": "MAJOR", "message": "m" }
+              ]
+            }
+            """
         #expect(SonarReportParser.diagnostics(in: report).count == 1)
     }
 
@@ -154,7 +161,7 @@ struct SonarReportParserTests {
             ("app", "app:dir:x/File.swift", "dir:x/File.swift"),
             ("app", "app:Sources/File.swift", "Sources/File.swift"),
             ("app", "app:\u{301}b.swift", "\u{301}b.swift"),
-        ]
+        ],
     )
     func projectKey(project: String, component: String, path: String) {
         let report = """
@@ -179,7 +186,7 @@ struct SonarReportParserTests {
             ("File.swift", ["File.swift"]),
             // A `:` that a combining mark follows still separates.
             ("app:\u{301}b.swift", ["\u{301}b.swift"]),
-        ]
+        ],
     )
     func withoutProjectKey(component: String, paths: [String]) {
         let report = """
@@ -193,9 +200,13 @@ struct SonarReportParserTests {
     @Test(
         "a project key the component doesn't start with, an empty one, or one no path follows, reads as none",
         arguments: [
-            ("other", "app:a:b.swift"), ("", "my-org:app:Sources/a:b.swift"), ("app:a", "app:ab.swift"),
-            ("app", "app:"), ("my-org:app", "my-org:app"), ("app", "Sources/a:b.swift"),
-        ]
+            ("other", "app:a:b.swift"),
+            ("", "my-org:app:Sources/a:b.swift"),
+            ("app:a", "app:ab.swift"),
+            ("app", "app:"),
+            ("my-org:app", "my-org:app"),
+            ("app", "Sources/a:b.swift"),
+        ],
     )
     func unusableProjectKey(project: String, component: String) {
         let withKey = #"[ { "project": "\#(project)", "component": "\#(component)", "line": 1 } ]"#
@@ -216,7 +227,7 @@ struct SonarReportParserTests {
 
     @Test(
         "a key of 400 characters and a top-level file's name of 255 are read, and a longer one of either is not",
-        arguments: [(400, 255), (401, 255), (400, 256)]
+        arguments: [(400, 255), (401, 255), (400, 256)],
     )
     func longestKeyAndName(keyLength: Int, nameLength: Int) {
         let name = String(repeating: "b", count: nameLength)

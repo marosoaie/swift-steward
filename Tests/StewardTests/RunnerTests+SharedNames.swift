@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 extension RunnerTests {
     @Test("rules that share a name get one warning annotation between the context and the rules")
@@ -15,7 +15,13 @@ extension RunnerTests {
             ::group::Rules
             """))
         #expect(outcome.report?.findings.map(\.rule) == [
-            "Deleted files", "Deleted files", "Edits", "Size", "Notes", "Deleted files", "Deleted files",
+            "Deleted files",
+            "Deleted files",
+            "Edits",
+            "Size",
+            "Notes",
+            "Deleted files",
+            "Deleted files",
         ])
     }
 }

@@ -32,12 +32,12 @@ struct StreamingTests {
     @Test("log parsing is chunk-size independent", arguments: [1, 3, 17, 4096])
     func logChunkedEquivalence(chunkSize: Int) {
         let log = """
-        Compiling Swift Module 'App' (3 sources)
-        /repo/Sources/App/Foo.swift:42:13: warning: unused ünïcode variable
-        random noise without any marker
-        /repo/Sources/App/Foo.swift:42:13: warning: unused ünïcode variable
-        /repo/B.swift:1: error: boom
-        """
+            Compiling Swift Module 'App' (3 sources)
+            /repo/Sources/App/Foo.swift:42:13: warning: unused ünïcode variable
+            random noise without any marker
+            /repo/Sources/App/Foo.swift:42:13: warning: unused ünïcode variable
+            /repo/B.swift:1: error: boom
+            """
         let bytes = Array(log.utf8)
         var parser = ClangStyleLogParser()
         var index = 0

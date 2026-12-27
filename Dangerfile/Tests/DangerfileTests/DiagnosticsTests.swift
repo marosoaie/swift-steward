@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 @Suite("Diagnostics on changed lines")
 struct DiagnosticsTests {

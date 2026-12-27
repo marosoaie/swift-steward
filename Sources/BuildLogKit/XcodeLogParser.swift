@@ -26,7 +26,7 @@ public struct XcodeLogParser: LogParsing {
             if let (message, match) = splittingTrailingGroup(
                 of: diagnostic.message,
                 openingWith: "[",
-                matching: /\[(?<flags>-W[^\]]+)\]/
+                matching: /\[(?<flags>-W[^\]]+)\]/,
             ) {
                 diagnostic.rule = match.flags.split(separator: ",").last.map(String.init)
                 diagnostic.message = message
@@ -67,7 +67,7 @@ public struct SwiftLintLogParser: LogParsing { // swiftlint:disable:this one_dec
             if let (message, match) = splittingTrailingGroup(
                 of: diagnostic.message,
                 openingWith: "(",
-                matching: /\((?<rule>[A-Za-z][A-Za-z0-9_-]*)\)/
+                matching: /\((?<rule>[A-Za-z][A-Za-z0-9_-]*)\)/,
             ) {
                 diagnostic.rule = String(match.rule)
                 diagnostic.message = message
@@ -103,11 +103,12 @@ public struct SwiftLintLogParser: LogParsing { // swiftlint:disable:this one_dec
 private func splittingTrailingGroup<Output>(
     of message: String,
     openingWith opening: Character,
-    matching group: Regex<Output>
+    matching group: Regex<Output>,
 ) -> (message: String, match: Regex<Output>.Match)? {
     let message = message.dropLast(message.reversed().prefix(while: \.isNewline).count)
-    guard let start = message.lastIndex(of: opening),
-          let match = message[start...].wholeMatch(of: group)
+    guard
+        let start = message.lastIndex(of: opening),
+        let match = message[start...].wholeMatch(of: group)
     else { return nil }
     let before = message[..<start]
     let end = before.lastIndex { !$0.isWhitespace }.map(before.index(after:)) ?? before.startIndex

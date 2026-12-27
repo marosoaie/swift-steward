@@ -7,7 +7,7 @@ import Testing
 struct CommandNameTests {
     @Test(
         "help introduces the tool as steward and never by its old name",
-        arguments: [[], ["changes"], ["filter"]]
+        arguments: [[], ["changes"], ["filter"]],
     )
     func helpUsesTheNewName(subcommand: [String]) throws {
         let help = String(decoding: try CommandLineTool.run(arguments: subcommand + ["--help"]), as: UTF8.self)

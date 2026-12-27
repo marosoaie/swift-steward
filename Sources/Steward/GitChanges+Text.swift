@@ -29,13 +29,13 @@ extension GitChanges {
         in diff: Diff,
         mergeBase: String,
         head: String,
-        git: Git
+        git: Git,
     ) async throws -> (diff: Diff, binaryByAttributes: Set<String>) {
         let binary = diff.files.filter { $0.header.isBinary && $0.header.newPath != nil }
         guard !binary.isEmpty else { return (diff, []) }
         let unset = try await git.pathsUnsettingDiff(
             Array(Set(binary.compactMap { $0.header.newPath?.bytes })),
-            attributesFrom: mergeBase
+            attributesFrom: mergeBase,
         )
         let isByAttributes = { (file: DiffFile) in file.header.newPath.map { unset.contains($0.bytes) } ?? false }
         let others = binary.filter { !isByAttributes($0) }
@@ -59,10 +59,15 @@ extension GitChanges {
         let vetted = Set(text.compactMap { $0.file.header.newPath?.bytes })
         var read = diff
         read.files = diff.files.map { file in
-            guard file.header.isBinary, let path = file.header.newPath, vetted.contains(path.bytes),
-                  let text = rediffed[path.bytes],
-                  !text.header.isBinary, text.header.newPath == path, text.header.oldPath == file.header.oldPath,
-                  isSameKind(text.header.change, file.header.change)
+            guard
+                file.header.isBinary,
+                let path = file.header.newPath,
+                vetted.contains(path.bytes),
+                let text = rediffed[path.bytes],
+                !text.header.isBinary,
+                text.header.newPath == path,
+                text.header.oldPath == file.header.oldPath,
+                isSameKind(text.header.change, file.header.change)
             else { return file }
             return text
         }
@@ -78,19 +83,19 @@ extension GitChanges {
         _ files: [DiffFile],
         mergeBase: String,
         head: String,
-        git: Git
+        git: Git,
     ) async throws -> [(file: DiffFile, size: Int)] {
         let repository = GitRepository(git: git)
         let limit = FileContents.defaultLimit
         let heads = try await repository.entries(
             named: Set(files.compactMap { $0.header.newPath?.bytes }),
             in: head,
-            pathBytesPerCall: GitRepository.pathBytesPerCall
+            pathBytesPerCall: GitRepository.pathBytesPerCall,
         )
         let bases = try await repository.entries(
             named: Set(files.compactMap { $0.header.oldPath?.bytes }),
             in: mergeBase,
-            pathBytesPerCall: GitRepository.pathBytesPerCall
+            pathBytesPerCall: GitRepository.pathBytesPerCall,
         )
         // A file, its head blob, and both sides' size.
         struct Candidate {
@@ -99,8 +104,12 @@ extension GitChanges {
             var size: Int
         }
         let small = files.compactMap { file -> Candidate? in
-            guard let path = file.header.newPath, let entry = heads[path.bytes], entry.isRegularFile,
-                  let size = entry.size, size <= limit
+            guard
+                let path = file.header.newPath,
+                let entry = heads[path.bytes],
+                entry.isRegularFile,
+                let size = entry.size,
+                size <= limit
             else { return nil }
             // An added file has no base side.
             let oldSize = file.header.oldPath.map { oldPath -> Int? in
@@ -148,8 +157,11 @@ extension GitChanges {
             let paths = entry.file.header.pathBytes
             // One more for each path's separator.
             let bytes = paths.reduce(0) { $0 + $1.count + 1 }
-            if !state.calls.isEmpty, state.bytes + bytes <= GitRepository.pathBytesPerCall, state.files < 1_000,
-               state.size + entry.size <= contentBytesPerCall {
+            if
+                !state.calls.isEmpty,
+                state.bytes + bytes <= GitRepository.pathBytesPerCall,
+                state.files < 1_000,
+                state.size + entry.size <= contentBytesPerCall {
                 state.calls[state.calls.count - 1] += paths
                 state.bytes += bytes
                 state.files += 1

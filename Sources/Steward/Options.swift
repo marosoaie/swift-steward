@@ -69,7 +69,7 @@ struct Options: Sendable, Equatable {
     private static func value(
         of name: String,
         attached: String?,
-        from remaining: inout ArraySlice<String>
+        from remaining: inout ArraySlice<String>,
     ) throws(OptionsError) -> String {
         if let attached {
             guard !attached.isEmpty else { throw .missingValue(name) }

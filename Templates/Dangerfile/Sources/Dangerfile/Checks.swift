@@ -47,9 +47,11 @@ struct Checks: Dangerfile {
     static let conflictMarkers = Rule("Conflict markers") { context in
         context.git.diff.files.flatMap { file in
             file.lines.compactMap { line -> Finding? in
-                guard line.info.kind == .addition,
-                      line.content.starts(with: "<<<<<<< ".utf8) || line.content.starts(with: ">>>>>>> ".utf8),
-                      let path = file.header.newPath?.string, let number = line.info.newNumber
+                guard
+                    line.info.kind == .addition,
+                    line.content.starts(with: "<<<<<<< ".utf8) || line.content.starts(with: ">>>>>>> ".utf8),
+                    let path = file.header.newPath?.string,
+                    let number = line.info.newNumber
                 else { return nil }
                 return .failure("Resolve this merge conflict.", at: Location(path: path, line: number))
             }

@@ -1,8 +1,8 @@
-import GitDiffKit
 import Foundation
-@testable import Steward
+import GitDiffKit
 import StewardVersion
 import Testing
+@testable import Steward
 
 /// Whole runs in GitHub Actions mode, in-process, over `PullRequestFixture`.
 @Suite("A CI run")
@@ -123,8 +123,10 @@ struct RunnerTests {
         case unknownOption, unsupportedEvent, missingPayload, shallowClone
     }
 
-    @Test("a run that can't build its context exits 2 with an error annotation, and writes no summary or report",
-          arguments: Breakage.allCases)
+    @Test(
+        "a run that can't build its context exits 2 with an error annotation, and writes no summary or report",
+        arguments: Breakage.allCases,
+    )
     func broken(breakage: Breakage) async throws {
         let fixture = try PullRequestFixture()
         defer { fixture.remove() }
@@ -242,7 +244,7 @@ struct RunnerTests {
         jobSummary: String = "",
         token: String? = FakeGitHub.token,
         github: FakeGitHub? = nil,
-        sleep: (@Sendable (Duration) async throws -> Void)? = nil
+        sleep: (@Sendable (Duration) async throws -> Void)? = nil,
     ) async throws -> Outcome {
         var environment = try environment ?? Self.environment(for: fixture)
         environment["GITHUB_TOKEN"] = token
@@ -255,7 +257,7 @@ struct RunnerTests {
             environment: environment,
             directory: root.path,
             recording: recording,
-            transport: github
+            transport: github,
         )
         runner.sleep = sleep ?? runner.sleep
         let status = await runner.run(rules)
@@ -269,7 +271,7 @@ struct RunnerTests {
             jobSummary: summaryURL.flatMap { try? Data(contentsOf: $0) }.map { String(decoding: $0, as: UTF8.self) },
             report: try reportData.map { try JSONDecoder().decode(Report.self, from: $0) },
             requests: await github.requests.map(\.description),
-            comments: await github.comments
+            comments: await github.comments,
         )
     }
 }

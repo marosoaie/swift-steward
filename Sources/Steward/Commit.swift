@@ -45,7 +45,7 @@ public struct Commit: Sendable, Hashable {
         author: Signature,
         committer: Signature,
         subject: String,
-        body: String
+        body: String,
     ) {
         self.sha = sha
         self.parents = parents

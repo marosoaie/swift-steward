@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// What `Rule.changedFiles` gives for a text file whose diff stays binary.
 @Suite("Rule.changedFiles on text the diff shows as binary")
@@ -12,15 +12,17 @@ struct RuleChangedFilesBinaryTests {
     private func changedLineNumbers(
         in repository: TestRepository,
         base: String,
-        head: String
+        head: String,
     ) async throws -> [String: LineRangeSet] {
         let git = Git(directory: repository.path, environment: TestRepository.runEnvironment(adding: [:]))
         var context = try Context.fixture(diff: "")
         context.git = try await GitChanges(base: base, head: head, git: git)
         context.localRepository = GitRepository(git: git)
         let rule = Rule.changedFiles("Lines", in: "**") { file in
-            [.message(file.changedLineNumbers.ranges.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ","),
-                      at: Location(path: file.path))]
+            [.message(
+                file.changedLineNumbers.ranges.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ","),
+                at: Location(path: file.path),
+            )]
         }
         let findings = try await rule.check(context, Log(mode: .dryRun, console: RecordingConsole().console))
         return Dictionary(uniqueKeysWithValues: findings.compactMap { finding in

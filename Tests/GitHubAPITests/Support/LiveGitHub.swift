@@ -1,7 +1,7 @@
 import Foundation
-@testable import GitHubAPI
 import OpenAPIRuntime
 import OpenAPIURLSession
+@testable import GitHubAPI
 
 /// Whether and how the opt-in live tests run, read from the environment
 /// (docs/github-api.md documents it):
@@ -24,7 +24,7 @@ struct LiveGitHub {
         return LiveGitHub(
             token: environment["GITHUB_TOKEN"].flatMap { $0.isEmpty ? nil : $0 },
             recordDirectory: environment["STEWARD_LIVE_GITHUB_RECORD_DIR"]
-                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) },
         )
     }()
 
@@ -38,7 +38,7 @@ struct LiveGitHub {
         return Client(
             serverURL: URL(string: "https://api.github.com")!,
             transport: GitHubHost.uncachedTransport(),
-            middlewares: middlewares
+            middlewares: middlewares,
         )
     }
 
@@ -51,7 +51,7 @@ struct LiveGitHub {
         token: String? = nil,
         marker: SummaryMarker = .steward,
         commentsPerPage: Int = 100,
-        recordDirectory: URL? = nil
+        recordDirectory: URL? = nil,
     ) -> GitHubHost {
         GitHubHost(
             owner: owner,
@@ -63,7 +63,7 @@ struct LiveGitHub {
             transport: GitHubHost.uncachedTransport(),
             middlewares: [ReadOnlyMiddleware()] + ((recordDirectory ?? self.recordDirectory).map {
                 [RecordingMiddleware(directory: $0, scenario: "live-\(scenario)")]
-            } ?? [])
+            } ?? []),
         )
     }
 }

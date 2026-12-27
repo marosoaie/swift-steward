@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Markdown building blocks")
 struct MarkdownTests {
@@ -79,7 +79,11 @@ struct MarkdownTests {
     }
 
     @Test("a code block fences past the text's backticks, with three at least", arguments: [
-        ("", "```"), ("plain", "```"), ("``", "```"), ("a ``` b", "````"), ("`````\n```", "``````"),
+        ("", "```"),
+        ("plain", "```"),
+        ("``", "```"),
+        ("a ``` b", "````"),
+        ("`````\n```", "``````"),
     ])
     func codeBlock(text: String, fence: String) {
         #expect(Markdown.codeBlock(text) == "\(fence)\n\(text)\n\(fence)")

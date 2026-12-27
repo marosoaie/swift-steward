@@ -63,7 +63,7 @@ extension Context.FixtureError {
     /// the file's end, a line past it.
     private static func firstDifference(
         between file: DiffFile,
-        and contents: [UInt8]
+        and contents: [UInt8],
     ) -> (line: Int, reason: String)? {
         let endsWithNewline = contents.last == UInt8(ascii: "\n")
         let parts = contents.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
@@ -84,12 +84,15 @@ extension Context.FixtureError {
             }
             let isUnterminatedLast = number == lines.count && !endsWithNewline
             guard line.hasNoNewlineAtEnd == isUnterminatedLast else {
-                return (number, line.hasNoNewlineAtEnd
-                    ? "the diff says the file ends here without a newline, and the file doesn't"
-                    : #"""
-                    the file ends here without a newline, and the diff doesn't say so \#
-                    (\ No newline at end of file)
-                    """#)
+                return (
+                    number,
+                    line.hasNoNewlineAtEnd
+                        ? "the diff says the file ends here without a newline, and the file doesn't"
+                        : #"""
+                            the file ends here without a newline, and the diff doesn't say so \#
+                            (\ No newline at end of file)
+                            """#,
+                )
             }
             return nil
         }

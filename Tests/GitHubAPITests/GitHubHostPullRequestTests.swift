@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 /// What a pull request's JSON says, read with `JSONSerialization` instead of
 /// the generated types: the oracle for the host's mapping.
@@ -13,7 +13,7 @@ func expectedPullRequest(_ json: [String: Any]) throws -> PullRequest {
         return PullRequest.Branch(
             name: try #require(end["ref"] as? String),
             commit: try #require(end["sha"] as? String),
-            repository: try #require(repo["full_name"] as? String)
+            repository: try #require(repo["full_name"] as? String),
         )
     }
     let merged = try #require(json["merged"] as? Bool)
@@ -33,7 +33,7 @@ func expectedPullRequest(_ json: [String: Any]) throws -> PullRequest {
         additions: try #require(json["additions"] as? Int),
         deletions: try #require(json["deletions"] as? Int),
         changedFiles: try #require(json["changed_files"] as? Int),
-        commits: try #require(json["commits"] as? Int)
+        commits: try #require(json["commits"] as? Int),
     )
 }
 
@@ -76,7 +76,7 @@ struct GitHubHostPullRequestTests {
             repository: "swift-steward",
             token: "",
             apiURL: URL(string: "https://api.github.com")!,
-            transport: transport
+            transport: transport,
         )
         _ = try await host.pullRequest(number: 20)
         #expect(try #require(await transport.sent.only).headers[.authorization] == nil)
@@ -90,7 +90,7 @@ struct GitHubHostPullRequestTests {
             repository: "swift-steward",
             token: nil,
             apiURL: URL(string: "https://github.example.com/api/v3")!,
-            transport: transport
+            transport: transport,
         )
         _ = try await host.pullRequest(number: 20)
         // The transport joins the two, as URLSessionTransport does.
@@ -132,8 +132,20 @@ struct GitHubHostPullRequestTests {
         let base = PullRequest.Branch(name: "main", commit: "a", repository: "apple/swift-openapi-generator")
         let head = PullRequest.Branch(name: "fix", commit: "b", repository: "someone/swift-openapi-generator")
         let pull = PullRequest(
-            number: 1, title: "", body: "", author: "someone", state: .open, isDraft: false,
-            base: base, head: head, labels: [], webURL: "", additions: 0, deletions: 0, changedFiles: 0, commits: 1
+            number: 1,
+            title: "",
+            body: "",
+            author: "someone",
+            state: .open,
+            isDraft: false,
+            base: base,
+            head: head,
+            labels: [],
+            webURL: "",
+            additions: 0,
+            deletions: 0,
+            changedFiles: 0,
+            commits: 1,
         )
         #expect(pull.isFromFork)
         var sameRepository = pull

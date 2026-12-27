@@ -55,7 +55,7 @@ public struct Finding: Sendable, Hashable, Codable {
         text: String,
         location: Location? = nil,
         rule: String? = nil,
-        postsReviewComment: Bool = false
+        postsReviewComment: Bool = false,
     ) {
         self.kind = kind
         self.text = text
@@ -98,7 +98,7 @@ public struct Finding: Sendable, Hashable, Codable {
             text: try container.decode(String.self, forKey: .text),
             location: try container.decodeIfPresent(Location.self, forKey: .location),
             rule: try container.decodeIfPresent(String.self, forKey: .rule),
-            postsReviewComment: try container.decodeIfPresent(Bool.self, forKey: .reviewComment) ?? false
+            postsReviewComment: try container.decodeIfPresent(Bool.self, forKey: .reviewComment) ?? false,
         )
     }
 

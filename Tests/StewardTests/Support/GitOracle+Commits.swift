@@ -1,6 +1,6 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 extension GitOracle {
     /// Records an issue for every way `commits` differs from git's own
@@ -9,7 +9,7 @@ extension GitOracle {
         _ commits: [Commit],
         base: String,
         head: String,
-        sourceLocation: SourceLocation
+        sourceLocation: SourceLocation,
     ) throws {
         let shas = try text(["rev-list", "--reverse", "--topo-order", "\(base)..\(head)"])
             .split(separator: "\n").map(String.init)
@@ -20,7 +20,7 @@ extension GitOracle {
             commits.enumerated().allSatisfy { index, commit in
                 commit.parents.allSatisfy { positions[$0].map { $0 < index } ?? true }
             },
-            sourceLocation: sourceLocation
+            sourceLocation: sourceLocation,
         )
         let raw = try commits.map { try rawCommit($0.sha) }
         #expect(commits == raw, sourceLocation: sourceLocation)
@@ -43,7 +43,7 @@ extension GitOracle {
             author: Self.signature(values("author").first ?? ""),
             committer: Self.signature(values("committer").first ?? ""),
             subject: message.subject,
-            body: String(message.body.reversed().drop { $0.isNewline }.reversed())
+            body: String(message.body.reversed().drop { $0.isNewline }.reversed()),
         )
     }
 
@@ -62,7 +62,7 @@ extension GitOracle {
             subject: subjectLines
                 .map { String(decoding: Array($0.reversed().drop(while: isSpace).reversed()), as: UTF8.self) }
                 .joined(separator: " "),
-            body: String(decoding: Array(bodyLines.joined(separator: [0x0A])), as: UTF8.self)
+            body: String(decoding: Array(bodyLines.joined(separator: [0x0A])), as: UTF8.self),
         )
     }
 
@@ -73,8 +73,9 @@ extension GitOracle {
         let raw = String(decoding: commit, as: UTF8.self)
         let headers = raw.split(separator: "\n\n", maxSplits: 1, omittingEmptySubsequences: false)[0]
             .split(separator: "\n")
-        guard let encoding = headers.first(where: { $0.hasPrefix("encoding ") })?.dropFirst("encoding ".count),
-              !["utf-8", "utf8"].contains(encoding.lowercased())
+        guard
+            let encoding = headers.first(where: { $0.hasPrefix("encoding ") })?.dropFirst("encoding ".count),
+            !["utf-8", "utf8"].contains(encoding.lowercased())
         else { return raw }
         let file = FileManager.default.temporaryDirectory
             .appendingPathComponent("steward-tests-\(UUID().uuidString).commit")

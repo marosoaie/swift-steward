@@ -61,7 +61,7 @@ enum TerminalEscapes {
         of line: ArraySlice<UInt8>,
         from index: Int,
         skipping continuing: ClosedRange<UInt8>,
-        through final: ClosedRange<UInt8>
+        through final: ClosedRange<UInt8>,
     ) -> Int {
         guard let last = line[index...].firstIndex(where: { !continuing.contains($0) }) else {
             return line.endIndex

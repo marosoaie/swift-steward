@@ -89,7 +89,7 @@ extension LineMap {
             case .modified, .renamed:
                 return File(
                     headPath: (header.oldPath ?? header.newPath)?.string,
-                    shifts: header.isBinary ? nil : shifts(changes)
+                    shifts: header.isBinary ? nil : shifts(changes),
                 )
             }
         }

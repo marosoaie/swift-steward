@@ -1,8 +1,8 @@
 // Private helpers must remain with their consumers.
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// A rule reading files through its context: from the pull request's head
 /// or its merge base, as git shows them, whatever commit the run built.
@@ -15,7 +15,7 @@ struct ContextFilesTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let oracle = GitOracle(directory: fixture.repository.path)
         let git = context.git
@@ -37,7 +37,7 @@ struct ContextFilesTests {
         let context = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let oracle = GitOracle(directory: fixture.repository.path)
         // The merge has the base's three lines on top; the head hasn't.

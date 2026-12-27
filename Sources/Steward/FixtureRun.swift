@@ -43,7 +43,7 @@ package struct FixtureRun: Sendable {
             makeHost: { _, _, _, _, _, _ in host },
             // Fixed, so a test can compare logs: no one writes the
             // fixture's text to end the pause with.
-            makeToken: { "steward-fixture" }
+            makeToken: { "steward-fixture" },
         )
         let runLog = Log(mode: context.run.mode, console: recording.console, makeToken: runner.makeToken)
         await runLog.group("Context") { Runner.describe(context, in: runLog) }

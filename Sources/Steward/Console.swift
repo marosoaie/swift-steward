@@ -10,6 +10,6 @@ struct Console: Sendable {
     /// shows each line as a long rule runs and nothing is lost on `exit`.
     static let standard = Console(
         writeOutput: { FileHandle.standardOutput.write(Data($0.utf8)) },
-        writeError: { FileHandle.standardError.write(Data($0.utf8)) }
+        writeError: { FileHandle.standardError.write(Data($0.utf8)) },
     )
 }

@@ -7,7 +7,7 @@ extension SummaryComment {
             id: ID(rawValue: comment.id),
             body: body,
             author: comment.user?.login,
-            webURL: comment.htmlUrl
+            webURL: comment.htmlUrl,
         )
     }
 }

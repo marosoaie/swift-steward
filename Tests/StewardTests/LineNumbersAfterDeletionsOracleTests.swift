@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// `GitChanges.lineNumbersAfterDeletions` against `git diff --unified=0` on real
 /// pull requests: each hunk that deletes lines gives `newStart + 1` when
@@ -25,12 +25,19 @@ import Testing
 @Suite(
     "Lines after deletions against git",
     .serialized,
-    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil)
+    .enabled(if: ProcessInfo.processInfo.environment["GIT_DIFF_PARSER_SKIP_NETWORK_TESTS"] == nil),
 )
 struct LineNumbersAfterDeletionsOracleTests {
     @Test("on this project's merged pull requests, the lines after deletions are git's", arguments: [
-        "swift-steward-17", "swift-steward-20", "swift-steward-22", "swift-steward-24", "swift-steward-26",
-        "git-diff-parser-1", "git-diff-parser-2", "git-diff-parser-5", "git-diff-parser-8",
+        "swift-steward-17",
+        "swift-steward-20",
+        "swift-steward-22",
+        "swift-steward-24",
+        "swift-steward-26",
+        "git-diff-parser-1",
+        "git-diff-parser-2",
+        "git-diff-parser-5",
+        "git-diff-parser-8",
     ])
     func mergedPullRequest(name: String) async throws {
         let payload = try EventPayload.pullRequest(name)
@@ -44,8 +51,10 @@ struct LineNumbersAfterDeletionsOracleTests {
         #expect(tally.realigned.isEmpty)
     }
 
-    @Test("on two large ranges of public repositories, the lines after deletions are git's",
-          arguments: FixtureContextOracleTests.Range.allCases)
+    @Test(
+        "on two large ranges of public repositories, the lines after deletions are git's",
+        arguments: FixtureContextOracleTests.Range.allCases,
+    )
     func publicRange(range: FixtureContextOracleTests.Range) async throws {
         let (baseTag, headTag) = range.tags
         let mirror = try RepositoryMirror.upstream(range.repository, tags: [baseTag, headTag])
@@ -129,7 +138,7 @@ struct LineNumbersAfterDeletionsOracleTests {
             tally.realigned.append(Realignment(
                 path: path,
                 withContext: lines.subtracting(hunks).sorted(),
-                withoutContext: hunks.subtracting(lines).sorted()
+                withoutContext: hunks.subtracting(lines).sorted(),
             ))
         }
     }

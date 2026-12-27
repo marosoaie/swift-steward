@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 @Suite("Description")
 struct DescriptionTests {
@@ -22,7 +22,7 @@ struct DescriptionTests {
     func described() async throws {
         let context = try Context.fixture(
             diff: SampleDiff.sources,
-            pullRequest: .fixture(body: "Greets the user before printing.")
+            pullRequest: .fixture(body: "Greets the user before printing."),
         )
         let findings = try await Checks.description.evaluate(context)
         #expect(findings.isEmpty)

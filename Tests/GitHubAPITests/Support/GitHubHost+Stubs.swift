@@ -1,6 +1,6 @@
 import Foundation
-@testable import GitHubAPI
 import OpenAPIRuntime
+@testable import GitHubAPI
 
 extension GitHubHost {
     /// The token the stubbed hosts send, to check it goes out and never
@@ -13,7 +13,7 @@ extension GitHubHost {
         _ transport: any ClientTransport,
         marker: SummaryMarker = .steward,
         summaryAuthor: String? = nil,
-        commentsPerPage: Int = 100
+        commentsPerPage: Int = 100,
     ) -> GitHubHost {
         GitHubHost(
             owner: "marosoaie",
@@ -23,7 +23,7 @@ extension GitHubHost {
             summaryAuthor: summaryAuthor,
             marker: marker,
             commentsPerPage: commentsPerPage,
-            transport: transport
+            transport: transport,
         )
     }
 }

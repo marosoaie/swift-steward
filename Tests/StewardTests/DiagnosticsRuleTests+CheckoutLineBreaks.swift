@@ -1,8 +1,8 @@
 import DiffDiagnostics
 import Foundation
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// The rule on line breaks a file's copy in the checkout holds, which its
 /// tools read, and the commit doesn't.
@@ -13,14 +13,14 @@ extension DiagnosticsRuleTests {
         let workspace = reports.directory.appendingPathComponent("checkout")
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let file = workspace.appendingPathComponent(link ? "Elsewhere.swift" : "Sources/A.swift")
         try contents.write(to: file)
         if link {
             try FileManager.default.createSymbolicLink(
                 atPath: workspace.appendingPathComponent("Sources/A.swift").path,
-                withDestinationPath: "../Elsewhere.swift"
+                withDestinationPath: "../Elsewhere.swift",
             )
         }
         return workspace
@@ -31,17 +31,17 @@ extension DiagnosticsRuleTests {
     /// in a checkout at `workspace`.
     private func findingsOnLineThree(
         in workspace: URL,
-        reports: Reports
+        reports: Reports,
     ) async throws -> (findings: [String], log: [String]) {
         let context = try Context.fixture(
             diff: Self.changeToLineTwo("let b = 3"),
             files: ["Sources/A.swift": "let a = 1\nlet b = 3\nlet c = 3\n"],
-            workspace: workspace.path
+            workspace: workspace.path,
         )
         let build = try reports.write("\(workspace.path)/Sources/A.swift:3:1: warning: build\n", to: "build.log")
         let lint = try reports.write(
             "\(workspace.path)/Sources/A.swift:3:9: warning: V: lint (some_rule)\n",
-            to: "swiftlint.log"
+            to: "swiftlint.log",
         )
         let (findings, log) = try await run([.xcodebuild(build), .swiftLint(lint)], failingOn: .warning, in: context)
         return (findings.map { "\($0.location?.line ?? 0) \($0.text)" }, log)
@@ -65,7 +65,7 @@ extension DiagnosticsRuleTests {
             of: try Self.files(["Sources/A.swift", "Sources/B.swift"]),
             in: workspace.path,
             lineMap: .identity,
-            limit: 40
+            limit: 40,
         )
         #expect(found == ["Sources/B.swift": .every])
     }
@@ -81,14 +81,14 @@ extension DiagnosticsRuleTests {
         let found = ChangedLineDiagnostics.checkoutLineBreaks(
             of: try Self.files([unchecked, "Sources/Missing.swift"]),
             in: workspace.path,
-            lineMap: .identity
+            lineMap: .identity,
         )
         #expect(found == [unchecked: .every])
         // A workspace that's a file has no copies.
         let inFile = ChangedLineDiagnostics.checkoutLineBreaks(
             of: try Self.files(["Sources/A.swift"]),
             in: workspace.appendingPathComponent("Sources/A.swift").path,
-            lineMap: .identity
+            lineMap: .identity,
         )
         #expect(inFile.isEmpty)
     }
@@ -110,7 +110,8 @@ extension DiagnosticsRuleTests {
         let contents = "let a = 1 // x\rlet y = 0\nlet b = 3\nlet c = 3\n" + padding
         let workspace = try Self.checkout(Data(contents.utf8), in: reports)
         #expect(try await findingsOnLineThree(in: workspace, reports: reports).findings.sorted() == [
-            "3 V: lint (`some_rule`)", "3 build",
+            "3 V: lint (`some_rule`)",
+            "3 build",
         ])
     }
 
@@ -163,7 +164,7 @@ extension DiagnosticsRuleTests {
         let context = try Context.fixture(
             diff: Self.changeToLineTwo("let b = 3"),
             files: ["Sources/A.swift": "let a = 1\nlet b = 3\nlet c = 3\n"],
-            workspace: workspace.path
+            workspace: workspace.path,
         )
         let build = try reports.write("\(workspace.path)/Sources/A.swift:3:1: warning: build\n", to: "build.log")
         let (findings, _) = try await run([.xcodebuild(build)], failingOn: .warning, in: context)

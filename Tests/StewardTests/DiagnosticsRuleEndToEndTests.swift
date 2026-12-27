@@ -1,8 +1,8 @@
-@testable import DangerfileFixture
 import DiffDiagnostics
 import Foundation
-@testable import Steward
 import Testing
+@testable import DangerfileFixture
+@testable import Steward
 
 /// The fixture Dangerfile's diagnostics rule, run as its own process on a
 /// pull request whose base moved, held to `steward filter` on the same
@@ -55,7 +55,7 @@ struct DiagnosticsRuleEndToEndTests {
             try repository.write(Self.text(baseA), to: "A.swift")
             try FileManager.default.createDirectory(
                 at: repository.url.appendingPathComponent("Sources"),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
             try repository.git(["mv", "B.swift", "Sources/B2.swift"])
             try repository.write(Self.text(["// base b1 lint-me", "// base b2"] + b), to: "Sources/B2.swift")
@@ -101,8 +101,17 @@ struct DiagnosticsRuleEndToEndTests {
         let arguments = ["diff", "--no-color", "--no-ext-diff", "-M", scenario.forkPoint, scenario.head]
         try scenario.repository.gitBytes(arguments).write(to: diff)
         let output = try Subprocess.output(of: [
-            try BuiltExecutable.required("steward").path, "filter", headLog, "--diff", diff.path,
-            "--tool", "swiftlint", "--format", "json", "--repo-root", scenario.repository.path,
+            try BuiltExecutable.required("steward").path,
+            "filter",
+            headLog,
+            "--diff",
+            diff.path,
+            "--tool",
+            "swiftlint",
+            "--format",
+            "json",
+            "--repo-root",
+            scenario.repository.path,
         ])
         return try JSONDecoder().decode([MatchedDiagnostic].self, from: output).map { diagnostic in
             var finding = ChangedLineDiagnostics.finding(for: diagnostic, failingOn: .error)
@@ -134,18 +143,18 @@ struct DiagnosticsRuleEndToEndTests {
             environment: TestRepository.runEnvironment(adding: try scenario.repository.actionsEnvironment(
                 base: scenario.base,
                 head: scenario.head,
-                built: scenario.built
+                built: scenario.built,
             ).merging([
                 "GITHUB_REPOSITORY": "o/r",
                 "GITHUB_RUN_ID": "42",
                 "GITHUB_STEP_SUMMARY": summary.path,
                 FixtureChecks.diagnosticsVariable: "swiftlint\t\(builtLog)",
             ]) { $1 }),
-            in: directory
+            in: directory,
         )
         let report = try JSONDecoder().decode(
             Report.self,
-            from: Data(contentsOf: directory.appendingPathComponent("report.json"))
+            from: Data(contentsOf: directory.appendingPathComponent("report.json")),
         )
         // The recorded event's counts may fail the fixture's size rule.
         #expect(outcome.status == (report.hasFailures ? 1 : 0))
@@ -171,7 +180,7 @@ struct DiagnosticsRuleEndToEndTests {
                 "GITHUB_REPOSITORY": "o/r",
                 FixtureChecks.diagnosticsVariable: "swiftlint\t\(builtLog)\t\(scenario.built)",
             ]),
-            in: scenario.repository.url
+            in: scenario.repository.url,
         )
         let report = try JSONDecoder().decode(Report.self, from: Data(contentsOf: reportURL))
         #expect(outcome.status == 0)

@@ -104,7 +104,7 @@ extension SpecFix.Edit {
         _ status: String,
         as response: String,
         for operation: String,
-        in responses: Node
+        in responses: Node,
     ) throws(Refusal) -> Node {
         guard responses.value(forKey: status) == nil else {
             throw .redundant("upstream already declares \(status) for \(operation)")

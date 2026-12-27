@@ -1,10 +1,10 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 import OpenAPIRuntime
 import OpenAPIURLSession
 import PullRequestHosting
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// GitHub as a `PullRequestHost`: its REST API, seen from one repository.
 ///
@@ -82,7 +82,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
         token: String?,
         apiURL: URL,
         summaryAuthor: String? = nil,
-        summaryID: String? = nil
+        summaryID: String? = nil,
     ) {
         self.init(
             owner: owner,
@@ -91,7 +91,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
             apiURL: apiURL,
             summaryAuthor: summaryAuthor,
             marker: SummaryMarker(id: summaryID),
-            transport: Self.uncachedTransport()
+            transport: Self.uncachedTransport(),
         )
     }
 
@@ -107,7 +107,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
         marker: SummaryMarker = .steward,
         commentsPerPage: Int = 100,
         transport: any ClientTransport,
-        middlewares: [any ClientMiddleware] = []
+        middlewares: [any ClientMiddleware] = [],
     ) {
         self.owner = owner
         self.repository = repository
@@ -120,7 +120,7 @@ public struct GitHubHost: PullRequestHost, CustomStringConvertible {
             transport: transport,
             middlewares: [RateLimitMiddleware()] + middlewares + [
                 GitHubHeadersMiddleware(token: token.flatMap { $0.isEmpty ? nil : $0 }),
-            ]
+            ],
         )
     }
 

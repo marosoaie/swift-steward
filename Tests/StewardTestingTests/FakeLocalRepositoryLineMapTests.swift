@@ -22,7 +22,7 @@ struct FakeLocalRepositoryLineMapTests {
 
     static let files = FakeLocalRepository(
         [head: ["a.swift": Array("let a = 1\n".utf8)], base: [:]],
-        lineMaps: [built: map]
+        lineMaps: [built: map],
     )
 
     @Test("it knows a commit it holds files at, or a line map from")
@@ -33,7 +33,11 @@ struct FakeLocalRepositoryLineMapTests {
     }
 
     @Test("it knows a commit by its name exactly: not by a prefix, a ref, or another case", arguments: [
-        String(head.prefix(7)), "HEAD", "main", "", head.uppercased(),
+        String(head.prefix(7)),
+        "HEAD",
+        "main",
+        "",
+        head.uppercased(),
     ])
     func otherNames(name: String) async throws {
         #expect(try await Self.files.commit(named: name) == nil)

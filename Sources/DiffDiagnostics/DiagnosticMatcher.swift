@@ -32,7 +32,7 @@ public enum DiagnosticMatcher {
         _ diagnostics: [Diagnostic],
         against changes: ChangedLineNumbers,
         repoRoot: String? = nil,
-        tolerance: Int = 0
+        tolerance: Int = 0,
     ) -> [MatchedDiagnostic] {
         match(diagnostics, against: changes, repoRoots: repoRoot.map { [$0] } ?? [], tolerance: tolerance)
     }
@@ -43,7 +43,7 @@ public enum DiagnosticMatcher {
         _ diagnostics: [Diagnostic],
         against changes: ChangedLineNumbers,
         repoRoots: [String],
-        tolerance: Int = 0
+        tolerance: Int = 0,
     ) -> [MatchedDiagnostic] {
         var resolver = DiagnosticPathResolver(paths: changes.files.keys, repoRoots: repoRoots)
         return diagnostics.flatMap { diagnostic -> [MatchedDiagnostic] in
@@ -57,7 +57,7 @@ public enum DiagnosticMatcher {
                         column: diagnostic.column,
                         severity: diagnostic.severity,
                         message: diagnostic.message,
-                        rule: diagnostic.rule
+                        rule: diagnostic.rule,
                     )
                 }
         }

@@ -10,7 +10,7 @@ struct HangingTransport: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         try? await Task.sleep(for: .seconds(60))
         throw URLError(.cancelled)

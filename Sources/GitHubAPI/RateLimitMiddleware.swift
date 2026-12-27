@@ -44,8 +44,9 @@ struct RateLimitMiddleware: ClientMiddleware {
         if let value = retryAfterField.flatMap({ headers[$0] }) {
             return wholeSeconds(value).map { .seconds($0) }
         }
-        guard remainingField.flatMap({ headers[$0] }) == "0",
-              let reset = resetField.flatMap({ headers[$0] }).flatMap(wholeSeconds)
+        guard
+            remainingField.flatMap({ headers[$0] }) == "0",
+            let reset = resetField.flatMap({ headers[$0] }).flatMap(wholeSeconds)
         else { return nil }
         // A reset already past, by this clock, asks for no wait.
         return .seconds(max(0, (Double(reset) - now.timeIntervalSince1970).rounded(.up)))
@@ -55,8 +56,9 @@ struct RateLimitMiddleware: ClientMiddleware {
     /// to overflow.
     private static func wholeSeconds(_ value: String) -> Int64? {
         let digits = value.utf8
-        guard (1...12).contains(digits.count),
-              digits.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
+        guard
+            (1...12).contains(digits.count),
+            digits.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
         else { return nil }
         return Int64(value)
     }
@@ -67,7 +69,7 @@ struct RateLimitMiddleware: ClientMiddleware {
         body: HTTPBody?,
         baseURL: URL,
         operationID: String,
-        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?),
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let (response, responseBody) = try await next(request, body, baseURL)
         let kind: PullRequestHostError.Kind? = if Self.isThrottled(response) {
@@ -83,7 +85,7 @@ struct RateLimitMiddleware: ClientMiddleware {
             operation: operationID,
             status: response.status.code,
             message: PullRequestHostError.message(in: responseBody),
-            retryAfter: Self.retryAfter(response, now: now())
+            retryAfter: Self.retryAfter(response, now: now()),
         )
     }
 }

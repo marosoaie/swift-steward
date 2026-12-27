@@ -13,13 +13,13 @@ extension GitRepository {
         let outcome = try await git.run(
             arguments,
             input: Array(objects.map { "\($0)\n" }.joined().utf8),
-            into: [UInt8]()
+            into: [UInt8](),
         ) { $0.append(contentsOf: $1) }
         try Git.requireSuccess(outcome, arguments)
         guard let parsed = Self.batch(outcome.output, of: objects) else {
             throw ContextError.unexpectedGitOutput(
                 arguments: arguments,
-                reason: "it printed something other than the \(objects.count) objects it was asked for"
+                reason: "it printed something other than the \(objects.count) objects it was asked for",
             )
         }
         return parsed
@@ -39,14 +39,18 @@ extension GitRepository {
             guard let newline = output[cursor...].firstIndex(of: UInt8(ascii: "\n")) else { return nil }
             let header = output[cursor..<newline].split(separator: UInt8(ascii: " "), omittingEmptySubsequences: false)
             let start = newline + 1
-            guard header.count == 3, header[0].elementsEqual(object.utf8), let size = decimal(header[2]),
-                  // The contents and the line break after them, compared
-                  // so that no size can overflow.
-                  size < output.endIndex - start, output[start + size] == UInt8(ascii: "\n")
+            guard
+                header.count == 3,
+                header[0].elementsEqual(object.utf8),
+                let size = decimal(header[2]),
+                // The contents and the line break after them, compared
+                // so that no size can overflow.
+                size < output.endIndex - start,
+                output[start + size] == UInt8(ascii: "\n")
             else { return nil }
             parsed[object] = BatchObject(
                 type: String(decoding: header[1], as: UTF8.self),
-                bytes: Array(output[start..<start + size])
+                bytes: Array(output[start..<start + size]),
             )
             cursor = start + size + 1
         }

@@ -23,9 +23,12 @@ struct LivePullRequest {
     let summaryAuthor: String?
 
     init?(environment: [String: String]) {
-        guard let repository = RepositoryName(environment["STEWARD_SANDBOX_REPOSITORY"] ?? ""),
-              let number = environment["STEWARD_SANDBOX_PULL_REQUEST"].flatMap({ Int($0) }), number > 0,
-              let token = environment["GITHUB_TOKEN"], !token.isEmpty
+        guard
+            let repository = RepositoryName(environment["STEWARD_SANDBOX_REPOSITORY"] ?? ""),
+            let number = environment["STEWARD_SANDBOX_PULL_REQUEST"].flatMap({ Int($0) }),
+            number > 0,
+            let token = environment["GITHUB_TOKEN"],
+            !token.isEmpty
         else { return nil }
         self.repository = repository
         self.number = number

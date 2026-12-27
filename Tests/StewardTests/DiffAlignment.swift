@@ -1,8 +1,8 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// How a diff aligns a file: the old lines it deletes and the new lines
 /// it adds.

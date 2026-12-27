@@ -1,8 +1,8 @@
 import BuildLogKit
 import DiffDiagnostics
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Log paths that name a changed link from outside the checkout.
 extension DiagnosticsRuleLinkPathTests {
@@ -13,7 +13,7 @@ extension DiagnosticsRuleLinkPathTests {
         for directory in ["Sources/App", "Other"] {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try Data("one\ntwo\nthree\nfour\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
@@ -21,7 +21,7 @@ extension DiagnosticsRuleLinkPathTests {
         try links.forEach { path, target in
             try FileManager.default.createSymbolicLink(
                 atPath: workspace.appendingPathComponent(path).path,
-                withDestinationPath: target
+                withDestinationPath: target,
             )
         }
         // As a build run in a directory beside or below the checkout names
@@ -34,7 +34,11 @@ extension DiagnosticsRuleLinkPathTests {
         let diagnostics = paths.map { location in
             let parts = location.split(separator: ":")
             return Diagnostic(
-                path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                path: String(parts[0]),
+                line: Int(parts[1]),
+                column: nil,
+                severity: .warning,
+                message: "m",
             )
         }
         let matches = ChangedLineDiagnostics.matched(
@@ -42,10 +46,12 @@ extension DiagnosticsRuleLinkPathTests {
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: Set(links.map(\.0))
+            links: Set(links.map(\.0)),
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" }.sorted() == [
-            "Sources/App/e.swift:4", "Sources/gen/payload.txt:2", "Sources/gen/payload.txt:3",
+            "Sources/App/e.swift:4",
+            "Sources/gen/payload.txt:2",
+            "Sources/gen/payload.txt:3",
         ])
     }
 
@@ -56,7 +62,7 @@ extension DiagnosticsRuleLinkPathTests {
         for directory in ["repo", "Other"] {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
@@ -64,19 +70,23 @@ extension DiagnosticsRuleLinkPathTests {
         try links.forEach { path, target in
             try FileManager.default.createSymbolicLink(
                 atPath: workspace.appendingPathComponent(path).path,
-                withDestinationPath: target
+                withDestinationPath: target,
             )
         }
         let matches = ChangedLineDiagnostics.matched(
             [
                 Diagnostic(
-                    path: "/ci/work/repo/repo/c/payload.txt", line: 2, column: 1, severity: .warning, message: "m"
+                    path: "/ci/work/repo/repo/c/payload.txt",
+                    line: 2,
+                    column: 1,
+                    severity: .warning,
+                    message: "m",
                 ),
             ],
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: Set(links.map(\.0))
+            links: Set(links.map(\.0)),
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["c/payload.txt:2"])
     }
@@ -88,13 +98,13 @@ extension DiagnosticsRuleLinkPathTests {
         for directory in ["Sources", "Other/sub"] {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try Data("one\ntwo\nthree\nfour\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("Sources/gen2").path,
-            withDestinationPath: "../Other/sub"
+            withDestinationPath: "../Other/sub",
         )
         let paths = [
             "../Sources/gen2/../payload.txt:2",
@@ -105,16 +115,22 @@ extension DiagnosticsRuleLinkPathTests {
             paths.map { location in
                 let parts = location.split(separator: ":")
                 return Diagnostic(
-                    path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                    path: String(parts[0]),
+                    line: Int(parts[1]),
+                    column: nil,
+                    severity: .warning,
+                    message: "m",
                 )
             },
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: ["Sources/gen2"]
+            links: ["Sources/gen2"],
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" }.sorted() == [
-            "Sources/gen2/../payload.txt:2", "Sources/gen2/../payload.txt:3", "Sources/gen2/../payload.txt:4",
+            "Sources/gen2/../payload.txt:2",
+            "Sources/gen2/../payload.txt:3",
+            "Sources/gen2/../payload.txt:4",
         ])
     }
 
@@ -125,7 +141,7 @@ extension DiagnosticsRuleLinkPathTests {
         let name = workspace.lastPathComponent
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Other"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         for file in ["payload.txt", "Other/payload.txt"] {
             try Data("one\ntwo\nthree\nfour\n".utf8).write(to: workspace.appendingPathComponent(file))
@@ -133,7 +149,7 @@ extension DiagnosticsRuleLinkPathTests {
         // A changed link named like the checkout's own directory.
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent(name).path,
-            withDestinationPath: "Other"
+            withDestinationPath: "Other",
         )
         let paths = [
             "../\(name)/payload.txt:2",
@@ -144,13 +160,17 @@ extension DiagnosticsRuleLinkPathTests {
             paths.map { location in
                 let parts = location.split(separator: ":")
                 return Diagnostic(
-                    path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                    path: String(parts[0]),
+                    line: Int(parts[1]),
+                    column: nil,
+                    severity: .warning,
+                    message: "m",
                 )
             },
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: [name]
+            links: [name],
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["\(name)/payload.txt:4"])
     }
@@ -162,7 +182,7 @@ extension DiagnosticsRuleLinkPathTests {
         for directory in ["Sources/App", "Other/sub"] {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         for file in ["Sources/App/Old.swift", "Other/Old.swift"] {
@@ -170,19 +190,23 @@ extension DiagnosticsRuleLinkPathTests {
         }
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("Sources/App/gen3").path,
-            withDestinationPath: "../../Other/sub"
+            withDestinationPath: "../../Other/sub",
         )
         let matches = ChangedLineDiagnostics.matched(
             ["Sources/App/gen3/../Old.swift:3", "Sources/App/Old.swift:9"].map { location in
                 let parts = location.split(separator: ":")
                 return Diagnostic(
-                    path: String(parts[0]), line: Int(parts[1]), column: nil, severity: .warning, message: "m"
+                    path: String(parts[0]),
+                    line: Int(parts[1]),
+                    column: nil,
+                    severity: .warning,
+                    message: "m",
                 )
             },
             lineMap: .identity,
             changes: ChangedLineNumbers(files: ["Sources/App/Old.swift": LineRangeSet([5...5])]),
             workspace: workspace.path,
-            links: ["Sources/App/gen3"]
+            links: ["Sources/App/gen3"],
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["Sources/App/gen3/../Old.swift:3"])
     }
@@ -194,7 +218,7 @@ extension DiagnosticsRuleLinkPathTests {
         for directory in ["Sources", "Other"] {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
@@ -202,7 +226,7 @@ extension DiagnosticsRuleLinkPathTests {
         try links.forEach { path, target in
             try FileManager.default.createSymbolicLink(
                 atPath: workspace.appendingPathComponent(path).path,
-                withDestinationPath: target
+                withDestinationPath: target,
             )
         }
         let matches = ChangedLineDiagnostics.matched(
@@ -210,7 +234,7 @@ extension DiagnosticsRuleLinkPathTests {
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: ["Sources/gen"]
+            links: ["Sources/gen"],
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["absl/gen/payload.txt:2"])
     }
@@ -222,13 +246,13 @@ extension DiagnosticsRuleLinkPathTests {
         for directory in ["Sources/App", "Other/sub"] {
             try FileManager.default.createDirectory(
                 at: workspace.appendingPathComponent(directory),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
         }
         try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent("Other/payload.txt"))
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("Sources/gen2").path,
-            withDestinationPath: "../Other/sub"
+            withDestinationPath: "../Other/sub",
         )
         let matches = ChangedLineDiagnostics.matched(
             ["/else/Sources/App/../gen2/../payload.txt", "/else/Sources/App/../other/../payload.txt"].map {
@@ -237,10 +261,10 @@ extension DiagnosticsRuleLinkPathTests {
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: ["Sources/gen2"]
+            links: ["Sources/gen2"],
         )
         #expect(
-            matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["/else/Sources/App/../gen2/../payload.txt:2"]
+            matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["/else/Sources/App/../gen2/../payload.txt:2"],
         )
     }
 
@@ -250,25 +274,29 @@ extension DiagnosticsRuleLinkPathTests {
         defer { try? FileManager.default.removeItem(at: workspace) }
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Sources/App"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         for file in ["Top.swift", "Sources/Top.swift"] {
             try Data("one\ntwo\n".utf8).write(to: workspace.appendingPathComponent(file))
         }
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("c").path,
-            withDestinationPath: "Sources/App"
+            withDestinationPath: "Sources/App",
         )
         let matches = ChangedLineDiagnostics.matched(
             [
                 Diagnostic(
-                    path: "\(workspace.path)/c/../Top.swift", line: 2, column: 1, severity: .warning, message: "m"
+                    path: "\(workspace.path)/c/../Top.swift",
+                    line: 2,
+                    column: 1,
+                    severity: .warning,
+                    message: "m",
                 ),
             ],
             lineMap: .identity,
             changes: ChangedLineNumbers(files: ["Top.swift": LineRangeSet([2...2])]),
             workspace: workspace.path,
-            links: ["c"]
+            links: ["c"],
         )
         #expect(matches.onChangedLines.map { "\($0.path):\($0.line)" } == ["c/../Top.swift:2"])
     }
@@ -279,11 +307,11 @@ extension DiagnosticsRuleLinkPathTests {
         defer { try? FileManager.default.removeItem(at: workspace) }
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("Other"),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("c").path,
-            withDestinationPath: "Other"
+            withDestinationPath: "Other",
         )
         let diagnostics = (0..<16_000).map { index in
             Diagnostic(path: "c/../z\(index)", line: 2, column: 9, severity: .warning, message: "w")
@@ -295,7 +323,7 @@ extension DiagnosticsRuleLinkPathTests {
             lineMap: .identity,
             changes: ChangedLineNumbers(files: [String: LineRangeSet]()),
             workspace: workspace.path,
-            links: ["c"]
+            links: ["c"],
         )
         // It took about nine seconds when each place was resolved again
         // against every other.

@@ -54,7 +54,7 @@ struct TestRepository {
         let destination = root.appendingPathComponent("repository").path
         _ = try Subprocess.output(
             of: ["git", "clone", "--quiet"] + options + [source, destination],
-            environment: Self.environment
+            environment: Self.environment,
         )
         try self.init(creatingIn: root)
     }
@@ -82,7 +82,7 @@ struct TestRepository {
     func git(_ arguments: [String], environment: [String: String] = [:]) throws -> String {
         let output = try Subprocess.output(
             of: ["git", "-C", path] + arguments,
-            environment: Self.environment.merging(environment) { $1 }
+            environment: Self.environment.merging(environment) { $1 },
         )
         return String(decoding: output, as: UTF8.self).trimmingCharacters(in: .newlines)
     }
@@ -100,7 +100,7 @@ struct TestRepository {
         let file = url.appendingPathComponent(path)
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try contents.write(to: file)
     }
@@ -118,7 +118,7 @@ struct TestRepository {
     func commitIndex(_ message: String, at time: Int) throws -> String {
         try git(
             ["commit", "--quiet", "--allow-empty", "--no-verify", "--message", message],
-            environment: ["GIT_AUTHOR_DATE": "@\(time) +0000", "GIT_COMMITTER_DATE": "@\(time) +0000"]
+            environment: ["GIT_AUTHOR_DATE": "@\(time) +0000", "GIT_COMMITTER_DATE": "@\(time) +0000"],
         )
         return try git(["rev-parse", "HEAD"])
     }
@@ -129,7 +129,7 @@ struct TestRepository {
     func merge(_ branch: String, at time: Int) throws -> String {
         try git(
             ["merge", "--quiet", "--no-ff", "--no-edit", branch],
-            environment: ["GIT_AUTHOR_DATE": "@\(time) +0000", "GIT_COMMITTER_DATE": "@\(time) +0000"]
+            environment: ["GIT_AUTHOR_DATE": "@\(time) +0000", "GIT_COMMITTER_DATE": "@\(time) +0000"],
         )
         return try git(["rev-parse", "HEAD"])
     }
@@ -141,7 +141,7 @@ struct TestRepository {
         action: String = "opened",
         base: String,
         head: String,
-        built: String? = nil
+        built: String? = nil,
     ) throws -> [String: String] {
         let payload = try EventPayload.recorded("pull-request-event.opened")
             .setting(action: action, base: base, head: head)

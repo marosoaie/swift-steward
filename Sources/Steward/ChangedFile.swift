@@ -25,7 +25,10 @@ public struct ChangedFile: Sendable, Equatable {
 
     /// Creates a changed file from its parts.
     public init(
-        path: String, contents: [UInt8], changedLineNumbers: LineRangeSet, lineNumbersAfterDeletions: LineRangeSet
+        path: String,
+        contents: [UInt8],
+        changedLineNumbers: LineRangeSet,
+        lineNumbersAfterDeletions: LineRangeSet,
     ) {
         self.path = path
         self.contents = contents

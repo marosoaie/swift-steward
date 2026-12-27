@@ -26,7 +26,7 @@ public struct MatchedDiagnostic: Sendable, Hashable, Codable {
         column: Int? = nil,
         severity: Diagnostic.Severity,
         message: String,
-        rule: String? = nil
+        rule: String? = nil,
     ) {
         self.path = path
         self.line = line

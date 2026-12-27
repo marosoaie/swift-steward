@@ -1,10 +1,10 @@
 import Foundation
 import GitDiffKit
-@testable import GitHubAPI
 import OpenAPIRuntime
 import OpenAPIURLSession
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 /// GitHubHost's write path against a real pull request: Phase 3's "the
 /// client creates, updates, and deletes a comment on a sandbox PR", and the
@@ -15,7 +15,7 @@ import Testing
 /// unique to the run, so no other comment can match it.
 @Suite(
     "GitHubHost creates, updates, and deletes comments on the sandbox pull request (opt-in, writes)",
-    .enabled(if: LiveSandbox.isRequested)
+    .enabled(if: LiveSandbox.isRequested),
 )
 struct LiveSandboxTests {
     let apiURL = URL(string: "https://api.github.com")!
@@ -24,7 +24,7 @@ struct LiveSandboxTests {
     func roundTrip() async throws {
         let sandbox = try #require(
             LiveSandbox.current,
-            "set STEWARD_SANDBOX_REPOSITORY=owner/name, STEWARD_SANDBOX_PULL_REQUEST, and GITHUB_TOKEN"
+            "set STEWARD_SANDBOX_REPOSITORY=owner/name, STEWARD_SANDBOX_PULL_REQUEST, and GITHUB_TOKEN",
         )
         let marker = SummaryMarker(line: "<!-- steward-live-test \(UUID().uuidString) -->")
         // Two a page, so finding the comment pages through any others.
@@ -39,8 +39,8 @@ struct LiveSandboxTests {
             middlewares: [SandboxOnlyMiddleware(
                 owner: sandbox.owner,
                 repository: sandbox.repository,
-                pullRequest: sandbox.pullRequest
-            )]
+                pullRequest: sandbox.pullRequest,
+            )],
         )
 
         let pull = try await host.pullRequest(number: sandbox.pullRequest)
@@ -81,7 +81,7 @@ struct LiveSandboxTests {
     func reviewCommentRoundTrip() async throws {
         let sandbox = try #require(
             LiveSandbox.current,
-            "set STEWARD_SANDBOX_REPOSITORY=owner/name, STEWARD_SANDBOX_PULL_REQUEST, and GITHUB_TOKEN"
+            "set STEWARD_SANDBOX_REPOSITORY=owner/name, STEWARD_SANDBOX_PULL_REQUEST, and GITHUB_TOKEN",
         )
         let marker = SummaryMarker(line: "<!-- steward-live-test \(UUID().uuidString) -->")
         // One host per step, so a recording names its step. Two a page, so
@@ -99,11 +99,11 @@ struct LiveSandboxTests {
                     SandboxOnlyMiddleware(
                         owner: sandbox.owner,
                         repository: sandbox.repository,
-                        pullRequest: sandbox.pullRequest
+                        pullRequest: sandbox.pullRequest,
                     ),
                 ] + (sandbox.recordDirectory.map { directory in
                     [RecordingMiddleware(directory: directory, scenario: "live-\(scenario)")]
-                } ?? [])
+                } ?? []),
             )
         }
         let failure: (any Error)?
@@ -128,7 +128,7 @@ struct LiveSandboxTests {
     func reviewCommentSteps(
         _ sandbox: LiveSandbox,
         marker: SummaryMarker,
-        host: (String) -> GitHubHost
+        host: (String) -> GitHubHost,
     ) async throws {
         let pull = try await host("pull").pullRequest(number: sandbox.pullRequest)
         let (path, line) = try await firstChangedLine(in: sandbox)
@@ -139,7 +139,7 @@ struct LiveSandboxTests {
             try await host("refused").createReview(
                 onPullRequest: sandbox.pullRequest,
                 commit: pull.head.commit,
-                comments: [.init(path: path, line: line, body: first), .init(path: path, line: 1_000_000, body: first)]
+                comments: [.init(path: path, line: line, body: first), .init(path: path, line: 1_000_000, body: first)],
             )
         }
         #expect(refused?.kind == .rejected)
@@ -149,7 +149,7 @@ struct LiveSandboxTests {
         let review = try await host("created").createReview(
             onPullRequest: sandbox.pullRequest,
             commit: pull.head.commit,
-            comments: [.init(path: path, line: line, body: first)]
+            comments: [.init(path: path, line: line, body: first)],
         )
         #expect(review.webURL.hasPrefix("\(pull.webURL)#pullrequestreview-"), "\(review)")
         let created = try #require(try await host("listed").reviewComments(onPullRequest: sandbox.pullRequest).only)
@@ -199,11 +199,11 @@ struct LiveSandboxTests {
             middlewares: [
                 ReadOnlyMiddleware(),
                 GitHubHeadersMiddleware(token: sandbox.token, accept: "application/vnd.github.diff"),
-            ]
+            ],
         )
         let error = await #expect(throws: ClientError.self) {
             _ = try await client.pullsGet(
-                path: .init(owner: sandbox.owner, repo: sandbox.repository, pullNumber: sandbox.pullRequest)
+                path: .init(owner: sandbox.owner, repo: sandbox.repository, pullNumber: sandbox.pullRequest),
             )
         }
         let body = try #require(error?.responseBody, "the diff's body")
@@ -218,11 +218,11 @@ struct LiveSandboxTests {
         let comments = try await Client(
             serverURL: apiURL,
             transport: GitHubHost.uncachedTransport(),
-            middlewares: [ReadOnlyMiddleware(), GitHubHeadersMiddleware(token: sandbox.token)]
+            middlewares: [ReadOnlyMiddleware(), GitHubHeadersMiddleware(token: sandbox.token)],
         )
         .pullsListReviewComments(
             path: .init(owner: sandbox.owner, repo: sandbox.repository, pullNumber: sandbox.pullRequest),
-            query: .init(perPage: 100)
+            query: .init(perPage: 100),
         )
         .ok.body.json
         try #require(comments.count < 100, "the oracle reads one page of 100")
@@ -239,11 +239,11 @@ struct LiveSandboxTests {
         let comments = try await Client(
             serverURL: apiURL,
             transport: GitHubHost.uncachedTransport(),
-            middlewares: [ReadOnlyMiddleware(), GitHubHeadersMiddleware(token: sandbox.token)]
+            middlewares: [ReadOnlyMiddleware(), GitHubHeadersMiddleware(token: sandbox.token)],
         )
         .issuesListComments(
             path: .init(owner: sandbox.owner, repo: sandbox.repository, issueNumber: sandbox.pullRequest),
-            query: .init(perPage: 100)
+            query: .init(perPage: 100),
         )
         .ok.body.json
         try #require(comments.count < 100, "the oracle reads one page of 100")

@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 /// Every rule at once, as a run in GitHub Actions checks a pull request,
 /// against a fake host that records what the run posts.
@@ -20,7 +20,7 @@ struct ChecksTests {
     func passing() async throws {
         let context = try Context.fixture(
             diff: SampleDiff.sourcesWithChangelog,
-            pullRequest: .fixture(body: "Greets the user before printing.")
+            pullRequest: .fixture(body: "Greets the user before printing."),
         )
         let host = FakePullRequestHost(pullRequest: context.pullRequest)
         let outcome = await Checks.run(on: context, postingTo: host)

@@ -38,7 +38,7 @@ extension GitOracle {
         try Subprocess.run(
             ["xargs", "-0", "git", "-C", directory, "-c", "core.precomposeUnicode=false"] + arguments,
             environment: TestRepository.environment,
-            input: input
+            input: input,
         )
     }
 }
@@ -51,8 +51,9 @@ extension GitOracle {
         try output(["ls-tree", "-r", "-t", "-z", "--full-tree", commit])
             .split(separator: 0)
             .reduce(into: [:]) { modes, record in
-                guard let tab = record.firstIndex(of: UInt8(ascii: "\t")),
-                      let path = String(validating: record[record.index(after: tab)...], as: UTF8.self)
+                guard
+                    let tab = record.firstIndex(of: UInt8(ascii: "\t")),
+                    let path = String(validating: record[record.index(after: tab)...], as: UTF8.self)
                 else { return }
                 modes[path] = String(decoding: record.prefix { $0 != UInt8(ascii: " ") }, as: UTF8.self)
             }

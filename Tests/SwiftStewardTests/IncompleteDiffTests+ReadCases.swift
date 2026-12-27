@@ -13,7 +13,7 @@ extension IncompleteDiffTests {
                 new mode 100755
 
                 """,
-            reasons: []
+            reasons: [],
         ),
         Case(
             name: "a pure rename",
@@ -24,7 +24,7 @@ extension IncompleteDiffTests {
                 rename to F.swift
 
                 """,
-            reasons: []
+            reasons: [],
         ),
         Case(
             name: "an empty new file",
@@ -34,7 +34,7 @@ extension IncompleteDiffTests {
                 index 0000000..e69de29
 
                 """,
-            reasons: []
+            reasons: [],
         ),
         Case(
             name: "a binary file",
@@ -45,7 +45,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            isBinary: true
+            isBinary: true,
         ),
         Case(
             name: "a context line without its space",
@@ -58,7 +58,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.missingLineMarker],
-            changes: "F.swift:2\n"
+            changes: "F.swift:2\n",
         ),
         Case(
             name: "a repeated no-newline marker",
@@ -72,7 +72,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.misplacedNoNewlineMarker],
-            changes: "F.swift:2\n"
+            changes: "F.swift:2\n",
         ),
         Case(
             name: "a header value that doesn't parse",
@@ -87,7 +87,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.ignoredHeaderValue],
-            changes: "F.swift:2\n"
+            changes: "F.swift:2\n",
         ),
         Case(
             name: "a binary patch that ends early",
@@ -104,7 +104,7 @@ extension IncompleteDiffTests {
                 """,
             reasons: [.malformedBinaryPatch],
             changes: "F.swift:2\n",
-            isBinary: true
+            isBinary: true,
         ),
         Case(
             // The message's `@@` lines are text: they come before any file.
@@ -138,7 +138,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [.malformedHunkHeader, .malformedHunkHeader],
-            changes: "F.swift:2\n"
+            changes: "F.swift:2\n",
         ),
         Case(
             name: "a deleted empty file",
@@ -148,7 +148,7 @@ extension IncompleteDiffTests {
                 index e69de29..0000000
 
                 """,
-            reasons: []
+            reasons: [],
         ),
         Case(
             name: "a copy",
@@ -159,7 +159,7 @@ extension IncompleteDiffTests {
                 copy to F.swift
 
                 """,
-            reasons: []
+            reasons: [],
         ),
         Case(
             name: "a binary patch",
@@ -176,7 +176,7 @@ extension IncompleteDiffTests {
 
                 """,
             reasons: [],
-            isBinary: true
+            isBinary: true,
         ),
         Case(
             name: "a submodule's log",
@@ -185,7 +185,7 @@ extension IncompleteDiffTests {
                   > Update
 
                 """,
-            reasons: []
+            reasons: [],
         ),
         Case(
             // Its hunks give no lines, so it matches nothing.
@@ -204,7 +204,7 @@ extension IncompleteDiffTests {
                 ++>>>>>>> side
 
                 """,
-            reasons: []
+            reasons: [],
         ),
     ]
 }

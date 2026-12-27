@@ -1,6 +1,6 @@
-@testable import Steward
 import StewardTesting
 import Testing
+@testable import Steward
 
 /// `Rule.changedFiles`' skips: each file it doesn't check is a finding of
 /// the kind the rule asks for, beside its line in the log.
@@ -63,8 +63,10 @@ struct RuleChangedFilesSkipTests {
         return (findings, await recording.finish())
     }
 
-    @Test("each kind of skip is a finding of the kind the rule asks for, at the file, beside its log line",
-          arguments: [Finding.Kind.failure, .warning, .message, .markdown])
+    @Test(
+        "each kind of skip is a finding of the kind the rule asks for, at the file, beside its log line",
+        arguments: [Finding.Kind.failure, .warning, .message, .markdown],
+    )
     func kinds(kind: Finding.Kind) async throws {
         let (findings, log) = try await Self.run(Self.rule(kind: kind))
         #expect(findings == [
@@ -75,7 +77,7 @@ struct RuleChangedFilesSkipTests {
             // A failure whatever the skips' kind.
             .failure(
                 "Couldn't check `Gone.swift`: the diff lists it at the head, and the head has no such file.",
-                at: Location(path: "Gone.swift")
+                at: Location(path: "Gone.swift"),
             ),
         ])
         #expect(log == [

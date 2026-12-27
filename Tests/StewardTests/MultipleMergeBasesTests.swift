@@ -1,6 +1,6 @@
+import Testing
 // Private helpers must remain with their consumers.
 @testable import Steward
-import Testing
 
 @Suite("A pull request with more than one merge base")
 struct MultipleMergeBasesTests {

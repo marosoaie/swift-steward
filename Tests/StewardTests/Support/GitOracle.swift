@@ -1,7 +1,7 @@
 import Foundation
 import GitDiffKit
-@testable import Steward
 import Testing
+@testable import Steward
 
 /// Checks a context's git data against what git itself says, through
 /// commands Steward doesn't use: `--raw`, `git apply --numstat` and
@@ -82,7 +82,7 @@ struct GitOracle {
                 status: status,
                 newMode: String(words[1]),
                 paths: paths,
-                isUnchanged: words[0].dropFirst() == words[1] && words[2] == words[3]
+                isUnchanged: words[0].dropFirst() == words[1] && words[2] == words[3],
             ))
             index += 1 + pathCount
         }
@@ -93,7 +93,7 @@ struct GitOracle {
 
     private func verifyPatch(of changes: GitChanges, sourceLocation: SourceLocation) throws {
         let patch = try output(
-            Git.diffConfiguration + ["diff"] + Git.diffOptions + ["--unified=3", changes.mergeBase, changes.head, "--"]
+            Git.diffConfiguration + ["diff"] + Git.diffOptions + ["--unified=3", changes.mergeBase, changes.head, "--"],
         )
         // Parsing loses nothing: the model renders back to git's bytes.
         #expect([UInt8](rendering: changes.diff) == Array(patch), sourceLocation: sourceLocation)
@@ -216,11 +216,11 @@ struct GitOracle {
             #expect(
                 mapped.count == builtLines.count - (added[builtPath] ?? 0),
                 "\(builtPath): \(mapped.count) of \(builtLines.count) lines map",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
             // One read per head file, not per line: a subprocess each.
             let headFiles = try Dictionary(
-                uniqueKeysWithValues: Set(mapped.map(\.head.path)).map { ($0, try lines(of: $0, at: head) ?? []) }
+                uniqueKeysWithValues: Set(mapped.map(\.head.path)).map { ($0, try lines(of: $0, at: head) ?? []) },
             )
             mapped.forEach { pair in
                 let headLines = headFiles[pair.head.path] ?? []
@@ -228,7 +228,7 @@ struct GitOracle {
                 #expect(
                     headLine == builtLines[pair.built],
                     "\(builtPath):\(pair.built + 1) maps to \(pair.head.path):\(pair.head.line ?? 0)",
-                    sourceLocation: sourceLocation
+                    sourceLocation: sourceLocation,
                 )
             }
         }

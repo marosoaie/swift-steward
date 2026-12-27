@@ -1,11 +1,11 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
-@testable import GitHubAPI
 import HTTPTypes
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 @Suite("GitHubHost finds, creates, updates, and deletes the summary comment")
 struct GitHubHostCommentTests {
@@ -25,18 +25,18 @@ struct GitHubHostCommentTests {
         ])
         let host = GitHubHost.stubbed(transport, marker: spikeMacOS)
         let postedText = try #require(
-            try RecordedResponse(fixture: "issues-create-comment.macos-created").jsonObject()["body"] as? String
+            try RecordedResponse(fixture: "issues-create-comment.macos-created").jsonObject()["body"] as? String,
         )
 
         let created = try await host.createSummaryComment(
             onPullRequest: 21,
-            body: "Step 3.2 spike round trip; deleted right away."
+            body: "Step 3.2 spike round trip; deleted right away.",
         )
         #expect(created == SummaryComment(
             id: .init(rawValue: 6_383_467_478),
             body: "Step 3.2 spike round trip; deleted right away.",
             author: "marosoaie",
-            webURL: "https://github.com/marosoaie/swift-steward/pull/21#issuecomment-6383467478"
+            webURL: "https://github.com/marosoaie/swift-steward/pull/21#issuecomment-6383467478",
         ))
         #expect(try await host.summaryComments(onPullRequest: 21) == [created])
         let updated = try await host.updateSummaryComment(created.id, body: "Updated.")
@@ -46,7 +46,10 @@ struct GitHubHostCommentTests {
 
         let sent = await transport.sent
         #expect(sent.map(\.operationID) == [
-            "issues/create-comment", "issues/list-comments", "issues/update-comment", "issues/delete-comment",
+            "issues/create-comment",
+            "issues/list-comments",
+            "issues/update-comment",
+            "issues/delete-comment",
         ])
         #expect(sent.map(\.method) == [.post, .get, .patch, .delete])
         #expect(sent.map(\.path) == [
@@ -108,10 +111,10 @@ struct GitHubHostCommentTests {
             ], next: 2),
             try RecordedResponse.commentPage(
                 [try RecordedResponse.comment(id: 3, body: "> <!-- steward-summary -->\n> quoted")],
-                next: 3
+                next: 3,
             ),
             try RecordedResponse.commentPage(
-                [try RecordedResponse.comment(id: 4, body: "<!-- steward-summary -->\r\nsecond, from a race")]
+                [try RecordedResponse.comment(id: 4, body: "<!-- steward-summary -->\r\nsecond, from a race")],
             ),
         ])
         let found = try await GitHubHost.stubbed(transport).summaryComments(onPullRequest: 21)
@@ -125,7 +128,7 @@ struct GitHubHostCommentTests {
         let transport = ScriptedTransport([
             try RecordedResponse.commentPage(
                 [try RecordedResponse.comment(id: 1, body: "<!-- steward-summary -->\nfound")],
-                next: 2
+                next: 2,
             ),
             try RecordedResponse.commentPage([], next: 3),
         ])
@@ -171,7 +174,7 @@ struct GitHubHostCommentTests {
             kind: .notFound,
             operation: "issues/update-comment",
             status: 404,
-            message: "Not Found"
+            message: "Not Found",
         ))
     }
 
@@ -202,11 +205,15 @@ struct GitHubHostCommentTests {
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
     }
 
-    @Test("the summary's size limit leaves room for the marker: text of that size posts as 65,536 bytes",
-          arguments: [
-              SummaryMarker.steward, SummaryMarker(line: "<!-- steward-live-test ü -->"),
-              SummaryMarker(id: "ios"), SummaryMarker(id: String(repeating: "x", count: 64)),
-          ])
+    @Test(
+        "the summary's size limit leaves room for the marker: text of that size posts as 65,536 bytes",
+        arguments: [
+            SummaryMarker.steward,
+            SummaryMarker(line: "<!-- steward-live-test ü -->"),
+            SummaryMarker(id: "ios"),
+            SummaryMarker(id: String(repeating: "x", count: 64)),
+        ],
+    )
     func maximumSummarySize(marker: SummaryMarker) async throws {
         let transport = ScriptedTransport([
             try RecordedResponse(status: 201, json: try RecordedResponse.comment(id: 7, body: "posted")),
@@ -214,7 +221,7 @@ struct GitHubHostCommentTests {
         let host = GitHubHost.stubbed(transport, marker: marker)
         _ = try await host.createSummaryComment(
             onPullRequest: 21,
-            body: String(repeating: "a", count: host.maximumSummarySize)
+            body: String(repeating: "a", count: host.maximumSummarySize),
         )
         #expect(try #require(await transport.sent.first?.commentText).utf8.count == 65_536)
     }

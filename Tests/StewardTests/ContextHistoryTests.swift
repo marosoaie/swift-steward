@@ -1,12 +1,13 @@
 import Foundation
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("The history a context needs from the checkout")
 struct ContextHistoryTests {
     // A missing built commit is BuiltCommitTests': the head can stand in.
     @Test("a base or head commit the checkout lacks is reported as history too shallow", arguments: [
-        ContextError.CommitRole.base, .head,
+        ContextError.CommitRole.base,
+        .head,
     ])
     func missingCommit(role: ContextError.CommitRole) async throws {
         let (repository, commit) = try TestRepository.singleCommit()
@@ -15,7 +16,7 @@ struct ContextHistoryTests {
         let environment = try repository.actionsEnvironment(
             base: role == .base ? absent : commit,
             head: role == .head ? absent : commit,
-            built: commit
+            built: commit,
         )
         await #expect(throws: ContextError.missingCommit(role, sha: absent)) {
             try await Context.actions(environment: environment)
@@ -43,7 +44,7 @@ struct ContextHistoryTests {
         defer { clone.remove() }
         let environment = try clone.actionsEnvironment(base: fixture.base, head: fixture.head, built: fixture.built)
         let error = await #expect(
-            throws: ContextError.noMergeBase(base: fixture.base, head: fixture.head, isShallow: true)
+            throws: ContextError.noMergeBase(base: fixture.base, head: fixture.head, isShallow: true),
         ) {
             try await Context.actions(environment: environment)
         }
@@ -59,12 +60,12 @@ struct ContextHistoryTests {
         let original = try await Context.actions(environment: fixture.repository.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         let cloned = try await Context.actions(environment: clone.actionsEnvironment(
             base: fixture.base,
             head: fixture.head,
-            built: fixture.built
+            built: fixture.built,
         ))
         #expect(cloned.git == original.git)
         #expect(cloned.run.lineMap == original.run.lineMap)
@@ -175,7 +176,7 @@ struct ContextHistoryTests {
     /// Second, a merge of main, and Third, the head. The base reaches First
     /// only through Fix, and the head directly too.
     private static func commitHistorySharedThroughFix(
-        in repository: TestRepository
+        in repository: TestRepository,
     ) throws -> (base: String, head: String) {
         let time = PullRequestFixture.time
         try repository.write("start\n", to: "a.swift")
@@ -238,7 +239,9 @@ struct ContextHistoryTests {
         // As root in a container sees the runner's checkout. Without global
         // or system configuration, so no safe.directory there trusts it.
         let git = Git(directory: repository.path, environment: ProcessInfo.processInfo.environment.merging([
-            "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1",
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_NOSYSTEM": "1",
         ]) { $1 })
         let error = await #expect(throws: ContextError.self) {
             try await git.commit(named: "HEAD")
@@ -269,7 +272,9 @@ struct ContextHistoryTests {
             before Steward, as a container job's image may need.
             """))
         let badSource = ContextError.gitFailed(
-            arguments: [option, "diff"], status: 128, message: "fatal: bad --attr-source or GIT_ATTR_SOURCE"
+            arguments: [option, "diff"],
+            status: 128,
+            message: "fatal: bad --attr-source or GIT_ATTR_SOURCE",
         )
         #expect(!badSource.description.contains("2.41"))
     }

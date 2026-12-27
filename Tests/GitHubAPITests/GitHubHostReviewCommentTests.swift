@@ -1,8 +1,8 @@
 import Foundation
-@testable import GitHubAPI
 import HTTPTypes
 import PullRequestHosting
 import Testing
+@testable import GitHubAPI
 
 @Suite("GitHubHost finds, posts, updates, and deletes review comments")
 struct GitHubHostReviewCommentTests {
@@ -30,11 +30,11 @@ struct GitHubHostReviewCommentTests {
         let review = try await host.createReview(
             onPullRequest: 24,
             commit: head,
-            comments: [.init(path: expected.path, line: try #require(expected.line), body: expected.body)]
+            comments: [.init(path: expected.path, line: try #require(expected.line), body: expected.body)],
         )
         #expect(review == PullRequestReview(
             webURL: "https://github.com/marosoaie/swift-steward/pull/24#pullrequestreview-6213912909",
-            author: "marosoaie"
+            author: "marosoaie",
         ))
         #expect(try await host.reviewComments(onPullRequest: 24) == [expected])
         let text = "Steward's live test: an updated review comment. It deletes this comment within seconds."
@@ -45,7 +45,9 @@ struct GitHubHostReviewCommentTests {
 
         let sent = await transport.sent
         #expect(sent.map(\.operationID) == [
-            "pulls/create-review", "pulls/list-review-comments", "pulls/update-review-comment",
+            "pulls/create-review",
+            "pulls/list-review-comments",
+            "pulls/update-review-comment",
             "pulls/delete-review-comment",
         ])
         #expect(sent.map(\.method) == [.post, .get, .patch, .delete])
@@ -144,13 +146,14 @@ struct GitHubHostReviewCommentTests {
         #expect(comments.map { $0["path"] as? String } == ["a.swift", "b.swift"])
         #expect(comments.map { $0["line"] as? Int } == [1, 7])
         #expect(comments.map { $0["body"] as? String } == [
-            "<!-- steward-summary -->\nfirst", "<!-- steward-summary -->\nsecond",
+            "<!-- steward-summary -->\nfirst",
+            "<!-- steward-summary -->\nsecond",
         ])
     }
 
     @Test(
         "a marked review comment by a deleted account counts only when no author is set",
-        arguments: [nil, "github-actions[bot]"] as [String?]
+        arguments: [nil, "github-actions[bot]"] as [String?],
     )
     func deletedAccount(author: String?) async throws {
         let transport = ScriptedTransport([
@@ -175,7 +178,7 @@ struct GitHubHostReviewCommentTests {
 
     @Test(
         "a refused review fails as its status says, with GitHub's reasons when they're strings",
-        arguments: Refusal.allCases
+        arguments: Refusal.allCases,
     )
     func refusedReview(refusal: Refusal) async throws {
         let transport = ScriptedTransport([try refusal.response()])
@@ -201,7 +204,7 @@ struct GitHubHostReviewCommentTests {
             kind: kind,
             operation: "pulls/update-review-comment",
             status: status,
-            message: message
+            message: message,
         ))
     }
 
@@ -232,7 +235,7 @@ struct GitHubHostReviewCommentTests {
         try await host.createReview(
             onPullRequest: 24,
             commit: head,
-            comments: [.init(path: "a.swift", line: 1, body: text)]
+            comments: [.init(path: "a.swift", line: 1, body: text)],
         )
         let request = try #require(await transport.sent.only)
         let posted = try #require(try JSONSerialization.jsonObject(with: request.body) as? [String: Any])
@@ -305,7 +308,7 @@ extension GitHubHostReviewCommentTests {
         id: Int64,
         body: String,
         login: String? = "marosoaie",
-        line: Int? = 56
+        line: Int? = 56,
     ) throws -> [String: Any] {
         let listed = try RecordedResponse(fixture: "pulls-list-review-comments.macos-listed")
         var comment = try #require((try JSONSerialization.jsonObject(with: listed.body) as? [[String: Any]])?.only)
@@ -327,7 +330,7 @@ extension GitHubHostReviewCommentTests {
             line: comment["line"] as? Int,
             body: #require((comment["body"] as? String).flatMap(marker.body(ofMarked:))),
             author: (comment["user"] as? [String: Any])?["login"] as? String,
-            webURL: #require(comment["html_url"] as? String)
+            webURL: #require(comment["html_url"] as? String),
         )
     }
 }

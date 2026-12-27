@@ -1,5 +1,5 @@
-@testable import Steward
 import Testing
+@testable import Steward
 
 @Suite("Rules that share a name")
 struct SharedNamesTests {

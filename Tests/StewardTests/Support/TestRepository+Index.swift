@@ -17,7 +17,7 @@ extension TestRepository {
             _ path: String,
             _ contents: [UInt8],
             executable: Bool = false,
-            in repository: TestRepository
+            in repository: TestRepository,
         ) throws -> IndexEntry {
             try file(Array(path.utf8), contents, executable: executable, in: repository)
         }
@@ -27,7 +27,7 @@ extension TestRepository {
             _ path: [UInt8],
             _ contents: [UInt8],
             executable: Bool = false,
-            in repository: TestRepository
+            in repository: TestRepository,
         ) throws -> IndexEntry {
             IndexEntry(mode: executable ? "100755" : "100644", path: path, object: try repository.blob(contents))
         }
@@ -53,7 +53,7 @@ extension TestRepository {
         let output = try Subprocess.output(
             of: ["git", "-C", path, "hash-object", "-w", "--stdin"],
             environment: Self.environment,
-            input: Data(contents)
+            input: Data(contents),
         )
         return String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -66,7 +66,7 @@ extension TestRepository {
         _ = try Subprocess.output(
             of: ["git", "-C", path, "update-index", "--add", "-z", "--index-info"],
             environment: Self.environment,
-            input: Data(records)
+            input: Data(records),
         )
     }
 

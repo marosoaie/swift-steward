@@ -41,7 +41,7 @@ actor ScriptedTransport: ClientTransport {
         _ request: HTTPRequest,
         body: HTTPBody?,
         baseURL: URL,
-        operationID: String
+        operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let data = if let body {
             try await Data(collecting: body, upTo: 1 << 20)
@@ -56,10 +56,10 @@ actor ScriptedTransport: ClientTransport {
             path: components?.path ?? "",
             query: Dictionary(
                 (components?.queryItems ?? []).map { ($0.name, $0.value ?? "") },
-                uniquingKeysWith: { _, last in last }
+                uniquingKeysWith: { _, last in last },
             ),
             headers: request.headerFields,
-            body: data
+            body: data,
         ))
         guard !script.isEmpty else {
             throw ScriptExhausted(operationID: operationID)
