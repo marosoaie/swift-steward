@@ -121,15 +121,15 @@ enum ChangedLineDiagnostics {
             \(matches.offChangedLines) elsewhere in changed files, \
             \(matches.dropped) dropped for lines the head commit doesn't have
             """)
-        if source.tool != .xcodebuild {
-            matches.errorsElsewhere = []
-        }
+        if source.tool != .xcodebuild { matches.errorsElsewhere = [] }
         let submodules = context.git.changedSubmodules
-        let unmatched = submodules.isEmpty ? [] : diagnostics.filter { !matches.matchedInputs.contains($0) }
+        guard !submodules.isEmpty else { return .success(matches) }
+        let unmatched = diagnostics.filter { !matches.matchedInputs.contains($0) }
         let places = submodulePlaces(of: unmatched, in: submodules, workspace: context.run.workspace)
         matches.underSubmodules = DiagnosticPathResolver.diagnostics(
             unmatched,
             under: submodules,
+            knownFiles: Set(changed.lines.files.keys).union(lineMap.files.keys),
             repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace),
             inCheckout: { places[$0] ?? .absent },
         )

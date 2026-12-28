@@ -42,7 +42,8 @@ extension Rule {
     /// no diff shows its files' lines: of the kind its most severe
     /// diagnostic would have, as one in a file kept whole, or a message
     /// when none is under it. Diagnostics already kept for changed files
-    /// do not count toward a submodule.
+    /// do not count toward a submodule. On unchanged lines, a file path
+    /// that contains the submodule name takes precedence over that name.
     ///
     /// A diagnostic at or above `severity` is a failure, as one fails
     /// `steward filter --fail-on <severity>`; below it, a warning is a

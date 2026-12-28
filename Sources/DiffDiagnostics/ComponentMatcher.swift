@@ -55,6 +55,21 @@ package struct ComponentMatcher: Sendable {
         }
     }
 
+    private func nextNode(from start: Int, reading component: Substring) -> Int {
+        guard let number = numbers[component] else { return 0 }
+        var node = start
+        // Follow suffixes until this component extends one of them.
+        while node != 0, children[node][number] == nil {
+            node = fallbacks[node]
+        }
+        return children[node][number] ?? 0
+    }
+
+    /// The length in components of the longest path ending the input, or zero.
+    package func suffixLength(in components: [Substring]) -> Int {
+        longest[components.reduce(0) { nextNode(from: $0, reading: $1) }]
+    }
+
     /// How many of `components`, from the first, the shortest of the paths
     /// that starts them takes, or nil when none does.
     package func prefixLength(in components: [Substring]) -> Int? {
@@ -75,14 +90,7 @@ package struct ComponentMatcher: Sendable {
         var node = 0
         // Imperative: the automaton's state, a component at a time.
         for (index, component) in components.enumerated() where index < limit {
-            guard let number = numbers[component] else {
-                node = 0
-                continue
-            }
-            while node != 0, children[node][number] == nil {
-                node = fallbacks[node]
-            }
-            node = children[node][number] ?? 0
+            node = nextNode(from: node, reading: component)
             if longest[node] > 0 {
                 return (index - longest[node] + 1)..<(index + 1)
             }
@@ -97,14 +105,7 @@ package struct ComponentMatcher: Sendable {
         var ends: [Int] = []
         // Imperative: the automaton's state, a component at a time.
         for (index, component) in components.enumerated() {
-            guard let number = numbers[component] else {
-                node = 0
-                continue
-            }
-            while node != 0, children[node][number] == nil {
-                node = fallbacks[node]
-            }
-            node = children[node][number] ?? 0
+            node = nextNode(from: node, reading: component)
             if longest[node] > 0 {
                 ends.append(index)
             }

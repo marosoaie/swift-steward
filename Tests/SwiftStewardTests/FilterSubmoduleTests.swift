@@ -101,6 +101,24 @@ struct FilterSubmoduleTests {
         #expect(result.error.hasSuffix("3 diagnostics under it can't be matched\n"), "\(result.error)")
     }
 
+    @Test("an unchanged line in a more specific file does not fail the submodule check")
+    func unchangedOutsideSubmodule() throws {
+        let path = "App/Sources/vendor/A.swift"
+        let diff = """
+            diff --git a/\(path) b/\(path)
+            --- a/\(path)
+            +++ b/\(path)
+            @@ -1 +1,2 @@
+             first
+            +second
+
+            """
+        let log = "/other/checkout/\(path):1:5: warning: unchanged\n"
+        let result = try filter(isAdded: false, otherFiles: diff, log: log, exitCode: 0)
+        #expect(result.output.isEmpty)
+        #expect(result.error.contains("0 diagnostics under it"), "\(result.error)")
+    }
+
     @Test("a matched warning is not counted under a namesake submodule", arguments: [false, true])
     func matchedOutsideSubmodule(binary: Bool) throws {
         let path = "App/Sources/vendor/A.swift"

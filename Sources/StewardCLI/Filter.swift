@@ -189,6 +189,7 @@ struct Filter: ParsableCommand {
         let underSubmodules = DiagnosticPathResolver.diagnostics(
             unmatched,
             under: Set(streamed.submodulePaths),
+            knownFiles: changes.files.keys,
             repoRoots: repoRoots,
         )
         writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable, underSubmodules: underSubmodules)
@@ -210,11 +211,9 @@ struct Filter: ParsableCommand {
             }
         }
 
-        let failsUnderSubmodule = underSubmodules.values.joined().contains { diagnostic in
-            failOn.map { diagnostic.severity >= $0 } ?? false
-        }
-        let failsMatched = matched.contains { diagnostic in failOn.map { diagnostic.severity >= $0 } ?? false }
-        if failOn != nil, !unreadable.isEmpty || failsUnderSubmodule || failsMatched {
+        guard let failOn else { return }
+        let failsUnderSubmodule = underSubmodules.values.joined().contains { $0.severity >= failOn }
+        if !unreadable.isEmpty || failsUnderSubmodule || matched.contains(where: { $0.severity >= failOn }) {
             throw ExitCode(1)
         }
     }

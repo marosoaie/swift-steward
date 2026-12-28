@@ -74,6 +74,27 @@ extension DiagnosticsRuleTests {
             """])
     }
 
+    @Test("an unchanged line in a more specific file does not fail the submodule check")
+    func unchangedOutsideSubmodule() async throws {
+        let path = "App/Sources/vendor/A.swift"
+        let diff = """
+            diff --git a/\(path) b/\(path)
+            --- a/\(path)
+            +++ b/\(path)
+            @@ -1 +1,2 @@
+             first
+            +second
+
+            """
+        let log = "/other/checkout/\(path):1:5: warning: unchanged\n"
+        let reports = try Reports()
+        defer { reports.remove() }
+        let context = try Context.fixture(diff: Self.submoduleDiff(isAdded: false) + diff)
+        let report = try reports.write(log, to: "build.log")
+        let (findings, _) = try await run([.xcodebuild(report)], failingOn: .warning, in: context)
+        #expect(findings.map(\.kind) == [.message])
+    }
+
     @Test("a matched warning cannot raise the severity of a namesake submodule", arguments: [false, true])
     func matchedOutsideSubmodule(binary: Bool) async throws {
         let reports = try Reports()
