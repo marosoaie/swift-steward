@@ -12,6 +12,7 @@ struct FilterSubmoduleTests {
     private func filter(
         isAdded: Bool,
         repoRoot: String? = "/ci",
+        otherFiles: String = "",
         log: String = "/ci/Sources/vendor/s.swift:2:6: warning: in the submodule\n",
         exitCode: Int32,
     ) throws -> (output: String, error: String) {
@@ -39,7 +40,7 @@ struct FilterSubmoduleTests {
                 +Subproject commit \(commit)
 
                 """
-        try directory.write(diff, to: "pr.diff")
+        try directory.write(diff + otherFiles, to: "pr.diff")
         try directory.write(log, to: "build.log")
         let result = try CommandLineTool.outputs(
             arguments: ["filter", "build.log", "--diff", "pr.diff", "--format", "text", "--fail-on", "warning"]
@@ -98,5 +99,47 @@ struct FilterSubmoduleTests {
             exitCode: 1,
         )
         #expect(result.error.hasSuffix("3 diagnostics under it can't be matched\n"), "\(result.error)")
+    }
+
+    @Test("an unchanged line in a more specific file does not fail the submodule check")
+    func unchangedOutsideSubmodule() throws {
+        let path = "App/Sources/vendor/A.swift"
+        let diff = """
+            diff --git a/\(path) b/\(path)
+            --- a/\(path)
+            +++ b/\(path)
+            @@ -1 +1,2 @@
+             first
+            +second
+
+            """
+        let log = "/other/checkout/\(path):1:5: warning: unchanged\n"
+        let result = try filter(isAdded: false, otherFiles: diff, log: log, exitCode: 0)
+        #expect(result.output.isEmpty)
+        #expect(result.error.contains("0 diagnostics under it"), "\(result.error)")
+    }
+
+    @Test("a matched warning is not counted under a namesake submodule", arguments: [false, true])
+    func matchedOutsideSubmodule(binary: Bool) throws {
+        let path = "App/Sources/vendor/A.swift"
+        let body = binary ? "Binary files a/\(path) and b/\(path) differ" : """
+            --- a/\(path)
+            +++ b/\(path)
+            @@ -1 +1,2 @@
+             first
+            +second
+            """
+        let result = try filter(
+            isAdded: false,
+            otherFiles: "diff --git a/\(path) b/\(path)\n\(body)\n",
+            log: """
+                /other/checkout/\(path):2:5: warning: changed
+                /other/checkout/Sources/vendor/A.swift:2:5: warning: changed
+
+                """,
+            exitCode: 1,
+        )
+        #expect(result.output == "\(path):2:5: warning: changed\n")
+        #expect(result.error.contains("1 diagnostic under it can't be matched"), "\(result.error)")
     }
 }

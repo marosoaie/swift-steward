@@ -21,15 +21,18 @@ extension DiagnosticPathResolver {
     /// lexically: absolute under a root, from the top level, when it starts
     /// with one; relative, or absolute under none, as another checkout's
     /// path is, under a directory that is part of it, on component
-    /// boundaries, with something after it.
+    /// boundaries, with something after it. A more specific file suffix
+    /// takes precedence over a directory inside it, even on unchanged lines.
     package static func diagnostics(
         _ diagnostics: [Diagnostic],
         under directories: Set<String>,
+        knownFiles: some Sequence<String>,
         repoRoots: [String],
         inCheckout: ((String) -> CheckoutPlace)? = nil,
     ) -> [String: [Diagnostic]] {
-        guard !directories.isEmpty else { return [:] }
+        guard !directories.isEmpty, !diagnostics.isEmpty else { return [:] }
         let matcher = ComponentMatcher(directories)
+        let files = ComponentMatcher(knownFiles)
         let resolver = DiagnosticPathResolver(paths: [String](), repoRoots: repoRoots)
         let starting = { (path: String) -> String? in
             let components = components(of: path)
@@ -45,8 +48,11 @@ extension DiagnosticPathResolver {
         }
         let anywhere = { (path: String) -> String? in
             let components = components(of: path)
-            return matcher.firstRange(in: components, endingBefore: components.count - 1)
-                .map { components[$0].joined(separator: "/") }
+            guard
+                let range = matcher.firstRange(in: components, endingBefore: components.count - 1),
+                components.count - files.suffixLength(in: components) >= range.lowerBound
+            else { return nil }
+            return components[range].joined(separator: "/")
         }
         let directory = { (path: String) -> String? in
             // As written, so that a `..` after a link can't bring a path in.

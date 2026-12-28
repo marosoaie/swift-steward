@@ -172,11 +172,12 @@ struct Filter: ParsableCommand {
         let every = (streamed.binaryPaths + streamed.linkPaths + linked + lineBroken)
             .map { ($0, LineRangeSet([1...Int.max])) }
         let changes = ChangedLineNumbers(files: streamed.lineNumbers.files.merging(every) { _, all in all })
-        let matched = DiagnosticMatcher.match(
+        let (matched, unmatched) = DiagnosticMatcher.match(
             diagnostics,
             against: changes,
             repoRoots: repoRoots,
             tolerance: tolerance,
+            collectingUnmatched: !streamed.submodulePaths.isEmpty,
         )
         // A changed file a log can't name: its diagnostics can't be matched,
         // so say so rather than print nothing for it. A Sonar report is
@@ -186,8 +187,9 @@ struct Filter: ParsableCommand {
         // A submodule's files' lines aren't in the diff: its diagnostics
         // can't be matched, so say so, and fail on them as on kept ones.
         let underSubmodules = DiagnosticPathResolver.diagnostics(
-            diagnostics,
+            unmatched,
             under: Set(streamed.submodulePaths),
+            knownFiles: changes.files.keys,
             repoRoots: repoRoots,
         )
         writeNotes(about: streamed, lineBroken: lineBroken, unreadable: unreadable, underSubmodules: underSubmodules)
@@ -209,11 +211,9 @@ struct Filter: ParsableCommand {
             }
         }
 
-        let failsUnderSubmodule = underSubmodules.values.joined().contains { diagnostic in
-            failOn.map { diagnostic.severity >= $0 } ?? false
-        }
-        let failsMatched = matched.contains { diagnostic in failOn.map { diagnostic.severity >= $0 } ?? false }
-        if failOn != nil, !unreadable.isEmpty || failsUnderSubmodule || failsMatched {
+        guard let failOn else { return }
+        let failsUnderSubmodule = underSubmodules.values.joined().contains { $0.severity >= failOn }
+        if !unreadable.isEmpty || failsUnderSubmodule || matched.contains(where: { $0.severity >= failOn }) {
             throw ExitCode(1)
         }
     }

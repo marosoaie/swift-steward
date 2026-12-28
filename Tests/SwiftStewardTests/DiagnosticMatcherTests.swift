@@ -11,6 +11,35 @@ struct DiagnosticMatcherTests {
         "Sources/App/Bar.swift": [5],
     ])
 
+    @Test("an input matching two paths is never collected as unmatched", arguments: [false, true])
+    func unmatchedInputs(collect: Bool) {
+        let changes = ChangedLineNumbers(files: ["App/A.swift": [2], "A.swift": [2]])
+        let matched = Diagnostic(path: "/ci/App/A.swift", line: 2, severity: .warning, message: "both")
+        let unlocated = Diagnostic(path: nil, line: nil, severity: .error, message: "linker")
+        let missing = Diagnostic(path: "Lib/B.swift", line: 2, severity: .warning, message: "missing")
+        let result = DiagnosticMatcher.match(
+            [matched, unlocated, missing],
+            against: changes,
+            repoRoots: [],
+            tolerance: 0,
+            collectingUnmatched: collect,
+        )
+        #expect(result.matched.map(\.path) == ["A.swift", "App/A.swift"])
+        #expect(result.unmatched == (collect ? [unlocated, missing] : []))
+    }
+
+    @Test("a shorter file suffix does not hide a submodule warning")
+    func shorterSuffix() {
+        let diagnostic = Diagnostic(path: "/ci/Lib/A.swift", line: 1, severity: .warning, message: "in Lib")
+        let grouped = DiagnosticPathResolver.diagnostics(
+            [diagnostic],
+            under: ["Lib"],
+            knownFiles: ["A.swift"],
+            repoRoots: [],
+        )
+        #expect(grouped["Lib"] == [diagnostic])
+    }
+
     @Test("absolute log paths match repo-relative diff paths by suffix")
     func suffixMatching() {
         let diagnostics = [

@@ -436,9 +436,13 @@ let kept = DiagnosticMatcher.match(
 - A submodule the diff adds or changes puts code under its path whose
   lines no diff here shows, so its diagnostics can't be matched. Each
   such submodule is named on standard error, with how many diagnostics
-  are under it, and they fail `--fail-on` as kept ones do. The
-  diagnostics rule gives one finding for each, of the kind its most
-  severe diagnostic would have in a file kept whole, or a message when
+  are under it, and they fail `--fail-on` as kept ones do. A diagnostic
+  already kept for a changed file never counts toward a submodule, even
+  when it matched by suffix. On unchanged lines, a longer file path like
+  `Sources/Lib/A.swift` also takes precedence over a submodule named
+  `Lib` inside that path. The diagnostics rule gives one finding for each,
+  of the kind its most severe diagnostic would have in a file kept
+  whole, or a message when
   no report has one under it. The diff must show submodules as changed
   entries: make it with `git diff --ignore-submodules=none
   --submodule=short`, since a `.gitmodules` entry's `ignore`, or a
