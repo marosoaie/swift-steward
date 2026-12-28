@@ -436,7 +436,8 @@ let kept = DiagnosticMatcher.match(
 - A submodule the diff adds or changes puts code under its path whose
   lines no diff here shows, so its diagnostics can't be matched. Each
   such submodule is named on standard error, with how many diagnostics
-  are under it, and they fail `--fail-on` as kept ones do. The
+  are under it, and they fail `--fail-on` as kept ones do. A diagnostic
+  already kept for a changed file never counts toward a submodule. The
   diagnostics rule gives one finding for each, of the kind its most
   severe diagnostic would have in a file kept whole, or a message when
   no report has one under it. The diff must show submodules as changed

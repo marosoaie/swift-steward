@@ -74,6 +74,32 @@ extension DiagnosticsRuleTests {
             """])
     }
 
+    @Test("a matched warning cannot raise the severity of a namesake submodule", arguments: [false, true])
+    func matchedOutsideSubmodule(binary: Bool) async throws {
+        let reports = try Reports()
+        defer { reports.remove() }
+        let path = "App/Sources/vendor/A.swift"
+        let body = binary ? "Binary files a/\(path) and b/\(path) differ" : """
+            --- a/\(path)
+            +++ b/\(path)
+            @@ -1 +1,2 @@
+             first
+            +second
+            """
+        let diff = """
+            \(Self.submoduleDiff(isAdded: false))\
+            diff --git a/\(path) b/\(path)
+            \(body)
+
+            """
+        let context = try Context.fixture(diff: diff)
+        let log = try reports.write("/other/checkout/\(path):2:5: warning: changed\n", to: "build.log")
+        let (findings, _) = try await run([.xcodebuild(log)], failingOn: .warning, in: context)
+        #expect(findings.map(\.kind) == [.failure, .message])
+        #expect(findings.first?.location?.path == path)
+        #expect(findings.last?.text.contains("No report has a diagnostic under it.") == true)
+    }
+
     /// Whether the temporary directory's volume reads names in any case.
     static let isCaseInsensitive: Bool = {
         let name = FileManager.default.temporaryDirectory.appendingPathComponent("Case-\(UUID().uuidString)")

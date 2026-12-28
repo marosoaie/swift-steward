@@ -125,9 +125,10 @@ enum ChangedLineDiagnostics {
             matches.errorsElsewhere = []
         }
         let submodules = context.git.changedSubmodules
-        let places = submodulePlaces(of: diagnostics, in: submodules, workspace: context.run.workspace)
+        let unmatched = submodules.isEmpty ? [] : diagnostics.filter { !matches.matchedInputs.contains($0) }
+        let places = submodulePlaces(of: unmatched, in: submodules, workspace: context.run.workspace)
         matches.underSubmodules = DiagnosticPathResolver.diagnostics(
-            diagnostics,
+            unmatched,
             under: submodules,
             repoRoots: DiagnosticPathResolver.spellings(of: context.run.workspace),
             inCheckout: { places[$0] ?? .absent },
@@ -138,6 +139,8 @@ enum ChangedLineDiagnostics {
 
     /// What became of a report's diagnostics.
     struct Matches {
+        /// Originals before rewriting paths and mapping lines to the head.
+        var matchedInputs: Set<Diagnostic>
         /// The diagnostics on lines the pull request adds, at their head
         /// locations and sorted as `DiagnosticMatcher` sorts them, and
         /// those anywhere in a file whose changed lines aren't known: one

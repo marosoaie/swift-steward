@@ -172,11 +172,12 @@ struct Filter: ParsableCommand {
         let every = (streamed.binaryPaths + streamed.linkPaths + linked + lineBroken)
             .map { ($0, LineRangeSet([1...Int.max])) }
         let changes = ChangedLineNumbers(files: streamed.lineNumbers.files.merging(every) { _, all in all })
-        let matched = DiagnosticMatcher.match(
+        let (matched, unmatched) = DiagnosticMatcher.match(
             diagnostics,
             against: changes,
             repoRoots: repoRoots,
             tolerance: tolerance,
+            collectingUnmatched: !streamed.submodulePaths.isEmpty,
         )
         // A changed file a log can't name: its diagnostics can't be matched,
         // so say so rather than print nothing for it. A Sonar report is
@@ -186,7 +187,7 @@ struct Filter: ParsableCommand {
         // A submodule's files' lines aren't in the diff: its diagnostics
         // can't be matched, so say so, and fail on them as on kept ones.
         let underSubmodules = DiagnosticPathResolver.diagnostics(
-            diagnostics,
+            unmatched,
             under: Set(streamed.submodulePaths),
             repoRoots: repoRoots,
         )

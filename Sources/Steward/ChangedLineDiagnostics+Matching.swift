@@ -82,6 +82,7 @@ extension ChangedLineDiagnostics {
         let errors = diagnostics.filter { $0.severity == .error }
         let hasLocatedErrors = errors.contains { $0.path != nil }
         return Matches(
+            matchedInputs: onChangedLines,
             onChangedLines: kept.map(\.1).sorted(by: DiagnosticMatcher.isOrdered),
             offChangedLines: Set(mapped.map(\.original)).subtracting(onChangedLines).count,
             dropped: located.count { $0.1.allSatisfy { $0 == nil } },

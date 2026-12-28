@@ -34,23 +34,36 @@ public enum DiagnosticMatcher {
         repoRoot: String? = nil,
         tolerance: Int = 0,
     ) -> [MatchedDiagnostic] {
-        match(diagnostics, against: changes, repoRoots: repoRoot.map { [$0] } ?? [], tolerance: tolerance)
+        match(
+            diagnostics,
+            against: changes,
+            repoRoots: repoRoot.map { [$0] } ?? [],
+            tolerance: tolerance,
+            collectingUnmatched: false,
+        ).matched
     }
 
     /// `match(_:against:repoRoot:tolerance:)` with each of `repoRoots`, the
     /// checkout's directory as logs may spell it, tried as the prefix.
+    /// Collect unmatched originals only when a caller needs to check them
+    /// against submodules. A match may have rewritten the path.
     package static func match(
         _ diagnostics: [Diagnostic],
         against changes: ChangedLineNumbers,
         repoRoots: [String],
-        tolerance: Int = 0,
-    ) -> [MatchedDiagnostic] {
+        tolerance: Int,
+        collectingUnmatched: Bool,
+    ) -> (matched: [MatchedDiagnostic], unmatched: [Diagnostic]) {
         var resolver = DiagnosticPathResolver(paths: changes.files.keys, repoRoots: repoRoots)
-        return diagnostics.flatMap { diagnostic -> [MatchedDiagnostic] in
-            guard let logPath = diagnostic.path, let line = diagnostic.line else { return [] }
-            return resolver.resolve(logPath)
-                .filter { changes.contains(line: line, in: $0, tolerance: tolerance) }
-                .map { path in
+        var matched: [MatchedDiagnostic] = []
+        var unmatched: [Diagnostic] = []
+        // The resolver caches paths across inputs. One input can match several
+        // files, so only classify it after checking every candidate.
+        for diagnostic in diagnostics {
+            let previousCount = matched.count
+            if let logPath = diagnostic.path, let line = diagnostic.line {
+                let paths = resolver.resolve(logPath).filter { changes.contains(line: line, in: $0, tolerance: tolerance) }
+                matched.append(contentsOf: paths.map { path in
                     MatchedDiagnostic(
                         path: path,
                         line: line,
@@ -59,9 +72,14 @@ public enum DiagnosticMatcher {
                         message: diagnostic.message,
                         rule: diagnostic.rule,
                     )
-                }
+                })
+            }
+            if collectingUnmatched, matched.count == previousCount {
+                unmatched.append(diagnostic)
+            }
         }
-        .sorted(by: isOrdered)
+        matched.sort(by: isOrdered)
+        return (matched, unmatched)
     }
 
     /// Whether `first` comes before `second` in a match's order: by path,
