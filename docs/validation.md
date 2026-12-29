@@ -17,8 +17,6 @@ Run `steward --version` and check the version against the intended release.
 
 <a id="the-maintainers-private-app"></a>
 
-A job that never gets a runner provides no validation evidence.
-
 ## How each run was checked
 
 - Compare the log, job summary and pull request against the changed
@@ -39,8 +37,9 @@ A job that never gets a runner provides no validation evidence.
 ## NetNewsWire
 
 In 38 runs on 16 app changes, the comparison found 406 findings on the
-expected lines. A passing changed-line check alone cannot establish
-that the app built successfully. Keep the build step's own exit status.
+expected lines. Steward now [reports errors off changed lines](#b4-a-broken-build-whose-errors-arent-on-changed-lines).
+Keep the build step's exit status too. A failed build can leave no
+parseable error in the log.
 
 ## CocoaLumberjack: a cold read
 
@@ -61,7 +60,7 @@ See [report handling](danger.md#4-the-report-s4).
 ### B2: annotations without a column
 
 Steward findings have a path and optional line when located. They carry
-no column. The CLI's `steward filter --format github` can include a
+no column. The [CLI](../Sources/StewardCLI/Filter.swift) command `steward filter --format github` can include a
 column from the log.
 
 ### B3: report formats other than SonarQube's API

@@ -24,11 +24,11 @@ replaced.
 | S2 | Context | **Paths, the dry-run placeholder, `Run`'s fields, and the activity types decided 2026-10-26.** One immutable `Context`: `pullRequest` from the event payload (no API call), `git` from the local checkout through the full model, eagerly; `String` paths in the file lists, bytes in `diff`; a placeholder pull request in a local dry run without `--pull-request`; `Run` carries the line map and the API and server URLs; `ready_for_review` joins the accepted activity types | Lazy git data; reading the PR through the API; a `github` namespace; `[DiffPath]` lists |
 | S3 | Line numbers | **Decided 2026-10-26; the built-in rule's paths and severities 2026-10-27.** Head coordinates everywhere: `context.git` is `base...head`, and build-log lines are mapped from the built tree (the merge commit by default, or the head when only the head is checked out) to the head before matching; Steward leaves `safe.directory` to the workflow. The built-in rule resolves a path the checkout has exactly before trying suffixes, and fails on diagnostics at or above a severity, errors by default | Merge coordinates throughout; build the head instead; two diffs |
 | S4 | Report | A versioned `Codable` report carries findings with fixed snake-case keys. The generator is `Steward <version>`, using the CLI version. Runs evaluate, render and post in one process, skipping posting for forks. | Pre-rendered Markdown in the artifact or `pull_request_target` |
-| S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27; a run's id 2026-12-09.** The 3.5 marker on the first line, keyed by a run's `--id` when it has one, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Lists instead of tables; deleting or always posting when clean |
+| S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27; a run's id 2026-12-09.** The marker on the first line, keyed by a run's `--id` when it has one, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Lists instead of tables; deleting or always posting when clean |
 | S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line, unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
 | S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access, and opt-in review comments | Source compatibility |
 | S8 | Packaging and the Action | A separate Dangerfile package uses `Steward` and `StewardTesting`. Steward re-exports `GitDiffKit` and `PullRequestHosting`. CI tests the template against the checkout. The Action ships separately. | Bundling `action.yml` with the package |
-| 5.4 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
+| S9 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
 
 ## Context and constraints
 
@@ -597,7 +597,7 @@ one. For a few paths, ask `changedLineNumbers(in:)`; for each file in turn,
 read `changedLineNumbers` once, as the second example does, since asking
 `changedLineNumbers(in:)` for each is quadratic in the diff's files.
 
-Steward extends GitDiffKit's `LineRangeSet` with `overlaps(_:)`.
+Steward extends GitDiffKit's `LineRangeSet` with [`overlaps(_:)`](../Sources/Steward/LineRangeSet+Overlaps.swift).
 
 **Lines after deletions.** A deletion leaves no line at the head, so a function
 that only lost a line has no changed line, and a rule that asks whether
@@ -953,7 +953,7 @@ with write permissions must enforce all of these constraints.
 
 Never check out or execute pull request code in a privileged job,
 including jobs triggered by `workflow_run` or `pull_request_target`.
-Doing so can expose base repository secrets. A versioned report keeps
+Doing so can expose base repository secrets. See the [migration guide](migrating-from-danger-swift.md). A versioned report keeps
 data separate from execution and lets readers reject incompatible schemas.
 The cost is a public JSON contract to maintain. Keep the schema small
 and change `schema_version` when compatibility breaks.
@@ -1269,7 +1269,7 @@ danger-swift's source at that tag; the
 | `warn("…")`, `danger.warn("…")` | `[.warning("…")]` returned from a rule | Same for `fail` → `.failure`, `message` → `.message`, `markdown` → `.markdown` |
 | `warn(message:file:line:)` (and `fail`, `message`, `markdown`) | `.warning("…", at: Location(path: file, line: line))` | A link in the summary and, in CI, an annotation on its line in Files changed, but for `markdown` (section 6), or a review comment there in its place when the finding or its rule opts in and the comment is posted (section 9) |
 | `suggestion(code:file:line:)` | – | A review comment carries a finding's text, not a suggested change |
-| `danger.fails`, `.warnings`, `.messages`, `.markdowns` | – | A rule never sees other rules' findings; tests inspect what a rule returns (`StewardTesting`, 4.6) |
+| `danger.fails`, `.warnings`, `.messages`, `.markdowns` | – | A rule never sees other rules' findings; tests inspect what a rule returns (`StewardTesting`) |
 | `danger.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `context.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `[String]` in both; plus `renamedFiles` (section 2) |
 | `danger.git.commits` | `context.git.commits` | Local `git log`; `subject` and `body` instead of `message`; `sha` isn't optional |
 | `danger.utils.diff(forFile:sourceBranch:)` | `context.git.file(at:)` | A `DiffFile` from the full model, parsed once, against the pull request's merge base, instead of one `git diff` per call |
@@ -1406,7 +1406,9 @@ a breaking change to a Swift API forces a new Action major for unchanged
 inputs. SwiftPM reads a two-part tag such as `v1.1` as version 1.1.0,
 so the package must never get a moving minor tag.
 
-## 9. Review comments (step 5.4)
+<a id="9-review-comments-step-54"></a>
+
+## 9. Review comments
 
 Without review comments, the summary comment and the annotations show
 the findings, but nobody can reply to an annotation, and GitHub shows
@@ -1647,9 +1649,9 @@ answer takes precedence. Examples in this section can use earlier names.
 11. **`Run`'s extra fields (S2). Answered 2026-10-26: keep them**. `Run` carries
     `lineMap`, `apiURL`, and `serverURL` beside the three fields this
     document first sketched.
-12. **Activity types (S2). Answered 2026-10-26: add `ready_for_review`.**
-    Other supported types include `opened`, `synchronize`, `reopened`,
-    `edited` and `stacked`. Other types, including `labeled`, are refused.
+12. **Activity types (S2).** Steward accepts `opened`, `synchronize`,
+    `reopened`, `edited`, `ready_for_review` and `stacked`. All other
+    activity types are refused.
 13. **A checkout without the merge commit (S3). Answered 2026-10-26: fall
     back to `HEAD`, only when it's the head.** When the checkout lacks
     `GITHUB_SHA` and `HEAD` is the pull request's head commit, the head is
@@ -1686,7 +1688,7 @@ answer takes precedence. Examples in this section can use earlier names.
     `markdown(_:at:)` takes a location like the other three factories, as
     section 7's mapping of danger-swift's `markdown(message:file:line:)` needs.
 21. **The size budget (S5).** The sticky comment has a 65,536-byte
-    budget. The job summary has a separate 1 MiB budget.
+    budget. The [job summary](../Sources/Steward/Runner+Posting.swift) has a separate 1 MiB budget.
 22. **The summary's author (S5). Answered 2026-10-27: `--summary-author
     <login>`**. Only comments by that account count as the summary; the
     default is `github-actions[bot]`, the login is compared ignoring case,
@@ -1934,7 +1936,9 @@ answer takes precedence. Examples in this section can use earlier names.
 79. **`Report.pullRequest` (S4, R10). Answered 2026-11-08: renamed
     `pullRequestNumber`;** the JSON key stays `pull_request`.
 80. **File contents (S2, R11).** Read files at the head commit with
-    `Rule.changedFiles` to avoid mixing in the merge checkout.
+    `Rule.changedFiles` to avoid mixing in the merge checkout. For a known
+    path use [`context.contents(ofFileAt:)`](../Sources/Steward/Context+Files.swift),
+    which defaults to the head even for an unchanged file.
 81. **Test files (S8, R12).** Supply file contents to `Context.fixture`.
 82. **The footer's version (S5, R13). Answered 2026-11-08:
     `Release.version`,** as now: every documented install pins a
@@ -1987,6 +1991,7 @@ answer takes precedence. Examples in this section can use earlier names.
 93. **The pattern's dialect and malformed patterns (S1). Answered
     2026-11-13: no classes.** A malformed pattern throws where used.
     Escape a literal `[` as `\[`. A backslash escapes any character.
+    An unescaped opening bracket is reserved syntax.
     Malformed are an empty pattern, a leading `/`, an unescaped `[` and a
     trailing `\`; building the matcher added an empty, `.` or `..`
     component, which git would rewrite away, and a `**` that isn't a
@@ -2199,23 +2204,23 @@ answer takes precedence. Examples in this section can use earlier names.
      `diff.ignoreSubmodules`, `submodule.<name>.ignore` or
      `diff.submodule` setting, can leave a submodule out.
 
-109. **A fixed finding's review comment (5.4). Answered 2026-12-07:
+109. **A fixed finding's review comment (S9). Answered 2026-12-07:
      deleted, as recommended.** The next run deletes the comment of a
      finding that's gone, and of one GitHub no longer shows on a line.
      Resolving its thread instead would keep the conversation in view,
      but only GraphQL resolves threads, and Steward speaks REST alone.
      People's replies stay (section 9).
-110. **How many review comments a run posts (5.4). Answered 2026-12-07:
+110. **How many review comments a run posts (S9). Answered 2026-12-07:
      at most 25, as recommended.** The findings past them stay in the
      summary and the annotations, and the log counts them, so a pull
      request that trips a rule on every line doesn't get hundreds of
      comments and notifications.
-111. **Which findings get one (5.4). Answered 2026-12-07: a rule's
+111. **Which findings get one (S9). Answered 2026-12-07: a rule's
      findings and single findings, through an API that reads well.**
      A finding gets a comment when it or its rule asks (section 9).
      Individual findings cannot opt out of a rule's request. Markdown
      findings qualify too. A `[Rule]` overload opts in a whole group.
-112. **A review GitHub refuses for one line (5.4). Answered 2026-12-07:
+112. **A review GitHub refuses for one line (S9). Answered 2026-12-07:
      post again one review per file.** GitHub refuses a whole review
      for one comment on a line its diff doesn't show, and Steward's
      changed lines can hold such lines (question 106). After such a
@@ -2229,7 +2234,7 @@ answer takes precedence. Examples in this section can use earlier names.
      a run still posts at most 25, and findings on such lines keep their
      places in it: documented, not refilled, which would take more code
      (section 9).
-113. **A finding's annotation beside its review comment (5.4). Decided
+113. **A finding's annotation beside its review comment (S9). Decided
      2026-12-07.** A finding with a review comment also had its
      annotation on the same line in Files changed, so its message showed
      twice. A
