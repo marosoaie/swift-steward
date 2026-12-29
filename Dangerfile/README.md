@@ -15,9 +15,19 @@ From the repository's root:
 
 ```sh
 swift test --package-path Dangerfile   # the rules' tests
-swift build 2>&1 | tee build.log && swiftlint lint --quiet | tee swiftlint.log
-swift run --package-path Dangerfile    # a dry run on this branch: prints the summary, posts nothing
+(
+  directory=$(mktemp -d) || exit 1
+  trap 'rm -f "$directory/build.log" "$directory/swiftlint.log" && rmdir "$directory"' EXIT
+  set -o pipefail
+  result=0
+  swift build --build-tests 2>&1 | tee "$directory/build.log" || result=$?
+  scripts/style | tee "$directory/swiftlint.log" || result=$?
+  STEWARD_LOG_DIR="$directory" swift run --package-path Dangerfile Dangerfile --base origin/main || result=$?
+  exit "$result"
+)
 ```
 
-The diagnostics rule reads `build.log` and `swiftlint.log` at the
-repository's root, as the job writes them, and a missing one is a failure.
+The subshell returns a failure if any check fails. Steward still reports
+diagnostics on changed lines after a failed build. CI passes a fresh directory
+under `RUNNER_TEMP` to all three steps. GitHub Actions requires `STEWARD_LOG_DIR`. Without it, local runs
+read both files from the repository root. A missing log fails the rule.

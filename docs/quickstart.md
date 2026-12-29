@@ -94,42 +94,101 @@ static var reviewRules: [Rule] {
 
 **Diagnostics on changed lines.** `Rule.diagnosticsOnChangedLines(in:)`,
 built in and commented out in the template, reports the build and lint
-diagnostics that land on lines the pull request changes. It reads logs
-that earlier steps of the same job wrote, with paths relative to the
-repository's root, and a missing log is a failure. So first add the steps
-that write the logs, before the one that runs Steward, and run Steward
-even when they fail, so it reports a broken build's errors:
+diagnostics that land on lines the pull request changes. Keep both logs outside the
+checkout so a checked-in file or symbolic link cannot redirect the writes.
+Create a fresh directory for this job and pass its path to the writers and
+the Action. Run lint and Steward even when the build fails so the report
+includes the compiler errors.
 
 ```yaml
+- name: Create diagnostic directory
+  id: logs
+  shell: bash
+  run: |
+    directory=$(mktemp -d "${RUNNER_TEMP:?}/steward-logs.XXXXXX")
+    echo "directory=$directory" >> "$GITHUB_OUTPUT"
 - name: Build
+  env:
+    STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
   # Bash, for pipefail: without it a failed build passes the step, and a
   # container job's default shell, sh, has none. Colours, which Swift 6.4
   # writes even into a file, are fine: Steward reads past them.
   shell: bash
-  run: swift build 2>&1 | tee build.log
+  run: swift build 2>&1 | tee "${STEWARD_LOG_DIR:?}/build.log"
 - name: SwiftLint
-  if: ${{ !cancelled() }}
+  env:
+    STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
+  if: ${{ !cancelled() && steps.logs.outcome == 'success' }}
   # The image's entrypoint is swiftlint, so `lint` follows its name. The
   # checkout is mounted at its own path, so the report's paths are the
   # runner's. Status 2 is error-level violations, Steward's to judge; any
   # other failure means SwiftLint didn't run, and fails the step.
   run: >-
     docker run --rm -v "$PWD:$PWD" -w "$PWD" ghcr.io/realm/swiftlint:0.65.1
-    lint --quiet > swiftlint.log || [ $? -eq 2 ]
+    lint --quiet > "${STEWARD_LOG_DIR:?}/swiftlint.log" || [ $? -eq 2 ]
 - uses: marosoaie/steward-action@v0.3.0
-  if: ${{ !cancelled() }}
+  env:
+    STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
+  if: ${{ !cancelled() && steps.logs.outcome == 'success' }}
 ```
 
 Without the Action, the step that runs `swift run --package-path
-Dangerfile` takes the same `if:`. A lint step mustn't fail on
+Dangerfile` takes the same `env:` and `if:`. A lint step mustn't fail on
 violations, since Steward decides which fail, and only on changed lines;
 it must fail when the linter can't run, or Steward would read an empty
 report as a clean one. The SwiftLint step needs Docker, which an Ubuntu
 runner has, but a `container:` job and a macOS runner don't. On macOS,
 run `brew install swiftlint`, then
-`swiftlint lint --quiet > swiftlint.log || [ $? -eq 2 ]`.
+`swiftlint lint --quiet > "${STEWARD_LOG_DIR:?}/swiftlint.log" || [ $? -eq 2 ]`.
 
-Then uncomment the rule, with one source per log: `.xcodebuild` reads the
+In `Dangerfile/Sources/Dangerfile/Checks.swift`, look for `// diagnostics`
+inside `rules`. If present, uncomment it. **Templates from v0.6.1 and earlier**
+instead have a commented call to `Rule.diagnosticsOnChangedLines` with
+checkout-relative paths. Replace that commented call and its instructions
+with the single line `diagnostics`. Then add these members inside `Checks`,
+outside `rules` (the template already imports Foundation).
+
+```swift
+static let diagnostics: Rule = diagnosticsRule(environment: ProcessInfo.processInfo.environment)
+
+/// Local runs may omit the directory. Actions must supply it.
+static func diagnosticsRule(environment: [String: String]) -> Rule {
+    let directory = environment["STEWARD_LOG_DIR"]
+    let local = environment["GITHUB_ACTIONS"] != "true"
+    guard directory?.hasPrefix("/") ?? local else {
+        return Rule("Diagnostic log directory") { _ in
+            [.failure("Set STEWARD_LOG_DIR to an absolute directory. Only local runs may omit it.")]
+        }
+    }
+    // Local runs without an override resolve both logs from the checkout.
+    let prefix = directory.map { "\($0)/" } ?? ""
+    return Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
+}
+```
+
+The Action passes the environment through. GitHub Actions runs fail if
+`STEWARD_LOG_DIR` is missing or relative. Without it a local run reads both
+files from the checkout root. To use a separate directory locally, pass its
+absolute path to the command. A missing file fails the rule, even when a
+file of the same name exists in the checkout.
+
+The two whole-run tests in `ChecksTests.swift` have no log files. To keep
+testing the original three rules independently of the runner environment,
+add this nested type inside `ChecksTests` and replace both `Checks.run`
+calls with `FixtureChecks.run`. Test the diagnostic rule separately with
+fixture logs and `Checks.diagnosticsRule(environment:)`.
+
+```swift
+private struct FixtureChecks: Dangerfile {
+    static var rules: [Rule] {
+        Checks.description
+        Checks.changelog
+        Checks.conflictMarkers
+    }
+}
+```
+
+Use one source per log. `.xcodebuild` reads the
 output of `xcodebuild`, `swift build`, or `swiftc`; `.swiftLint` the
 output of `swiftlint lint`; `.swiftFormat` that of `swiftformat --lint`;
 and `.sonar` a SonarQube issues report. A diagnostic at or above
@@ -152,8 +211,7 @@ comment, such as one past the 25 a run posts, keeps its annotation.
 static var rules: [Rule] {
     conflictMarkers.postingReviewComments()
     Rule.group(whenChangesMatch: "Sources/**") {
-        Rule.diagnosticsOnChangedLines(in: [.xcodebuild("build.log")])
-        Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])
+        diagnostics
     }
     .postingReviewComments()
 }

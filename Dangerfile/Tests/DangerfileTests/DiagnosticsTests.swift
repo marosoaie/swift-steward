@@ -24,7 +24,7 @@ struct DiagnosticsTests {
         let workspace = try ReportWorkspace(logs: ["build.log": Self.buildLog, "swiftlint.log": Self.swiftLintLog])
         defer { workspace.remove() }
         let context = try Context.fixture(diff: SampleDiff.source, workspace: workspace.path)
-        let findings = try await Checks.diagnostics.evaluate(context)
+        let findings = try await Checks.diagnosticsRule(environment: [:]).evaluate(context)
         let location = Location(path: "Sources/Steward/Rule.swift", line: 2)
         #expect(findings.map(\.kind) == [.failure, .failure])
         #expect(findings.map(\.location) == [location, location])
@@ -35,7 +35,7 @@ struct DiagnosticsTests {
         let workspace = try ReportWorkspace(logs: ["build.log": "Build complete!\n", "swiftlint.log": ""])
         defer { workspace.remove() }
         let context = try Context.fixture(diff: SampleDiff.source, workspace: workspace.path)
-        #expect(try await Checks.diagnostics.evaluate(context).isEmpty)
+        #expect(try await Checks.diagnosticsRule(environment: [:]).evaluate(context).isEmpty)
     }
 
     @Test("a missing log is a failure, so a job that stops writing one can't pass unnoticed")
@@ -43,7 +43,7 @@ struct DiagnosticsTests {
         let workspace = try ReportWorkspace(logs: ["build.log": "Build complete!\n"])
         defer { workspace.remove() }
         let context = try Context.fixture(diff: SampleDiff.source, workspace: workspace.path)
-        let findings = try await Checks.diagnostics.evaluate(context)
+        let findings = try await Checks.diagnosticsRule(environment: [:]).evaluate(context)
         #expect(findings.map(\.kind) == [.failure])
         #expect(findings.first?.text.contains("`swiftlint.log`") == true)
     }

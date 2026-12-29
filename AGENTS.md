@@ -135,8 +135,10 @@ or an explicit `reduce(into:)` accumulator. Preserve order and streaming.
 Use a documented loop for stateful processing instead of disguising it
 with `forEach`. Review this manually because lint cannot prove purity.
 
-Before publishing, create fresh build.log and swiftlint.log from the build
-and SwiftLint, then run `swift run --package-path Dangerfile Dangerfile --base origin/main`
+CI writes both logs in a fresh directory under `RUNNER_TEMP`. For a local
+run, write fresh `build.log` and `swiftlint.log` in the checkout root or
+set `STEWARD_LOG_DIR` to an absolute directory and write both files there.
+Before publishing, run `swift run --package-path Dangerfile Dangerfile --base origin/main`
 on the committed head. Inspect warnings even when the command succeeds.
 
 Real-world test fixtures resolve from

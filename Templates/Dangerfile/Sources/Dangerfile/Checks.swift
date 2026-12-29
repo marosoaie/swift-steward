@@ -14,11 +14,25 @@ struct Checks: Dangerfile {
         description
         changelog
         conflictMarkers
-        // Build and lint diagnostics on the lines the pull request changes,
-        // read from logs an earlier step wrote, relative to the repository's
-        // root. A missing log is a failure, so add the steps that write them
-        // to the workflow first, then uncomment:
-        // Rule.diagnosticsOnChangedLines(in: [.xcodebuild("build.log"), .swiftLint("swiftlint.log")])
+        // Enable after adding both log-producing steps from the quickstart.
+        // diagnostics
+    }
+
+    /// Missing logs fail the rule. In CI the workflow supplies a fresh directory.
+    static let diagnostics: Rule = diagnosticsRule(environment: ProcessInfo.processInfo.environment)
+
+    /// Local runs may omit the directory. Actions must supply it.
+    static func diagnosticsRule(environment: [String: String]) -> Rule {
+        let directory = environment["STEWARD_LOG_DIR"]
+        let local = environment["GITHUB_ACTIONS"] != "true"
+        guard directory?.hasPrefix("/") ?? local else {
+            return Rule("Diagnostic log directory") { _ in
+                [.failure("Set STEWARD_LOG_DIR to an absolute directory. Only local runs may omit it.")]
+            }
+        }
+        // Local runs without an override resolve both logs from the checkout.
+        let prefix = directory.map { "\($0)/" } ?? ""
+        return Rule.diagnosticsOnChangedLines(in: [.xcodebuild("\(prefix)build.log"), .swiftLint("\(prefix)swiftlint.log")])
     }
 
     /// A pull request that's ready for review says what it changes and why.
