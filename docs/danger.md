@@ -7,32 +7,10 @@ GitDiffKit's `ChangedLines` is `ChangedLineNumbers` from GitDiffKit
 This document uses the current names, so a search finds them; the
 answered questions keep the names they were answered under.
 
-**Status: reviewed (plan step 4.1).** Step 4.2 built the context,
-step 4.3 the DSL, the runner, and the dry run, step 4.4 the sticky
-comment, step 4.5 the built-in diagnostics rule, step 4.6 the
-`Steward` and `StewardTesting` products, and step 4.7 the template
-package and the [quickstart](quickstart.md); steps 4.8–4.10 build on
-what this document settles. Each section ends with
-a recommendation and the alternatives weighed. The maintainer answered
-all ten [questions](#answered-questions) on 2026-10-26, each as
-recommended (7 with a documentation requirement added), the four
-step 4.2 raised in swift-steward#27 the same day, each as recommended,
-the seven step 4.3 raised in swift-steward#28, also that day and as
-recommended, the four step 4.4 raised in swift-steward#29 on
-2026-10-27, as recommended too, the ten step 4.5 raised in
-swift-steward#30 the same day, as recommended (six as built, four
-changed), the nine step 4.6 raised in swift-steward#31 the same
-day, as recommended and as built, the seven step 4.7 raised in
-swift-steward#32 that day too, also as recommended and as built, the
-nine step 4.9 raised in swift-steward#36 on 2026-10-28, as recommended
-and as built, the two step 4.10 raised in swift-steward#37 the same
-day, as recommended, the five step 5.0 raised in swift-steward#38
-that day too, as recommended and as built, and the fifteen of step
-5.1's API review on 2026-11-08, as recommended. The sections reflect
-the answers. Step 5.4 added review comments (section 9), deciding
-questions 109–112 as the maintainer answered them on 2026-12-07.
-Claims about danger-swift, GitHub, and SwiftPM were checked against
-their sources or by experiment; [Checks](#checks) lists how.
+Start with the [quickstart](quickstart.md) to install Steward.
+This design record explains the alternatives behind the public API.
+See [Answered questions](#answered-questions) for individual decisions
+and [Checks](#checks) for the experiments behind them.
 
 "v1" below, written before the version reset (question 69), means the
 first release's scope, or the Action's `v1` tag, which `v0.1.0`
@@ -45,16 +23,16 @@ replaced (question 83).
 | S1 | Rule shape | **Decided 2026-10-26; groups 2026-11-13.** `Rule`: a name plus a pure `@Sendable (Context) async throws -> [Finding]`; rules composed with a result builder; a thrown error becomes a failure of that rule; a group runs its rules only where a changed path or a condition holds, and logs the ones it skips | An `inout` report; a `Rule` protocol; danger-swift's global `danger` and free `warn()` |
 | S2 | Context | **Paths, the dry-run placeholder, `Run`'s fields, and the activity types decided 2026-10-26.** One immutable `Context`: `pullRequest` from the event payload (no API call), `git` from the local checkout through the full model, eagerly; `String` paths in the file lists, bytes in `diff`; a placeholder pull request in a local dry run without `--pull-request`; `Run` carries the line map and the API and server URLs; `ready_for_review` joins the accepted activity types | Lazy git data; reading the PR through the API; a `github` namespace; `[DiffPath]` lists |
 | S3 | Line numbers | **Decided 2026-10-26; the built-in rule's paths and severities 2026-10-27.** Head coordinates everywhere: `context.git` is `base...head`, and build-log lines are mapped from the built tree (the merge commit by default, or the head when only the head is checked out) to the head before matching; Steward leaves `safe.directory` to the workflow. The built-in rule resolves a path the checkout has exactly before trying suffixes, and fails on diagnostics at or above a severity, errors by default | Merge coordinates throughout; build the head instead; two diffs |
-| S4 | Report | **Generator decided 2026-10-26:** `Steward <version>`, the version the CLI prints. A `Codable` `Report` of findings (not rendered text), versioned, with fixed snake-case keys; v1 runs evaluate → report → post in one process; a later fork flow posts from `workflow_run` and takes the target from its trusted payload | Pre-rendered Markdown in the artifact; `pull_request_target` |
+| S4 | Report | A versioned `Codable` report carries findings with fixed snake-case keys. The generator is `Steward <version>`, using the CLI version. Runs evaluate, render and post in one process, skipping posting for forks. | Pre-rendered Markdown in the artifact or `pull_request_target` |
 | S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27; a run's id 2026-12-09.** The 3.5 marker on the first line, keyed by a run's `--id` when it has one, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Lists instead of tables; deleting or always posting when clean |
 | S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line (5.0), unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
-| S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access in v1, and review comments opt-in since 5.4 | Source compatibility (ruled out by the plan) |
-| S8 | Packaging and the Action | `Steward` and `StewardTesting` products; the user's `Dangerfile/` is an ordinary package beside theirs; **decided 2026-10-26:** the Action in a separate `steward-action` repository (decision 3), both products in 4.6, and `Steward` re-exports `GitDiffKit` and `PullRequestHosting`; **`StewardTesting` decided 2026-10-27:** an actor for the fake host, a typed error for a damaged fixture diff, fixed fixture values, and `package` hooks into the runner; **the template decided 2026-10-27:** `Templates/Dangerfile`, copied with one `curl \| tar` line, on `branch: "main"` until a release ships `Steward`, and built and tested in CI against the pull request's own code; **the dogfood decided 2026-10-28:** this repository's `Dangerfile/` depends on its own checkout and git-diff-parser's on `main`, pinned, each run by the Action in the job that builds and lints, failing on warnings on changed lines; **since 0.1.0 (2026-11-03):** the template and git-diff-parser's Dangerfile on 0.1.x | `action.yml` at swift-steward's root with a moving `v1` tag |
+| S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access, and opt-in review comments | Source compatibility |
+| S8 | Packaging and the Action | A separate Dangerfile package uses `Steward` and `StewardTesting`. Steward re-exports `GitDiffKit` and `PullRequestHosting`. CI tests the template against the checkout. The Action ships separately. | Bundling `action.yml` with the package |
 | 5.4 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
 
 ## Context and constraints
 
-The plan's decisions (2026-10-22) fix the frame:
+The design has these constraints.
 
 - **Rules live in the user's repository**, in a SwiftPM package
   (`Dangerfile/`) whose executable depends on the `Steward` library and
@@ -78,8 +56,7 @@ What already exists and this design builds on:
   (change kind, `DiffPath` byte paths, modes, binary flag), hunks, and
   `DiffLine`s with old and new line numbers; a `damage` event reports
   local recoveries (`.info`) and abandoned files (`.error`), which tools
-  log. It lands in library 0.2.0, which raises swift-steward's macOS
-  floor to 26 (step 2.9).
+  log. On macOS, Steward requires version 26.
 - **The host seam** (step 3.5, [`docs/github-api.md`](github-api.md#the-host-seam)):
   `PullRequestHost` reads a `PullRequest` and finds, creates, updates,
   and deletes the summary comment, which `GitHubHost` recognizes by its
@@ -102,8 +79,7 @@ can't use it).
 
 ## 1. The shape of a rule (S1)
 
-A Dangerfile is a list of checks over one pull request. The plan names
-two shapes; three more come up in practice:
+A Dangerfile is a list of checks over one pull request. Five common shapes follow.
 
 | Shape | A rule is | Reports by |
 |---|---|---|
@@ -141,7 +117,7 @@ public struct Rule: Sendable {
     public var evaluate: @Sendable (Context) async throws -> [Finding]
 
     public init(_ name: String, evaluate: @escaping @Sendable (Context) async throws -> [Finding])
-    // Step C5 of the steward-lang-swift plan: a check that also writes to the run's log.
+    // A check that also writes to the run's log.
     public init(_ name: String, check: @escaping @Sendable (Context, Log) async throws -> [Finding])
 }
 
@@ -218,8 +194,7 @@ The details:
 - **Order and concurrency.** Rules run one after another in declaration
   order, and findings keep that order. Rules that run tools
   (`swiftlint`, `xcodebuild`) then don't compete for the runner's cores,
-  and logs read top to bottom. Because rules and the context are
-  `Sendable`, running them in a task group later wouldn't change the API.
+  and logs read top to bottom.
 - **Async and throwing**, because real rules read logs, run processes,
   and parse files. A pure rule just doesn't use either.
 - **No exit codes or I/O in rules.** The runner owns the exit status,
@@ -230,9 +205,7 @@ The details:
 *Trade-off:* a rule with several independent checks either returns an
 array it builds up (`var findings: [Finding] = []`) or becomes several
 rules. The second is usually better anyway: each finding names its rule
-in the report. The maintainer chose this shape and this error and order
-behavior on 2026-10-26 (questions 1 and 2). **Decided 2026-10-26
-(question 20):** `markdown(_:at:)` takes a location like the other three
+in the report. See questions 1, 2 and 20. The method `markdown(_:at:)` takes a location like the other three
 factories, since section 7 maps danger-swift's `markdown(message:file:line:)`
 to it.
 
@@ -289,7 +262,7 @@ static func isReadyForReview(_ context: Context) -> Bool {
   directories, and a pattern without wildcards matches that file or
   everything under that directory. It matches exactly what `git ls-files
   ':(glob)<pattern>'` lists, which the tests check against git. Classes
-  (`[...]`) aren't supported yet: a literal `[` is `\[`, and `\` escapes
+  (`[...]`) aren't supported: a literal `[` is `\[`, and `\` escapes
   any character. Malformed, and so a failure where used: an empty
   pattern, a leading `/`, an empty, `.` or `..` component, an unescaped
   `[`, a trailing `\`, and a `**` that isn't a whole component. Matching
@@ -307,8 +280,7 @@ The condition is named because SwiftLint's
 closure before the trailing group (question 95). An inline condition
 works the same.
 
-**Rules over changed files (step C4 of the steward-lang-swift plan,
-2026-11-18).** A rule that checks each changed file's contents, such as
+**Rules over changed files.** A rule that checks each changed file's contents, such as
 a licence header or a file that must parse, is one call:
 
 ```swift
@@ -354,15 +326,12 @@ Rule.changedFiles("JSON", in: "**/*.json") { file in
 - **A log of its own.** A check that takes `{ file, log in }` also
   writes to the run's log, as `Rule(_:check:)`'s does: what it didn't
   check in a file, and why. The closure's parameters pick the overload,
-  so `{ file in }` and `{ $0 }` work as before. It came on top of C7,
-  from Fable's review of C5, so that S4's `Rule.swiftSource` can write
-  "skipped, it doesn't parse" (2026-11-18).
+  so `{ file in }` and `{ $0 }` work as before. For example, `Rule.swiftSource` can log why it skipped a file.
 
 The repository's own `Dangerfile/` checks that its JSON files parse
 this way.
 
-**Skips as findings (step C8 of the steward-lang-swift plan,
-2026-11-18).** A file `Rule.changedFiles` doesn't check was a line in
+**Skips as findings.** A file `Rule.changedFiles` doesn't check was a line in
 the log alone, which a reviewer reading the comment never sees: a
 licence rule that skipped a 2 MiB file passed it without a word. Each
 skip is now a finding too, of the kind the rule asks for after
@@ -397,8 +366,7 @@ Rule.changedFiles("Licence header", in: "Sources/**", limit: 64 << 10, reporting
 - **In diff order.** Skips and the check's findings come in the order
   of the diff's files, as the files are checked.
 
-**A check's own skips (step C10 of the steward-lang-swift plan,
-2026-11-18).** S4's `Rule.swiftSource` skips files of its own, those
+**A check's own skips.** S4's `Rule.swiftSource` skips files of its own, those
 with syntax errors, and would otherwise copy C8's sentence, and the two
 would drift. `Finding.skipped` gives that sentence, at the file, of the
 kind asked for, a warning by default; `Rule.changedFiles` builds its own
@@ -425,10 +393,10 @@ Rule.changedFiles("Licence header", in: "Sources/**/*.swift") { file, log in
 - **No log line.** A factory with a side effect would surprise; a check
   that logs its skips, as the rule does, writes the line itself.
 
-**A rule's log (step C5 of the steward-lang-swift plan, 2026-11-18).**
+**A rule's log.**
 A rule says what it read and what it skipped in the run's log, which
 the summary has no room for, through a second initializer whose check
-gets the log beside the context (the plan's D9, option A):
+gets the log beside the context:
 
 ```swift
 Rule("Snapshots") { context, log in
@@ -550,11 +518,9 @@ Where each part comes from (step 4.2):
   includes `pull_request_target`, which runs in the context of the
   default branch, so its checkout isn't the pull request at all.
   **Decided 2026-10-26 (question 12):** `ready_for_review` joins the
-  list; `labeled` and the other activity types stay refused until
-  someone needs them. **Decided 2026-12-22:** `stacked`, which GitHub
+  list. Other events such as `labeled` are refused. `stacked`, which GitHub
   sends when a pull request joins a stack, joins the list and runs as
-  `synchronize` does ("Yes, accept stacked"), after a pull request that
-  joined one failed its Steward step with the refusal.
+  `synchronize` does.
 - **`git`** from the local checkout: `git diff` from the merge base to
   the head commit, parsed by the library's full-model entry point (64 MiB
   line cap), and `git log` over the same range. Both run once, eagerly;
@@ -631,12 +597,9 @@ one. For a few paths, ask `changedLineNumbers(in:)`; for each file in turn,
 read `changedLineNumbers` once, as the second example does, since asking
 `changedLineNumbers(in:)` for each is quadratic in the diff's files.
 
-`overlaps(_:)` extends GitDiffKit's type from `Steward`; were GitDiffKit
-to gain the method, `Steward`'s would go in the same release. **Added
-in step C3 (2026-11-18)** of the steward-lang-swift plan.
+Steward extends GitDiffKit's `LineRangeSet` with `overlaps(_:)`.
 
-**Lines after deletions (step C9 of the steward-lang-swift plan,
-2026-11-18).** A deletion leaves no line at the head, so a function
+**Lines after deletions.** A deletion leaves no line at the head, so a function
 that only lost a line has no changed line, and a rule that asks whether
 a declaration changed would pass it by. `lineNumbersAfterDeletions` gives,
 for each run of deleted lines, the head line that now stands where the
@@ -717,12 +680,10 @@ Alternatives weighed:
   is simpler, and the diff is needed by the built-in rule anyway.
 - **Reading pull request data through the API** every run: fresher labels,
   but one more request, one more failure mode, and a token for reading.
-  A rule that needs live data can wait for a later version that exposes
-  the host to rules; v1 doesn't.
+  Rules have no live host client in their context.
 - **A `danger.github` namespace** mirroring danger-swift (`context.github
   .pullRequest`): GitHub is the only host in v1 but sits behind the seam,
   and `PullRequest` is host-neutral, so the context says `pullRequest`.
-  Host-specific extras, if they come, go in a `github` property then.
 - **Reading the working tree's files**: the checkout in a `pull_request`
   run is the merge commit, not the head (section 3), so a rule that reads
   `Package.swift` from disk sees the merged file. v1 left file reading
@@ -817,8 +778,7 @@ at the edge:
   `builtAt:`: a struct with static factories, so kinds and options can
   be added without breaking a `switch` (decided 2026-10-27, question
   26). `.swiftLint` reads the default `xcode` reporter, as
-  `steward filter --tool swiftlint` does; a parser for SwiftLint's JSON
-  reporter is a later addition (question 27). A relative path starts
+  `steward filter --tool swiftlint` does. JSON output is unsupported. A relative path starts
   from the workspace (question 28). Log paths resolve against the pull
   request's paths and the built paths the map knows. A path naming a
   file in the checkout, its symbolic links followed and each `..` taken
@@ -852,8 +812,7 @@ at the edge:
   A diff that may be missing changed lines, where the diff parser found
   a hunk cut short or left out a file, is one failure too, since a
   diagnostic on a lost line would match nothing.
-- **Line maps through the reader (step C7 of the steward-lang-swift
-  plan, 2026-11-18, its D10 option B).** The rule resolves a `builtAt:`
+- **Line maps through the reader.** The rule resolves a `builtAt:`
   commit and reads its line map through `context.localRepository`, not
   by running git in `run.workspace`, so no rule runs git itself, and a
   fixture context tests the configuration:
@@ -935,8 +894,7 @@ Evaluating rules and posting their results are separate stages joined by
 one value:
 
 ```swift
-/// What one run of a Dangerfile found, ready to render or to hand to a
-/// later, privileged job.
+/// The findings from one run of a Dangerfile.
 public struct Report: Sendable, Hashable, Codable {
     public var schemaVersion: Int     // 1; bumped on any breaking change
     public var repository: String     // owner/name of the base repository
@@ -965,25 +923,14 @@ matches the GitHub payloads the same workflows read. The encoder sorts
 keys, so one report always encodes to the same bytes. Decoding fails on
 an unknown `kind` or a newer `schema_version` rather than guessing.
 
-In v1 the stages run in one process: rules → `Report` → summary text →
-`PullRequestHost`, and `--report <path>` also writes the report to a
-file. The point of the seam is the fork flow in the backlog. A fork's
-`pull_request` run gets a read-only token, so it can't post. The standard
-answer is a second workflow on `workflow_run`, which runs from the
-default branch with a write token after the first one completes, and can
-download its artifacts:
+Steward evaluates rules, builds a `Report`, renders the summary and
+posts through `PullRequestHost` in one process. `--report <path>`
+also writes JSON. Fork pull requests run the rules and skip posting
+with a notice. Their exit status still reflects the findings.
 
-1. The unprivileged `pull_request` job evaluates the rules, writes
-   `report.json`, uploads it as an artifact, and exits with the findings'
-   status. It needs no token and posts nothing.
-2. The privileged `workflow_run` job downloads the artifact, renders the
-   summary, and posts it. It never checks out or runs the pull request's
-   code (actions/checkout v7 refuses to check out fork code under
-   `workflow_run` by default anyway).
-
-GitHub's documentation says to treat such artifacts as untrusted, and the
-report is exactly that: a fork's author controls every byte. So the
-design commits to these rules now, while the format is new:
+Steward does not provide a privileged `workflow_run` poster. Treat a
+report from a pull request as untrusted input. Any separate integration
+with write permissions must enforce all of these constraints.
 
 - **The report is data, not presentation.** It carries findings, not
   rendered Markdown, so the privileged side owns the format, the marker,
@@ -1003,16 +950,9 @@ design commits to these rules now, while the format is new:
   number of findings and on each text before rendering, and the summary's
   own size limit (section 5).
 
-`pull_request_target` was the other way to get a write token for forks.
-It runs with secrets in the base repository's context, GitHub warns
-against running the pull request's code in it, and GitHub has announced a
-default policy that blocks it in public repositories (evaluation now,
-enforcement from 2026-12-02), so it isn't a path to build on.
-
-*Trade-off:* a versioned, public JSON format is one more contract to keep
-stable. It stays small (six fields and a finding), and `schema_version`
-lets the two sides of a fork flow refuse each other clearly when they
-drift.
+Never execute pull request code in a privileged `pull_request_target`
+job. It can expose base repository secrets. A versioned report keeps
+data separate from execution and lets readers reject incompatible schemas.
 
 ## 5. The summary comment (S5)
 
@@ -1138,8 +1078,7 @@ the log, and in the report when the run writes one with `--report`, as
 the Action does, uploading it as an artifact. So the comment's note
 points at the job summary when everything fit there, else at the report
 artifact when there is one, else at the log, and the job summary's
-note at the artifact or the log. **Decided 2026-10-26 (question 21):**
-the budget came with the sticky comment in step 4.4.
+note at the artifact or the log.
 
 ### When there's nothing to report
 
@@ -1325,7 +1264,7 @@ danger-swift's source at that tag; the
 | `let danger = Danger()` | `@main struct Checks: Dangerfile`, and each rule's `context` | No global; the runner builds the context once |
 | `warn("…")`, `danger.warn("…")` | `[.warning("…")]` returned from a rule | Same for `fail` → `.failure`, `message` → `.message`, `markdown` → `.markdown` |
 | `warn(message:file:line:)` (and `fail`, `message`, `markdown`) | `.warning("…", at: Location(path: file, line: line))` | A link in the summary and, in CI, an annotation on its line in Files changed, but for `markdown` (section 6), or a review comment there in its place when the finding or its rule opts in and the comment is posted (section 9) |
-| `suggestion(code:file:line:)` | – | A review comment carries a finding's text, not a suggested change (backlog) |
+| `suggestion(code:file:line:)` | – | A review comment carries a finding's text, not a suggested change |
 | `danger.fails`, `.warnings`, `.messages`, `.markdowns` | – | A rule never sees other rules' findings; tests inspect what a rule returns (`StewardTesting`, 4.6) |
 | `danger.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `context.git.modifiedFiles`, `.createdFiles`, `.deletedFiles` | `[String]` in both; plus `renamedFiles` (section 2) |
 | `danger.git.commits` | `context.git.commits` | Local `git log`; `subject` and `body` instead of `message`; `sha` isn't optional |
@@ -1342,13 +1281,13 @@ danger-swift's source at that tag; the
 | `danger.github.commits` | `context.git.commits` | From git, not the API |
 | `danger.github.reviews`, `.requestedReviewers` | – | Would need the API from rules; not in v1 |
 | `danger.github.api` (OctoKit) | – | The host isn't exposed to rules in v1 |
-| `danger.gitLab`, `.bitbucketCloud`, `.bitbucketServer` | – | GitHub only, behind the seam (backlog) |
+| `danger.gitLab`, `.bitbucketCloud`, `.bitbucketServer` | – | GitHub only, behind the seam |
 | `SwiftLint.lint(inline: true, …)` | `Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])` | Reads a report the workflow already produced instead of running SwiftLint, and keeps only changed lines (4.5); also xcodebuild, SwiftFormat, Sonar. `strict: true`, which makes every violation an error, is `failingOn: .warning` |
 | `// fileImport: Other.swift` | Another file in the `Dangerfile` target | It's an ordinary package |
 | `import X // package: <url>`, or a `DangerDeps` library product | `dependencies:` in `Dangerfile/Package.swift` | |
 | `danger-swift ci` | The composite Action (4.8), which runs `swift run` in `Dangerfile/` | |
 | `danger-swift local` | `swift run` in `Dangerfile/` outside Actions: a dry run (`--base`, `--pull-request`) | |
-| `danger-swift pr <url>` | – | Remote dry run is in the backlog |
+| `danger-swift pr <url>` | – | Dry runs use a local checkout |
 | `danger-swift edit` | Open `Dangerfile/Package.swift` in Xcode | |
 | `DANGER_GITHUB_API_TOKEN` | `GITHUB_TOKEN` | danger-js reads either |
 
@@ -1356,8 +1295,7 @@ The deliberate departures, in one place: no global `danger` and no
 global result lists; findings returned, not reported; paths in
 `Location` rather than `file:`/`line:` arguments; pull request data from
 the event, not the API; no API access from rules. They follow from the
-plan's decisions (value types, no globals, one summary comment) rather
-than from taste, and the migration guide says so.
+use of value types, no globals and one summary comment.
 
 ## 8. Packaging, rule tests, and the Action (S8)
 
@@ -1400,9 +1338,7 @@ swift-steward gains two library products:
   }
   ```
 
-**Decided 2026-10-26 (question 15):** both products arrive in step 4.6,
-together; until then, `Steward` is a target the end-to-end tests' fixture
-Dangerfile builds against.
+The package ships `Steward` and `StewardTesting` together.
 
 **Decided 2026-10-27 (questions 36–44), as built:**
 `FakePullRequestHost` is an actor (36); `StewardTesting` re-exports
@@ -1448,8 +1384,7 @@ comment on a pull request. The REST docs list `issues: write` as enough
 for issue comments too, but on a pull request it isn't: with it alone,
 creating a comment failed with 403, "Resource not accessible by
 integration", in steward-action#1's CI, while `pull-requests: write`
-alone created, updated, and deleted one (see [Checks](#checks)). Where
-it lives was plan decision 3:
+alone created, updated, and deleted one (see [Checks](#checks)). The Action can ship separately.
 
 | | A. `action.yml` at swift-steward's root | B. A separate `marosoaie/steward-action` |
 |---|---|---|
@@ -1464,11 +1399,8 @@ tag clash alone decides it: a moving `v1` in
 a repository whose `v1.0.x` tags mean something else would confuse
 everyone, and keeping the Action's major in step with the package's means
 a breaking change to a Swift API forces a new Action major for unchanged
-inputs. A Marketplace listing helps the launch (5.3). The SwiftPM check
-still constrains swift-steward's own tags: a two-part tag such as `v1.1`
-is read as version 1.1.0, so the package must never get a moving minor
-tag. Since the version reset (question 69), the Action's first release
-is `v0.1.0`, and its moving `v1` waits for 1.0.
+inputs. SwiftPM reads a two-part tag such as `v1.1` as version 1.1.0,
+so the package must never get a moving minor tag.
 
 ## 9. Review comments (step 5.4)
 
@@ -1662,101 +1594,56 @@ Limits:
 - The cap of 25 is a run's, so it's per id: several jobs with ids can
   leave 25 each.
 
-The report carries the opt-in as each finding's `review_comment`
-(section 4), so a later fork flow (section 4) posts from the report:
-there a fork chooses it, as it chooses every byte of the report, and
-the trusted side's checks above, changed lines and the cap, bound it.
+The report records each finding's opt-in in `review_comment`.
+Treat that field like any other untrusted report data. Enforce the
+changed-line checks and the comment cap independently.
 
-## What the later steps take from this
+<a id="what-the-later-steps-take-from-this"></a>
 
-| Step | Builds on |
-|---|---|
-| 4.2 Context | Section 2 (sources, event types, pinned git options) and section 3 (merge base, built commit, the line map, the history it needs) |
-| 4.3 Runner and DSL | Section 1 (`Rule`, `Finding`, `Dangerfile`, the builder, thrown errors) and section 6 (stages, flags, exit codes, the dry run) |
-| 4.4 Sticky comment | Section 5 (marker and author, duplicates, format, size, the clean case, stale runs) and section 6 (posting failures) |
-| 4.5 Built-in rule | Section 3 (mapping log lines to the head, dropping unmapped ones) and section 5 (escaping tool output) |
-| 4.6 `StewardTesting` | Section 8 (fixtures, the fake host) and section 1 (rules as values) |
-| 4.7 Template and quickstart | Section 8 (the package's layout), section 2 (the merge-tree caveat, `edited` and `ready_for_review` events), section 6 (`permissions:`), section 5 (several Dangerfiles per pull request are unsupported, until question 114), section 3 (`safe.directory` in container jobs without the Action) |
-| 4.8 Action | Section 8 (decision 3: a separate `steward-action` repository), section 3 (fetching history, `safe.directory` for the workspace), section 5 (the `concurrency` group) |
-| 4.9 Dogfood | Section 3 (`pr.yml`'s `filter` step worked in merge coordinates; `failingOn: .warning` replaces its gate on warnings, question 29) |
-| 4.10 Docs | Section 7 (the mapping table, the start of the migration guide), section 5 (several Dangerfiles per pull request are unsupported, until question 114), and section 3 (`safe.directory` in container jobs without the Action) |
-| Backlog: fork pull requests | Section 4 (the report and the rules for an untrusted one) |
-
+For setup see the [quickstart](quickstart.md). For fixtures see
+[testing rules](rule-tests.md).
 ## Answered questions
 
-The maintainer answered all ten on 2026-10-26, the four that step 4.2
-raised in swift-steward#27 (numbered on from 11) the same day, and the
-seven that step 4.3 raised in swift-steward#28 (numbered on from 15) that
-day too, the four that step 4.4 raised in swift-steward#29 (numbered
-on from 22) on 2026-10-27, the ten that step 4.5 raised in
-swift-steward#30 (numbered on from 26) the same day, the nine that
-step 4.6 raised in swift-steward#31 (numbered on from 35) that day too,
-the seven that step 4.7 raised in swift-steward#32 (numbered on from
-44) that day as well, the nine that step 4.9 raised in
-swift-steward#36 (numbered on from 51) on 2026-10-28, the two that
-step 4.10 raised in swift-steward#37 (62 and 63) the same day, and the
-five that step 5.0 raised in swift-steward#38 (64–68) that day too, and
-the fifteen of step 5.1's API review (R1–R15, numbered on from 70) on
-2026-11-08, the two that step 5.1's hardening raised (85 and 86)
-on 2026-11-12, and the eight that swift-steward#48's rule groups raised
-(87–94) on 2026-11-13. The sections refer to them by number, and each
-section above already reflects its answer. From 95 on, as the maintainer
-asked on 2026-11-13, questions are decided without waiting for an
-answer: each recommendation was checked independently by Fable 5.2
-(`claude-fable-5-2`), and the pull request that raised it lists both
-views, for the maintainer to overturn in review. Step 5.4's four
-(109–112) the maintainer answered on 2026-12-07, and 113 follows a
-remark of theirs that day. They approved 114 on 2026-12-09.
-
-1. **Rule shape (S1). Answered 2026-10-26: pure closures** ("pure
-   closures"). Rules are pure `(Context) async throws -> [Finding]`
+The numbers are stable references. Where decisions changed, the newer
+answer takes precedence. Examples in this section can use earlier names.
+1. **Rule shape (S1). Answered 2026-10-26: pure closures**. Rules are pure `(Context) async throws -> [Finding]`
    closures composed with a result builder, not an `inout` report.
 2. **Broken rules and order (S1). Answered 2026-10-26: yes to both**
-   ("yes and yes"). A rule that throws becomes a failure of that rule
+  . A rule that throws becomes a failure of that rule
    while the others still run, and rules run one at a time in
    declaration order.
-3. **Line numbers (S3). Answered 2026-10-26: head coordinates** ("head
-   indeed"). Everything is in head coordinates, and build-log lines are
+3. **Line numbers (S3). Answered 2026-10-26: head coordinates**. Everything is in head coordinates, and build-log lines are
    mapped from the built tree (the merge commit by default) before
    matching.
 4. **Posting failures (S6). Answered 2026-10-26: findings decide**
-   ("leave it to the findings by default"). A failed post leaves the exit
+  . A failed post leaves the exit
    code to the findings and warns; `--fail-on-post-error` opts into
    failing the job.
-5. **Nothing to report (S5). Answered 2026-10-26: all clear** ("all
-   clear"). An existing summary is updated to "all clear"; a clean pull
+5. **Nothing to report (S5). Answered 2026-10-26: all clear**. An existing summary is updated to "all clear"; a clean pull
    request without one gets none.
 6. **Pull request data in a local dry run (S2). Answered 2026-10-26:
-   the placeholder** ("A, the placeholder built from the head commit").
+   the placeholder**.
    With `--pull-request <n>` and a token, a dry run reads the real pull
    request through `pulls/get`. Without them, `context.pullRequest` is
    built from the head commit (subject as title, body as description,
    git user as author, no labels, sizes from the local diff), and the
    printed summary says it's a placeholder.
-7. **Several Dangerfiles per pull request (S5). Answered 2026-10-26:
-   not in v1, and documented as unsupported** ("not in v1, but make a
-   note of it that it's unsupported, in the docs"). One marker per pull
-   request; the keyed syntax stays reserved, and the quickstart (4.7) and
-   the docs (4.10) say that several Dangerfiles per pull request are
-   unsupported. Reversed on 2026-12-09 by question 114.
-8. **Where the Action lives (S8, plan decision 3). Answered 2026-10-26:
-   a separate repository** ("separate repo indeed"), `steward-action`,
-   with its own moving `v1` tag.
-9. **Paths in the DSL (S2). Answered 2026-10-26: `String`, as
-   recommended** ("recommended option"). The file lists and `Location`
+7. **Several Dangerfiles (S5).** Give each posting job a distinct `--id`
+   to avoid replacing another job's comments (question 114).
+8. **Where the Action lives (S8).** Pin an exact release of
+   `steward-action` or a commit SHA (question 69).
+9. **Paths in the DSL (S2).** The file lists and `Location`
    use `String`, decoded lossily from the model's `DiffPath` bytes;
    rules that must be exact use `DiffPath` in `diff`.
 10. **Fork pull requests in v1 (S6). Answered 2026-10-26: evaluate and
-    skip posting** ("evaluate and skip posting"). The rules run, posting
-    is skipped with a notice, and the exit code follows the findings,
-    until the fork flow (S4) lands.
-11. **`Run`'s extra fields (S2). Answered 2026-10-26: keep them** ("as
-    you recommended", for all four of #27's questions). `Run` carries
+    skip posting**. The rules run, posting
+    is skipped with a notice, and the exit code follows the findings.
+11. **`Run`'s extra fields (S2). Answered 2026-10-26: keep them**. `Run` carries
     `lineMap`, `apiURL`, and `serverURL` beside the three fields this
     document first sketched.
 12. **Activity types (S2). Answered 2026-10-26: add `ready_for_review`.**
-    It joins `opened`, `synchronize`, `reopened`, and `edited`; `labeled`
-    and the others stay refused until someone needs them.
+    Other supported types include `opened`, `synchronize`, `reopened`,
+    `edited` and `stacked`. Steward rejects `labeled`.
 13. **A checkout without the merge commit (S3). Answered 2026-10-26: fall
     back to `HEAD`, only when it's the head.** When the checkout lacks
     `GITHUB_SHA` and `HEAD` is the pull request's head commit, the head is
@@ -1771,8 +1658,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     the docs (4.10) cover workflows without the Action. `pr.yml`'s Linux
     job keeps setting it.
 15. **When `Steward` becomes a product (S8). Answered 2026-10-26: in 4.6,
-    with `StewardTesting`** ("as you recommended", for all seven of #28's
-    questions). Step 4.3 adds no product.
+    with `StewardTesting`**. Step 4.3 adds no product.
 16. **Re-exports (S8). Answered 2026-10-26: yes.** `Steward` re-exports
     `GitDiffKit` and `PullRequestHosting` with `@_exported import`, so a
     Dangerfile needs only `import Steward`, with `MemberImportVisibility`
@@ -1794,12 +1680,10 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 20. **A location for `markdown` (S1, S7). Answered 2026-10-26: accepted.**
     `markdown(_:at:)` takes a location like the other three factories, as
     section 7's mapping of danger-swift's `markdown(message:file:line:)` needs.
-21. **The size budget (S5). Answered 2026-10-26: step 4.4's.** The
-    65,536-byte cut comes with the sticky comment; until then, the job
-    summary isn't cut. (Step 4.4 built both cuts.)
+21. **The size budget (S5).** The sticky comment has a 65,536-byte
+    budget. The job summary has a separate 1 MiB budget.
 22. **The summary's author (S5). Answered 2026-10-27: `--summary-author
-    <login>`** ("ok, go with the recommendations", for all four of #29's
-    questions). Only comments by that account count as the summary; the
+    <login>`**. Only comments by that account count as the summary; the
     default is `github-actions[bot]`, the login is compared ignoring case,
     and the Action (4.8) exposes it as an input for a PAT or a GitHub App
     token.
@@ -1817,13 +1701,13 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     a warning: nothing is wrong, and a warning on every fork pull request
     would teach people to ignore Steward's warnings.
 26. **Diagnostic sources (S3). Answered 2026-10-27: a struct, as built**
-    ("ok, go with the recommendations", for all ten of #30's questions).
+   .
     `DiagnosticSource` has static factories, not public cases, so kinds
     and options can be added without breaking a `switch`.
 27. **SwiftLint's reporter (S3). Answered 2026-10-27: the default
     `xcode` reporter for v1.** `.swiftLint` reads what
     `steward filter --tool swiftlint` reads, so the examples read
-    `swiftlint.log`. A parser for the JSON reporter is a later addition.
+    `swiftlint.log`.
 28. **Relative report paths (S3). Answered 2026-10-27: from the
     workspace**, the checkout's root, not the current directory.
 29. **Failing on warnings (S3, S7). Answered 2026-10-27: add it now.**
@@ -1862,8 +1746,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     reference to it.
 35. **`DiagnosticPathResolver` (S3). Answered 2026-10-27: `package`**,
     shared by `DiagnosticMatcher` and Steward, not DiffDiagnostics API.
-36. **The fake host (S8). Answered 2026-10-27: an actor, as built** ("go
-    with the recommendations", for all nine of #31's questions).
+36. **The fake host (S8). Answered 2026-10-27: an actor, as built**.
     `FakePullRequestHost` holds the comments, the requests, and the
     head, which the test and the run both change across `await`s; a
     struct couldn't take the run's changes, and a class with a lock is
@@ -1879,9 +1762,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     test a diff its author didn't mean. In a real run, the diagnostics
     rule fails on damage that may lose changed lines. The error is
     nested in `Context` so it can't clash with a test's own
-    `FixtureError`. If a rule about
-    diff damage ever needs a test, a defaulted option that allows damage
-    can come later without breaking anything.
+    `FixtureError`.
 39. **Missing fixtures (S8). Answered 2026-10-27: sized from the diff.**
     Without a pull request, the context gets `PullRequest.fixture()` with
     additions, deletions, changed files, and commits counted from the
@@ -1897,8 +1778,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     as built.** `Dangerfile.run(on:postingTo:)` and `run(on:)` return the
     exit status, the report, the summary, and the log. `exitStatus` stays
     the `Int32` the process would exit with, and the runner's status enum
-    stays internal; a public status type could join it later without
-    breaking anything.
+    stays internal.
 42. **A fixture dry run's footer (S5, S8). Answered 2026-10-27: kept.**
     It says "dry run with a placeholder pull request", as a real dry run
     without `--pull-request` does, so a fixture run takes the real run's
@@ -1915,18 +1795,10 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     `Templates/Dangerfile`, as built** ("Go with your recommendations",
     for all seven of #32's questions). Users copy it with the one
     `curl | tar` line the quickstart gives, which needs only curl and tar.
-    A root `Dangerfile/` stays free for step 4.9's checks of this
-    repository's own pull requests, which a user's copy mustn't get. A
-    `steward init` command could come later.
-46. **Steward's version in the template (S8). Answered 2026-10-27:
-    `branch: "main"`** until a swift-steward release ships `Steward`;
-    `Package.resolved` pins the revision a user's first build saw.
-    AGENTS.md's release note says what that release switches to `from:`,
-    the tarball URL included. Step 5.1 reviews `Steward`'s and
-    `StewardTesting`'s API first, and no release ships them before then.
-    **Since 2026-11-03:** 0.1.0 shipped them, and the template depends on
-    `.upToNextMinor(from: "0.1.0")`, since a 0.x minor release may break;
-    the tarball URL stays on `main`, whose template names the release.
+    The root `Dangerfile/` checks this repository's own pull requests.
+46. **Template version (S8).** The quickstart downloads a tagged template.
+    Its `.upToNextMinor(from:)` requirement allows fixes within a minor
+    release because a 0.x minor update may break source compatibility.
 47. **Testing the template (S8). Answered 2026-10-27: against the pull
     request's own code.** `Templates/copy-dangerfile.sh` copies the
     template as a user would and rewrites its swift-steward dependency to
@@ -1940,9 +1812,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 49. **The diagnostics rule in the template (S3, S8). Answered 2026-10-27:
     commented out**, configured, with what to add to the workflow first:
     enabled, it fails while its logs are missing.
-50. **The quickstart's workflows (S8). Answered 2026-10-27: the Action's
-    first**, saying the Action isn't released yet, then the workflow
-    without it, which works until 4.8 tags `v1`.
+50. **Quickstart (S8).** Start with the pinned Action workflow.
 51. **The raw workflow's cache (S8). Answered 2026-10-27: keyed on
     `swift --version` too.** The `swift:6.2` tag moves across patch
     releases, so a key on `Package.resolved` alone would restore modules
@@ -1951,8 +1821,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     ([steward-action#19](https://github.com/marosoaie/steward-action/pull/19)).
 52. **Which rules each repository gets (S8). Answered 2026-10-28: rules
     that each enforce a line of the repository's AGENTS.md, as built**
-    ("can you go with the recommended answers and continue?", for all
-    nine of #36's questions). swift-steward: the diagnostics rule, a
+   . swift-steward: the diagnostics rule, a
     warning when `Release.version` changes, and a warning when a licence
     or notice file arrives without an entry in `THIRD_PARTY_NOTICES.md`.
     git-diff-parser: the diagnostics rule, a failure at each dependency
@@ -1983,9 +1852,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 56. **`pr.yml`'s `steward filter` steps (S3). Answered 2026-10-28:
     removed**, once Steward's findings equalled the steps' on #36's own
     runs and `DiagnosticsRuleOracleTests` held the two equal on recorded
-    logs. Inline annotations for findings with a location, in place of
-    `filter`'s, come in a separate pull request (the plan's backlog;
-    #38, step 5.0).
+    logs. Steward annotates located findings subject to question 113.
 57. **`ActionsRunTests` (S2). Answered 2026-10-28: kept.** The Action's
     runs prove a context is built and posted from, but only the suite
     compares it with git, and only it reaches the Linux job's depth-1
@@ -2003,20 +1870,12 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     macOS build and suite on every description edit, so the workflows
     keep `pull_request`'s defaults and no rule reads the title or
     description.
-62. **Pinning the Action before `v1` (S8). Answered 2026-10-28: by
-    commit SHA, in steward-action's README too** ("can you go with the
-    recommended answers and continue?", for both of #37's questions).
-    The quickstart pins the Action by the full SHA of a commit on its
-    `main` branch until `v1` exists, so the Action's workflow works
-    before the tag, not only the one without it (question 50).
-    steward-action#2 makes its README say the same.
-63. **A durable snippet check (S8). Answered 2026-10-28: not now.** #37
-    compiled the docs' Swift snippets once, with a local script, and the
-    template's CI jobs keep building the quickstart's package. A test or
-    CI job that compiles them on every pull request waits until a
-    snippet breaks.
+62. **Pinning the Action (S8).** A full SHA identifies the reviewed
+    code even if a branch moves. See question 69 for release tags.
+63. **Snippet coverage (S8).** CI builds and tests the template.
+    That check covers the package, not every snippet in the guides.
 64. **Findings without a location (S6). Answered 2026-10-28: no
-    annotation** ("Go with all", for all five of #38's questions). They're
+    annotation**. They're
     in the summary comment and the job summary. A `::warning` without
     `file` would be listed with the run, not in Files changed, and take
     one of the step's 10 slots from Steward's own warnings.
@@ -2038,12 +1897,9 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     until 1.0.** swift-steward restarts at 0.1.0 and withdraws
     v1.0.0–v2.0.0, and the Action's first release is `v0.1.0`. Under 0.x
     a minor release may break, so workflows pin an exact tag such as
-    `@v0.1.0`, or a SHA (question 62); a moving `v1` waits for 1.0, which
-    follows the maintainer's own external testing. This replaces the `v1`
-    of questions 8 and 50.
+    `@v0.1.0`, or a SHA (question 62).
 70. **`DiffParser` and `ChangedLines.lines(in:)` (R1). Answered
-    2026-11-08: removed** ("Go with all", for all fifteen of step 5.1's
-    questions), in GitDiffKit 0.3.0. `ChangedLines(diff:)` stays, and
+    2026-11-08: removed**, in GitDiffKit 0.3.0. `ChangedLines(diff:)` stays, and
     streaming goes through `DiffEventParser(consumer:
     ChangedLines.Collector())`, as `DiffSummary`'s does.
 71. **`DamageReport.Reason` (R2). Answered 2026-11-08: `@nonexhaustive`,**
@@ -2052,9 +1908,8 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 72. **Coloured diffs (R3). Answered 2026-11-08: parsed as plain ones,** in
     GitDiffKit 0.3.0: git's colour codes are removed, so a coloured diff
     gives the plain one's changed lines and renders back plain.
-73. **GitDiffKit's additions (R4). Answered 2026-11-08: after 1.0:**
-    `Hashable` on `Change`, `LineRangeSet`, `ChangedLines` and the
-    models, and `ChangedLines(diff: [UInt8])`. None breaks later.
+73. **GitDiffKit input (R4).** Use `ChangedLineNumbers(diff:)` for a
+    string and the streaming parser with a collector for bytes.
 74. **A broken build's errors elsewhere (S3, R5). Answered 2026-11-08:
     reported.** `Diagnostic`'s `path` and `line` are optional, and the
     clang-style parsers keep `error:` lines without a location. The
@@ -2064,31 +1919,25 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     without located ones, since a build system repeats a compiler's
     errors without one. Lint and Sonar reports are left out, and
     `steward filter`'s output doesn't change.
-75. **A SARIF source (S3, R6). Answered 2026-11-08: after 1.0,** as an
-    addition.
+75. **SARIF (S3, R6).** The diagnostic sources do not read SARIF.
 76. **The built-in rule's name (S3, R7). Answered 2026-11-08: a `named:`
     parameter,** `diagnosticsOnChangedLines(in:failingOn:named:)`,
     defaulting to "Diagnostics on changed lines", so two such rules can
     be told apart.
-77. **A column in `Location` (S6, R8). Answered 2026-11-08: after 1.0,**
-    as a second initializer, so nothing breaks.
+77. **Location (S6, R8).** A path can include a line number but no column.
 78. **Enums that will grow (R9). Answered 2026-11-08: `@nonexhaustive`**
     on `Finding.Kind`, `Run.Mode`, `PullRequestHostError.Kind` and
     `FakePullRequestHost.Request`. `DiagnosticSeverity`,
     `Diagnostic.Severity` and `PullRequest.State` stay exhaustive.
 79. **`Report.pullRequest` (S4, R10). Answered 2026-11-08: renamed
     `pullRequestNumber`;** the JSON key stays `pull_request`.
-80. **Additions for real rules (S2, R11). Answered 2026-11-08: after
-    1.0,** shaped on a real rule: a file's contents as the head commit
-    has them, and the pull request's added lines with their text.
-81. **A workspace helper in `StewardTesting` (S8, R12). Answered
-    2026-11-08: after 1.0,** with question 80, which may leave tests
-    needing no files.
+80. **File contents (S2, R11).** Read files at the head commit with
+    `Rule.changedFiles` to avoid mixing in the merge checkout.
+81. **Test files (S8, R12).** Supply file contents to `Context.fixture`.
 82. **The footer's version (S5, R13). Answered 2026-11-08:
     `Release.version`,** as now: every documented install pins a
     release.
-83. **"v1" in this document (R14). Answered 2026-11-08: one note,**
-    under the status paragraph; the recorded answers stay as written.
+83. **Historical versions (R14).** See the version note at the top.
 84. **The `Dangerfile` name (S7, R15). Answered 2026-11-08: kept,** for
     the protocol and the package: it's Danger's word, and the one
     migrating users search for.
@@ -2097,7 +1946,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     built-in rule's own escaping. A rule that puts a file name or an
     added line into a finding then shows it as written, and the text
     can't mention anyone or cross-reference an issue. The names stay as
-    built ("The names look fine to me"), though in a Dangerfile that
+    built, though in a Dangerfile that
     also imports apple/swift-markdown, the type shadows that module's
     name, `Markdown`.
 86. **Command syntax in text output (S5). Answered 2026-11-12: escaped
@@ -2108,8 +1957,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     when `GITHUB_ACTIONS` is set, would miss output that reaches a
     workflow's log another way, such as a dry run's.
 87. **The path group's name (S1). Answered 2026-11-13:
-    `Rule.group(whenChangesMatch:_:)`** ("Please build it with the 8
-    recommendations", for 87–94), which reads as prose and says what's
+    `Rule.group(whenChangesMatch:_:)`**, which reads as prose and says what's
     matched. `forChangesIn:` suits a directory better than `**/*.swift`,
     and `matching:` reads as if the rules' names matched.
 88. **The predicate form (S1). Answered 2026-11-13:
@@ -2120,7 +1968,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     and the rule doesn't run.
 89. **The pattern type (S1). Answered 2026-11-13: `PathPattern`, in
     `Steward`,** a string literal, `Sendable` and `Hashable`. Its matching
-    stays internal; a public `matches(_:)` can come later.
+    stays internal.
 90. **The filtered view (S2). Answered 2026-11-13:
     `GitChanges.changes(matching:) throws -> GitChanges`,** the same type
     with the diff's files limited to the matching ones, and the commits,
@@ -2135,9 +1983,8 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     test gets what a run gets; setting it replaces the check and keeps
     the groups.
 93. **The pattern's dialect and malformed patterns (S1). Answered
-    2026-11-13: no classes yet, and a malformed pattern throws where it's
-    used.** A literal `[` is `\[`, and `\` escapes any character, so
-    classes can come later without changing a pattern that works today.
+    2026-11-13: no classes.** A malformed pattern throws where used.
+    Escape a literal `[` as `\[`. A backslash escapes any character.
     Malformed are an empty pattern, a leading `/`, an unescaped `[` and a
     trailing `\`; building the matcher added an empty, `.` or `..`
     component, which git would rewrite away, and a `**` that isn't a
@@ -2151,8 +1998,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 94. **The dry run (S2, S6). Answered 2026-11-13: groups match the dry
     run's diff,** as they would in CI, and the skip lines are in its log,
     on standard error. An empty diff skips every path group.
-95. **SwiftLint and an inline condition (S1). Decided 2026-11-13, checked
-    by Fable: keep `Rule.group(when:skipReason:_:)`, and name the
+95. **SwiftLint and an inline condition (S1). Decided 2026-11-13: keep `Rule.group(when:skipReason:_:)`, and name the
     condition in the examples.** SwiftLint's default
     `multiple_closures_with_trailing_closure` flags an inline closure
     before the trailing group. `Rule.group(skipReason:when:rules:)` would
@@ -2161,7 +2007,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     one group form and the rules in the other, and reverse answer 88. A
     named condition lints clean, so the examples use one and say why.
 96. **Which findings outside a rule get a message (S1). Decided
-    2026-11-13, checked by Fable: a finding and an array of findings.**
+    2026-11-13: a finding and an array of findings.**
     `RuleBuilder` has two unavailable `buildExpression` overloads, for a
     `Finding` and for `[Finding]`. The first alone would leave
     `[.warning("…")]`, a `[Finding]` value, and a mixed
@@ -2169,54 +2015,48 @@ remark of theirs that day. They approved 114 on 2026-12-09.
     wrong way. Neither covers `.warning("…")` on the line after a rule,
     which Swift reads as a member of that rule. Type-checking a
     300-statement `rules` took the same time with neither, one or both.
-97. **The messages (S1). Decided 2026-11-13, checked by Fable:** "a
+97. **The messages (S1). Decided 2026-11-13:** "a
     finding belongs inside a rule: Rule("Name") { context in [finding] }"
     and "findings belong inside a rule: Rule("Name") { context in
     findings }", lowercase and without a full stop, as the compiler's own
     messages read.
-98. **Testing a compiler message (S8). Decided 2026-11-13, checked by
-    Fable: in PR CI's template jobs.** After the dry run,
+98. **Testing a compiler message (S8). Decided 2026-11-13: in PR CI's template jobs.** After the dry run,
     `Templates/check-misplaced-findings.sh` adds the four forms to the
     template's copy, which then must fail to build with each message, on
     macOS and Linux. A test in the suite would build another package on
     every run, or depend on where SwiftPM and Xcode put module files; the
     jobs already build the copy, so the check costs seconds.
-99. **Rules that share a name (S6). Decided 2026-11-13, checked by
-    Fable: a warning in the log, before the rules run.** Not a finding
+99. **Rules that share a name (S6). Decided 2026-11-13: a warning in the log, before the rules run.** Not a finding
     or a failure: the summary and the comment don't show rule names, and
     one rule placed in two groups is a valid Dangerfile, so the report,
     the summary, the comment and the exit status stay as the rules give
     them.
-100. **What counts as the same name (S6). Decided 2026-11-13, checked by
-     Fable: equal `String`s,** as the log and the report compare them.
+100. **What counts as the same name (S6). Decided 2026-11-13: equal `String`s,** as the log and the report compare them.
      Names that differ in case or by a trailing space are told apart
      there, so they don't warn; canonically equivalent spellings, which
      `==` takes as equal, do.
-101. **Where the check runs (S6, S8). Decided 2026-11-13, checked by
-     Fable: just before the "Rules" group,** outside any group, so
+101. **Where the check runs (S6, S8). Decided 2026-11-13: just before the "Rules" group,** outside any group, so
      Actions doesn't fold it, and in the part of the run that
      `Dangerfile.run(on:postingTo:)` shares with `main()`, so a
      Dangerfile's tests see the warning in the run's log. A run that
      ends before its rules, such as `--help` or a missing payload,
      doesn't warn.
-102. **One warning, or one per name (S6). Decided 2026-11-13, checked by
-     Fable: one warning listing every shared name,** once each, in the
+102. **One warning, or one per name (S6). Decided 2026-11-13: one warning listing every shared name,** once each, in the
      order it first appears, with how many rules have it. GitHub shows
      only a step's first 10 warning annotations, and a list of rules
      reused in two groups shares every name, so a warning per name could
      crowd out the findings'. No public API: a test reads the run's log,
      or compares `Set(rules.map(\.name)).count` with `rules.count`.
-     Fable suggested listing at most five names; the list isn't capped,
+     The list includes every shared name,
      since it's one annotation either way.
-103. **The warning's advice (S6). Decided 2026-11-13, checked by Fable:
+103. **The warning's advice (S6). Decided 2026-11-13:
      "List each rule once, under its own name."** It fits both causes:
      two rules given one name, and one rule listed twice. Renaming one
      copy of a rule placed in two groups would quiet the warning and
      keep the double run, whose findings are each reported twice, so
      `Rule.group`'s doc comments now say a rule placed in two groups
      runs once for each that holds.
-104. **Patterns that end in `/` (S1). Decided 2026-11-13, checked by
-     Fable: malformed when they have a `*`, `?` or `\`.** A file's path
+104. **Patterns that end in `/` (S1). Decided 2026-11-13: malformed when they have a `*`, `?` or `\`.** A file's path
      never ends in `/`, so git matches such a pattern only as a leading
      directory, by its bytes as written: `Sources/*/` matches only a
      directory named `*`, and `mbk/\*/` only one named `\*`, so in
@@ -2229,17 +2069,14 @@ remark of theirs that day. They approved 114 on 2026-12-09.
      name a file, never a directory, so `Sources/\[Legacy\]` matches
      nothing under that directory; `PathPattern`'s doc comment says to
      add `/**`.
-105. **`PathPatternError` (S1, S8). Decided 2026-11-13, checked by
-     Fable: public, a struct with the pattern and a `@nonexhaustive`
+105. **`PathPatternError` (S1, S8). Decided 2026-11-13: public, a struct with the pattern and a `@nonexhaustive`
      `Kind`,** as `PullRequestHostError` is, so a Dangerfile's test can
      match the error by its kind (`error?.kind == .leadingSlash`) or as
      a whole, `pattern` works for kinds a minor release adds, and a
      property can join it without a break. `component` became
-     `invalidComponent` before it went public, and `unescapedBracket`'s
-     doc comment says it may retire once classes come.
+     `invalidComponent` before it went public.
      `PathPattern.description` became a `let`.
-106. **Changed lines a diff doesn't show (S2, S3). Decided 2026-12-04,
-     checked by Fable.** Git diffs some text files as binary, and a
+106. **Changed lines a diff doesn't show (S2, S3). Decided 2026-12-04.** Git diffs some text files as binary, and a
      binary file shows no lines, so the rules that read changed lines
      found none in it. `GitChanges` diffs such a file again with
      `--text` when its head contents are UTF-8 of at most 1 MiB, with
@@ -2373,14 +2210,9 @@ remark of theirs that day. They approved 114 on 2026-12-09.
      comments and notifications.
 111. **Which findings get one (5.4). Answered 2026-12-07: a rule's
      findings and single findings, through an API that reads well.**
-     The maintainer asked for the rule-level opt-in and for
-     comments on individual warnings too; that's read as any single
-     finding, whatever its kind, and the design says so for the
-     maintainer to correct. A finding gets a comment when it or its rule
-     asks (section 9). The maintainer then took the recommended answers
-     (2026-12-07): no opt-out for a single finding inside a rule that
-     asks, `markdown` findings post too, the names as they are, and a
-     `[Rule]` overload, so a group opts in with one call.
+     A finding gets a comment when it or its rule asks (section 9).
+     Individual findings cannot opt out of a rule's request. Markdown
+     findings qualify too. A `[Rule]` overload opts in a whole group.
 112. **A review GitHub refuses for one line (5.4). Answered 2026-12-07:
      post again one review per file.** GitHub refuses a whole review
      for one comment on a line its diff doesn't show, and Steward's
@@ -2398,8 +2230,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
 113. **A finding's annotation beside its review comment (5.4). Decided
      2026-12-07.** A finding with a review comment also had its
      annotation on the same line in Files changed, so its message showed
-     twice. The maintainer, seeing it on git-diff-parser#35: "It's not
-     such a big problem, but maybe there's an easy, clear solution." A
+     twice. A
      finding whose review comment is on the pull request after the run,
      posted, edited or left as it was, gets no annotation. Every other
      finding keeps its annotation: those of a fork's pull request, those
@@ -2421,8 +2252,7 @@ remark of theirs that day. They approved 114 on 2026-12-09.
      2026-12-09, reversing question 7.** Every run marked its summary
      comment and review comments with the same first line, so two jobs
      on one pull request overwrote each other's summary and deleted each
-     other's review comments as stale. The maintainer approved a run's
-     id: "Let's add this id quickly". `--id <id>` keys the marker,
+     other's review comments as stale. `--id <id>` keys the marker,
      `<!-- steward-summary:<id> -->`, and the headline names the id;
      without one, nothing changes (section 5).
 

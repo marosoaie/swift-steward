@@ -38,8 +38,7 @@ processed truncated to 1 MiB (uniformly, so results stay
 chunking-independent) — this caps the carry buffer a pathological
 newline-free input could otherwise grow without limit. And `filter` holds
 every *parsed diagnostic* in memory before matching: its footprint scales
-with the number of diagnostics in the log, not the log's size. A
-callback-based delivery API could lift that if it ever matters in practice.
+with the number of diagnostics in the log, not the log's size.
 
 ## Performance
 

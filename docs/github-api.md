@@ -268,10 +268,8 @@ summary to it (docs/danger.md, section 5). Review comments take more:
 on 2026-12-07 GitHub took 262,144 bytes of ASCII and refused one byte
 more, though its error still says 65,536 characters. The protocol
 promises only that text that fits `maximumSummarySize` fits a review
-comment too. Left for later: `head.repo` is
-null for a pull request from a deleted fork, which the schema doesn't
-allow, so it fails as `malformedResponse`. v1 posts on same-repository
-pull requests only, so that can't happen yet.
+comment too. When a deleted fork leaves `head.repo` null, the schema
+rejects the response as `malformedResponse`.
 
 ## Tests
 
@@ -429,9 +427,8 @@ That needs `SWIFT_DETERMINISTIC_HASHING=1`, which the script sets.
 dictionaries and writes their keys in hash order, and Swift seeds its
 hashing randomly per process: without the variable, every run reordered
 about 450 lines of `openapi.yaml`, on either platform. The generated Swift
-didn't change. If a future toolchain hashes differently on one platform,
-the guard fails on a regeneration that is otherwise clean; then sort the
-keys inside those free-form values in `github-spec-fix` instead.
+didn't change. Platform-specific ordering of free-form keys can cause
+a regeneration check to fail even when the generated Swift is identical.
 
 ## Coverage
 
@@ -441,7 +438,7 @@ workflow uploads with `actions/upload-code-coverage`, which needs GitHub
 Code Quality enabled on the repository. As of 2026-10-25 no workflow
 uploads one and Code Quality is off, so the rule passes with no data.
 
-When an upload is added, leave `Sources/GitHubAPI/Generated/` out of the
+To measure hand-written code, exclude `Sources/GitHubAPI/Generated/` from the
 report, for example with
 `llvm-cov export -ignore-filename-regex='Sources/GitHubAPI/Generated/'`
 when converting to Cobertura. The fixture tests exercise the operations

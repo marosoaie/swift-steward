@@ -318,7 +318,7 @@ jobs:
 
 **Pinning the Action.** Pin an exact tag, as above, or a full commit
 SHA: under 0.x a minor release may break, and a branch name would run
-whatever lands there next. A moving `v1` tag waits for 1.0.
+whatever lands there next.
 
 With the package at `Dangerfile/` and its executable called `Dangerfile`,
 as the template has them, the Action needs no `with:`; its

@@ -51,9 +51,8 @@ project can today:
   is starting to block `pull_request_target` by default in public
   repositories, so that may need a policy that allows it.
 
-A second workflow, on `workflow_run`, that posts a fork's findings is
-designed ([danger.md](danger.md#4-the-report-s4)) but not built. The old
-workflow runs from the base branch, so it still runs on the pull request
+Steward evaluates fork pull requests and [skips posting](danger.md#4-the-report-s4).
+The old workflow runs from the base branch, so it still runs on the pull request
 that removes it, and posts danger's comment beside Steward's.
 
 ## A Dangerfile, side by side
