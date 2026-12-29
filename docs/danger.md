@@ -326,7 +326,7 @@ Rule.changedFiles("JSON", in: "**/*.json") { file in
 - **A log of its own.** A check that takes `{ file, log in }` also
   writes to the run's log, as `Rule(_:check:)`'s does: what it didn't
   check in a file, and why. The closure's parameters pick the overload,
-  so `{ file in }` and `{ $0 }` work as before. For example, steward-lang-swift’s `Rule.swiftSource` can log why it skipped a file.
+  so `{ file in }` and `{ $0 }` work as before. For example, steward-lang-swift's `Rule.swiftSource` can log why it skipped a file.
 
 The repository's own `Dangerfile/` checks that its JSON files parse
 this way.
@@ -927,7 +927,7 @@ an unknown `kind` or a newer `schema_version` rather than guessing.
 Steward evaluates rules, builds a `Report`, renders the summary and
 posts through `PullRequestHost` in one process. `--report <path>`
 also writes JSON. Fork pull requests run the rules and skip posting
-with a notice. Their exit status still reflects the findings.
+with a notice because their token normally has read-only access. Their exit status still reflects the findings.
 
 Steward does not provide a privileged `workflow_run` poster. Treat a
 report from a pull request as untrusted input. Any separate integration
@@ -1404,7 +1404,8 @@ a repository whose `v1.0.x` tags mean something else would confuse
 everyone, and keeping the Action's major in step with the package's means
 a breaking change to a Swift API forces a new Action major for unchanged
 inputs. SwiftPM reads a two-part tag such as `v1.1` as version 1.1.0,
-so the package must never get a moving minor tag.
+so the package must never get a moving minor tag. The Action ships
+0.x releases without a moving `v1` tag.
 
 <a id="9-review-comments-step-54"></a>
 
@@ -1606,12 +1607,9 @@ changed-line checks and the comment cap independently.
 
 <a id="what-the-later-steps-take-from-this"></a>
 
-For setup see the [quickstart](quickstart.md). For fixtures see
-[testing rules](rule-tests.md).
-
 ## Answered questions
 
-The numbers are stable references. Where decisions changed, the newer
+The numbers are stable references. R1–R15 identify API review topics. Where decisions changed, the newer
 answer takes precedence. Examples in this section can use earlier names.
 
 1. **Rule shape (S1). Answered 2026-10-26: pure closures**. Rules are pure `(Context) async throws -> [Finding]`
@@ -1801,6 +1799,7 @@ answer takes precedence. Examples in this section can use earlier names.
     `Templates/Dangerfile`.** Users copy it with the one
     `curl | tar` line the quickstart gives, which needs only curl and tar.
     The root `Dangerfile/` checks this repository's own pull requests.
+    Keeping the template separate avoids copying those checks into a user's project.
 46. **Template version (S8).** The quickstart downloads a tagged template.
     Its `.upToNextMinor(from:)` requirement allows fixes within a minor
     release because a 0.x minor update may break source compatibility.
@@ -1912,8 +1911,11 @@ answer takes precedence. Examples in this section can use earlier names.
 72. **Coloured diffs (R3). Answered 2026-11-08: parsed as plain ones,** in
     GitDiffKit 0.3.0: git's colour codes are removed, so a coloured diff
     gives the plain one's changed lines and renders back plain.
-73. **GitDiffKit input (R4).** Use `ChangedLineNumbers(diff:)` for a
-    string and the streaming parser with a collector for bytes.
+73. **GitDiffKit input and equality (R4).** `Change`, `LineRangeSet` and
+    `ChangedLineNumbers` conform to `Equatable` but not `Hashable`.
+    `ChangedLineNumbers(diff:)` takes a string. There is no byte-array
+    initializer for this type. Feed bytes to `DiffEventParser` with
+    `ChangedLineNumbers.Collector`.
 74. **A broken build's errors elsewhere (S3, R5). Answered 2026-11-08:
     reported.** `Diagnostic`'s `path` and `line` are optional, and the
     clang-style parsers keep `error:` lines without a location. The
@@ -1939,7 +1941,9 @@ answer takes precedence. Examples in this section can use earlier names.
     `Rule.changedFiles` to avoid mixing in the merge checkout. For a known
     path use [`context.contents(ofFileAt:)`](../Sources/Steward/Context+Files.swift),
     which defaults to the head even for an unchanged file.
-81. **Test files (S8, R12).** Supply file contents to `Context.fixture`.
+81. **Test files (S8, R12).** Supply head files to `Context.fixture`.
+    The diagnostics rule reads logs from disk. Write those separately
+    in the test workspace.
 82. **The footer's version (S5, R13). Answered 2026-11-08:
     `Release.version`,** as now: every documented install pins a
     release.
