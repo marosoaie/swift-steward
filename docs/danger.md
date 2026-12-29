@@ -14,7 +14,7 @@ and [Checks](#checks) for the experiments behind them.
 
 "v1" below, written before the version reset (question 69), means the
 first release's scope, or the Action's `v1` tag, which `v0.1.0`
-replaced (question 83).
+replaced.
 
 ## Decisions at a glance
 
@@ -25,7 +25,7 @@ replaced (question 83).
 | S3 | Line numbers | **Decided 2026-10-26; the built-in rule's paths and severities 2026-10-27.** Head coordinates everywhere: `context.git` is `base...head`, and build-log lines are mapped from the built tree (the merge commit by default, or the head when only the head is checked out) to the head before matching; Steward leaves `safe.directory` to the workflow. The built-in rule resolves a path the checkout has exactly before trying suffixes, and fails on diagnostics at or above a severity, errors by default | Merge coordinates throughout; build the head instead; two diffs |
 | S4 | Report | A versioned `Codable` report carries findings with fixed snake-case keys. The generator is `Steward <version>`, using the CLI version. Runs evaluate, render and post in one process, skipping posting for forks. | Pre-rendered Markdown in the artifact or `pull_request_target` |
 | S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27; a run's id 2026-12-09.** The 3.5 marker on the first line, keyed by a run's `--id` when it has one, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Lists instead of tables; deleting or always posting when clean |
-| S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line (5.0), unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
+| S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line, unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
 | S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access, and opt-in review comments | Source compatibility |
 | S8 | Packaging and the Action | A separate Dangerfile package uses `Steward` and `StewardTesting`. Steward re-exports `GitDiffKit` and `PullRequestHosting`. CI tests the template against the checkout. The Action ships separately. | Bundling `action.yml` with the package |
 | 5.4 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
@@ -57,7 +57,7 @@ What already exists and this design builds on:
   `DiffLine`s with old and new line numbers; a `damage` event reports
   local recoveries (`.info`) and abandoned files (`.error`), which tools
   log. The minimum macOS version is 26.
-- **The host seam** (step 3.5, [`docs/github-api.md`](github-api.md#the-host-seam)):
+- **The host seam** ([`docs/github-api.md`](github-api.md#the-host-seam)):
   `PullRequestHost` reads a `PullRequest` and finds, creates, updates,
   and deletes the summary comment, which `GitHubHost` recognizes by its
   first line, `<!-- steward-summary -->`, or, from 0.6.0, for a run with
@@ -68,7 +68,7 @@ What already exists and this design builds on:
 - **The diagnostics pipeline**: `BuildLogKit` parses xcodebuild,
   SwiftLint, SwiftFormat, and SonarQube output into `Diagnostic`s, and
   `DiagnosticMatcher` keeps the ones on a diff's changed lines. The
-  built-in rule (4.5) wraps them.
+  built-in rule wraps them.
 
 The repository's conventions apply throughout: structs and enums only,
 behavior injected as `@Sendable` closures rather than subclassed,
@@ -326,7 +326,7 @@ Rule.changedFiles("JSON", in: "**/*.json") { file in
 - **A log of its own.** A check that takes `{ file, log in }` also
   writes to the run's log, as `Rule(_:check:)`'s does: what it didn't
   check in a file, and why. The closure's parameters pick the overload,
-  so `{ file in }` and `{ $0 }` work as before. For example, `Rule.swiftSource` can log why it skipped a file.
+  so `{ file in }` and `{ $0 }` work as before. For example, steward-lang-swift’s `Rule.swiftSource` can log why it skipped a file.
 
 The repository's own `Dangerfile/` checks that its JSON files parse
 this way.
@@ -503,7 +503,7 @@ public struct Location: Sendable, Hashable, Codable {
 }
 ```
 
-Where each part comes from (step 4.2):
+The context draws on these sources.
 
 - **`pullRequest`** from the event payload at `GITHUB_EVENT_PATH`, through
   the mapping `GitHubHost` already uses for `pulls/get`
@@ -565,7 +565,7 @@ Where each part comes from (step 4.2):
   `pull_request` is the merge commit; see section 3). `GITHUB_API_URL` and
   `GITHUB_SERVER_URL` point the host and the summary's links at GitHub
   Enterprise without configuration. **Decided 2026-10-26 (question 11):**
-  `Run` carries the line map and both URLs, as step 4.2 built it.
+  `Run` carries the line map and both URLs.
 
 The file lists follow the diff model: `createdFiles` are `.added`,
 `deletedFiles` `.deleted`, `renamedFiles` `.renamed` (old and new path),
@@ -657,7 +657,7 @@ every rule would convert, and two paths that decode to the same string
 are rare enough to document instead. **Decided 2026-10-26 (question 9):**
 `String` in the conveniences and `Location`, `DiffPath` in `diff`.
 
-**Locally** (the dry run, 4.3), the git half works as in CI: the head
+**Locally** (the dry run), the git half works as in CI: the head
 is `HEAD`, and the base is `--base <ref>` (default: the remote's default
 branch). The pull request half has no source, because there is no event
 payload. With `--pull-request <n>` and a token, Steward reads the real
@@ -687,7 +687,7 @@ Alternatives weighed:
 - **Reading the working tree's files**: the checkout in a `pull_request`
   run is the merge commit, not the head (section 3), so a rule that reads
   `Package.swift` from disk sees the merged file. v1 left file reading
-  to Foundation, with the caveat in the quickstart (4.7). Since step C1,
+  to Foundation, with the caveat in the quickstart. In the current implementation,
   `context.contents(ofFileAt:at:)` reads either side's file through git,
   behind a protocol that a test replaces; the working tree remains the
   place for files the run writes, such as build logs.
@@ -735,7 +735,7 @@ diagnostics.
 | Option | `context.git` | Diagnostics matched in | Links point at |
 |---|---|---|---|
 | **A. Head coordinates, logs translated** | `base...head` | head coordinates, after mapping each log line from the built tree to the head | `blob/<head>` |
-| B. Merge coordinates throughout | `base-tip...merge`, as `pr.yml`'s `filter` step did until 4.9 | merge coordinates | `blob/<merge>`, which GitHub recomputes and replaces on every push to either branch |
+| B. Merge coordinates throughout | `base-tip...merge`, as `pr.yml`'s `filter` step once did | merge coordinates | `blob/<merge>`, which GitHub recomputes and replaces on every push to either branch |
 | C. Build the head instead | `base...head` | head coordinates; nothing to map | `blob/<head>` |
 | D. Two diffs | `base...head` | merge coordinates against `base-tip...merge`, findings mapped to the head afterwards | `blob/<head>` |
 
@@ -766,7 +766,7 @@ at the edge:
   request's paths with a pathspec: git detects renames only among the
   paths a pathspec selects, so a file the base renamed would show up as
   deleted, and every diagnostic in it would be dropped.
-- The built-in rule (4.5) maps each diagnostic, drops the ones with no
+- The built-in rule maps each diagnostic, drops the ones with no
   head counterpart (they can't be on the pull request's changes, which
   exist in the head), and matches the rest against `context.git` with
   `DiagnosticMatcher`. Dropped diagnostics are counted in the log. A
@@ -778,7 +778,7 @@ at the edge:
   `builtAt:`: a struct with static factories, so kinds and options can
   be added without breaking a `switch` (decided 2026-10-27, question
   26). `.swiftLint` reads the default `xcode` reporter, as
-  `steward filter --tool swiftlint` does. JSON output is unsupported. A relative path starts
+  `steward filter --tool swiftlint` does. SwiftLint's JSON reporter is unsupported. A relative path starts
   from the workspace (question 28). Log paths resolve against the pull
   request's paths and the built paths the map knows. A path naming a
   file in the checkout, its symbolic links followed and each `..` taken
@@ -835,7 +835,7 @@ at the edge:
 
 Why not the others: B makes the summary disagree with the Files changed
 tab, and its links rot as soon as the merge ref moves. B is also what
-`pr.yml` did until 4.9 replaced its `filter` step with Steward (question
+`pr.yml` did until the workflow replaced its `filter` step with Steward (question
 56): the step diffed `origin/<base>...HEAD` on the merge commit, and the
 check runs it annotated sit on the head commit (this repository's
 `pull_request` runs report the head SHA), so in the shifted case its
@@ -855,7 +855,7 @@ Constraints this puts on the workflow:
   tip, their merge base, and the built commit in the local repository.
   `actions/checkout`'s default depth of 1 has only the merge commit. The
   quickstart's workflow without the Action says `fetch-depth: 0`. The
-  composite Action (4.8) fetches the whole history of the base and head
+  composite Action fetches the whole history of the base and head
   commits when the checkout is shallow, and nothing on a full clone:
   fetching just enough, back to the merge base, was weighed and dropped
   as more code than the time it saves is worth (steward-action's
@@ -885,8 +885,8 @@ Constraints this puts on the workflow:
   trust the directory itself, because that's git's safety check to keep.
   It fails with git's error and names the fix to run before it,
   `git config --global --add safe.directory "$GITHUB_WORKSPACE"`. The
-  Action (4.8) sets it for the workspace, and the quickstart (4.7) and
-  the docs (4.10) cover workflows without the Action.
+  Action sets it for the workspace, and the quickstart and
+  the docs cover workflows without the Action.
 
 ## 4. The report (S4)
 
@@ -894,7 +894,8 @@ Evaluating rules and posting their results are separate stages joined by
 one value:
 
 ```swift
-/// The versioned findings and pull request metadata for one run.
+/// What one run of a Dangerfile found, ready to render or to hand to a
+/// later job.
 public struct Report: Sendable, Hashable, Codable {
     public var schemaVersion: Int     // 1; bumped on any breaking change
     public var repository: String     // owner/name of the base repository
@@ -954,6 +955,8 @@ Never check out or execute pull request code in a privileged job,
 including jobs triggered by `workflow_run` or `pull_request_target`.
 Doing so can expose base repository secrets. A versioned report keeps
 data separate from execution and lets readers reject incompatible schemas.
+The cost is a public JSON contract to maintain. Keep the schema small
+and change `schema_version` when compatibility breaks.
 
 ## 5. The summary comment (S5)
 
@@ -969,7 +972,7 @@ the renderer never sees it. Two choices are left:
   only counts if the token's own account wrote it: `github-actions[bot]`
   by default, and `--summary-author <login>` for a PAT or a GitHub App
   token (the login compared ignoring case). **Decided 2026-10-27
-  (question 22):** the Action (4.8) exposes the option as an input.
+  (question 22):** the Action exposes the option as an input.
   danger-js has no such filter: any comment containing its `DangerID` marker and
   "Generated by" is fair game for it to overwrite or delete.
 - **One summary or several.** danger-js keys its marker
@@ -1120,7 +1123,7 @@ compare-and-set, so the sticky comment isn't race-free. The checks
 above cover a run whose head moved and one run's own retries; they
 can't order two runs against each other, and two runs posting at once
 can leave a duplicate, or no summary until the next run posts. That's
-why the Action's documentation (4.8) sets the group. Runs with
+why the Action's documentation sets the group. Runs with
 different ids (question 114) never find each other's summary, so their
 summaries may be posted at once, as a matrix's entries post them;
 section 9 says what hasn't been tried for their reviews.
@@ -1257,7 +1260,7 @@ Dangerfile, writes its results as JSON, and hands them to danger-js,
 which needs Node and does all the posting. Steward replaces both halves.
 The table maps every call a Dangerfile commonly makes, read from
 danger-swift's source at that tag; the
-[migration guide](migrating-from-danger-swift.md) (4.10) grew out of it.
+[migration guide](migrating-from-danger-swift.md) grew out of it.
 `context` is the rule closure's parameter.
 
 | danger-swift | Steward v1 | Notes |
@@ -1283,10 +1286,10 @@ danger-swift's source at that tag; the
 | `danger.github.reviews`, `.requestedReviewers` | – | Would need the API from rules; not in v1 |
 | `danger.github.api` (OctoKit) | – | The host isn't exposed to rules in v1 |
 | `danger.gitLab`, `.bitbucketCloud`, `.bitbucketServer` | – | GitHub only, behind the seam |
-| `SwiftLint.lint(inline: true, …)` | `Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])` | Reads a report the workflow already produced instead of running SwiftLint, and keeps only changed lines (4.5); also xcodebuild, SwiftFormat, Sonar. `strict: true`, which makes every violation an error, is `failingOn: .warning` |
+| `SwiftLint.lint(inline: true, …)` | `Rule.diagnosticsOnChangedLines(in: [.swiftLint("swiftlint.log")])` | Reads a report the workflow already produced instead of running SwiftLint, and keeps only changed lines; also xcodebuild, SwiftFormat, Sonar. `strict: true`, which makes every violation an error, is `failingOn: .warning` |
 | `// fileImport: Other.swift` | Another file in the `Dangerfile` target | It's an ordinary package |
 | `import X // package: <url>`, or a `DangerDeps` library product | `dependencies:` in `Dangerfile/Package.swift` | |
-| `danger-swift ci` | The composite Action (4.8), which runs `swift run` in `Dangerfile/` | |
+| `danger-swift ci` | The composite Action, which runs `swift run` in `Dangerfile/` | |
 | `danger-swift local` | `swift run` in `Dangerfile/` outside Actions: a dry run (`--base`, `--pull-request`) | |
 | `danger-swift pr <url>` | – | Dry runs use a local checkout |
 | `danger-swift edit` | Open `Dangerfile/Package.swift` in Xcode | |
@@ -1646,7 +1649,7 @@ answer takes precedence. Examples in this section can use earlier names.
     document first sketched.
 12. **Activity types (S2). Answered 2026-10-26: add `ready_for_review`.**
     Other supported types include `opened`, `synchronize`, `reopened`,
-    `edited` and `stacked`. Steward rejects `labeled`.
+    `edited` and `stacked`. Other types, including `labeled`, are refused.
 13. **A checkout without the merge commit (S3). Answered 2026-10-26: fall
     back to `HEAD`, only when it's the head.** When the checkout lacks
     `GITHUB_SHA` and `HEAD` is the pull request's head commit, the head is
@@ -1657,8 +1660,8 @@ answer takes precedence. Examples in this section can use earlier names.
     `safe.directory`.** It's a git safety check. The `gitFailed` error
     names the fix,
     `git config --global --add safe.directory "$GITHUB_WORKSPACE"`; the
-    Action (4.8) sets it for the workspace, and the quickstart (4.7) and
-    the docs (4.10) cover workflows without the Action. `pr.yml`'s Linux
+    Action sets it for the workspace, and the quickstart and
+    the docs cover workflows without the Action. `pr.yml`'s Linux
     job keeps setting it.
 15. **Products (S8).** The package exposes both `Steward` and `StewardTesting`.
 16. **Re-exports (S8). Answered 2026-10-26: yes.** `Steward` re-exports
@@ -1687,7 +1690,7 @@ answer takes precedence. Examples in this section can use earlier names.
 22. **The summary's author (S5). Answered 2026-10-27: `--summary-author
     <login>`**. Only comments by that account count as the summary; the
     default is `github-actions[bot]`, the login is compared ignoring case,
-    and the Action (4.8) exposes it as an input for a PAT or a GitHub App
+    and the Action exposes it as an input for a PAT or a GitHub App
     token.
 23. **The comment's budget (S5). Answered 2026-10-27: public API.**
     `PullRequestHost.maximumSummarySize` is the byte budget the renderer

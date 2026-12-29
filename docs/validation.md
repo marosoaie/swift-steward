@@ -21,11 +21,20 @@ A job that never gets a runner provides no validation evidence.
 
 ## How each run was checked
 
-Compare the log, job summary and pull request against the changed lines
-at the head that actually ran. Sign in to read the job summary. On a
-reopened pull request, check the merge commit before assuming it changed.
-Inspect annotations with `GET /repos/{owner}/{repo}/check-runs/{id}/annotations`.
-GitHub can add its own annotations on `.github`.
+- Compare the log, job summary and pull request against the changed
+  lines at the head that ran. Enable rename detection when diffing from
+  the merge base to avoid counting unchanged lines as new.
+- A reopened pull request can reuse the previous test merge commit.
+  A push or rebase refreshes it.
+- Sign in to read the job summary or open the Summary group in the log.
+- The sample runs showed at most ten GitHub annotations per type per
+  step. Check the summary for additional findings and the log if the
+  summary was truncated. The annotations endpoint
+  (`GET /repos/{owner}/{repo}/check-runs/{id}/annotations`) can include
+  GitHub's own annotations on `.github`.
+- If posting fails with a read-only token on a same-repository run,
+  check `pull-requests: write`. Look for findings in the job summary
+  and annotations. Fork runs skip posting.
 
 ## NetNewsWire
 
@@ -69,5 +78,4 @@ when there are no located errors in that log, to avoid compiler repeats.
 ### B5: one diagnostic from two logs
 
 The rule suppresses exact matches from earlier reports, comparing path,
-line, column, severity, message and rule. Repeats within one report
-are separate. See the [quickstart](quickstart.md) for log setup.
+line, column, severity, message and rule. The rule logs the count it omits and keeps repeats within one report. See the [quickstart](quickstart.md) for log setup.
