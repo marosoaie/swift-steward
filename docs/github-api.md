@@ -427,8 +427,9 @@ That needs `SWIFT_DETERMINISTIC_HASHING=1`, which the script sets.
 dictionaries and writes their keys in hash order, and Swift seeds its
 hashing randomly per process: without the variable, every run reordered
 about 450 lines of `openapi.yaml`, on either platform. The generated Swift
-didn't change. Platform-specific ordering of free-form keys can cause
-a regeneration check to fail even when the generated Swift is identical.
+didn't change. If platform-specific hashing changes the order of free-form
+keys despite `SWIFT_DETERMINISTIC_HASHING=1`, sort those keys in
+`github-spec-fix` and rerun the regeneration check.
 
 ## Coverage
 

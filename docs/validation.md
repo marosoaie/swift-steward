@@ -1,10 +1,30 @@
-# Checking a Steward run
+# Validating Steward
+
+## At a glance
+
+Use the [quickstart](quickstart.md) for a local run and the comparisons
+below to interpret CI output. The [original validation evidence](https://github.com/marosoaie/swift-steward/blob/9a9476d2852bb8df1901c343e9499c2f486bd22c/docs/validation.md)
+includes the per-run results and reproduction details.
+
+## steward-playground
+
+Seven pull requests exercised 14 runs with Python diagnostics converted
+to SonarQube responses. Every reported finding matched a changed line.
+
+## Clean installs
+
+Run `steward --version` and check the version against the intended release.
+
+<a id="the-maintainers-private-app"></a>
+
+A job that never gets a runner provides no validation evidence.
 
 ## How each run was checked
 
 Compare the log, job summary and pull request against the changed lines
 at the head that actually ran. Sign in to read the job summary. On a
 reopened pull request, check the merge commit before assuming it changed.
+Inspect annotations with `GET /repos/{owner}/{repo}/check-runs/{id}/annotations`.
 GitHub can add its own annotations on `.github`.
 
 ## NetNewsWire
@@ -18,12 +38,14 @@ that the app built successfully. Keep the build step's own exit status.
 A port of a Dangerfile produced its expected size warning on the first
 run and omitted all seven SwiftLint diagnostics outside the change.
 See the [migration guide](migrating-from-danger-swift.md) and
-[test rules against fixtures](rule-tests.md) before enabling posting.
+[test rules against fixtures](rule-tests.md) to check expected findings.
 
 ## A pull request from a fork
 
 Read the log and job summary. Steward skips posting to fork pull requests.
 See [report handling](danger.md#4-the-report-s4).
+
+<a id="findings"></a>
 
 ## Questions
 

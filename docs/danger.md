@@ -56,7 +56,7 @@ What already exists and this design builds on:
   (change kind, `DiffPath` byte paths, modes, binary flag), hunks, and
   `DiffLine`s with old and new line numbers; a `damage` event reports
   local recoveries (`.info`) and abandoned files (`.error`), which tools
-  log. On macOS, Steward requires version 26.
+  log. The minimum macOS version is 26.
 - **The host seam** (step 3.5, [`docs/github-api.md`](github-api.md#the-host-seam)):
   `PullRequestHost` reads a `PullRequest` and finds, creates, updates,
   and deletes the summary comment, which `GitHubHost` recognizes by its
@@ -134,7 +134,7 @@ public struct Finding: Sendable, Hashable, Codable {
     public static func warning(_ text: String, at location: Location? = nil) -> Finding
     public static func message(_ text: String, at location: Location? = nil) -> Finding
     public static func markdown(_ text: String, at location: Location? = nil) -> Finding
-    // Rule.changedFiles' sentence for a file it skips (step C10)
+    // Rule.changedFiles' sentence for a file it skips
     public static func skipped(_ path: String, _ reason: String, by rule: String, as kind: Kind = .warning) -> Finding
 }
 ```
@@ -297,13 +297,13 @@ Rule.changedFiles("JSON", in: "**/*.json") { file in
 - **What the check gets.** A `ChangedFile`: the path, the bytes at the
   head, the lines the pull request adds or rewrites, as
   `changedLineNumbers(in:)` gives them, and the lines that follow what it
-  deletes, as `lineNumbersAfterDeletions(in:)` gives them (step C9, below).
+  deletes, as `lineNumbersAfterDeletions(in:)` gives them.
 - **Skipped, in the report and the log.** A symbolic link or a
   submodule, which has no contents to check, and a file over `limit:`
   (1 MiB by default). Git gives no mode for a link or a submodule it
   only renames, so a rename without one is skipped too when the head
   has no regular file there. Each skip is a finding at the file, a
-  warning unless `reportingSkipsAs:` names another kind (step C8, below),
+  warning unless `reportingSkipsAs:` names another kind,
   and a line in the log, as
   `JSON: skipped big.json, 2097152 bytes, over the limit of 1048576`.
 - **Failed, never skipped.** A file the diff lists at the head that the
@@ -354,7 +354,7 @@ Rule.changedFiles("Licence header", in: "Sources/**", limit: 64 << 10, reporting
 - **A file the check passes over itself is the check's to report,**
   with a finding too, as the overload with a log shows: a line in the
   log is one a reviewer never sees, and the pull request may write the
-  marker that skips it. `Finding.skipped` (step C10, below) says it in
+  marker that skips it. `Finding.skipped` says it in
   the rule's words.
 - **No silent kind.** `.message` is the quietest. A file the rule
   should never check, such as a vendored folder, belongs in
@@ -366,8 +366,8 @@ Rule.changedFiles("Licence header", in: "Sources/**", limit: 64 << 10, reporting
 - **In diff order.** Skips and the check's findings come in the order
   of the diff's files, as the files are checked.
 
-**A check's own skips.** S4's `Rule.swiftSource` skips files of its own, those
-with syntax errors, and would otherwise copy C8's sentence, and the two
+**A check's own skips.** `Rule.swiftSource` in steward-lang-swift skips files of its own, those
+with syntax errors, and would otherwise copy the skip message above, and the two
 would drift. `Finding.skipped` gives that sentence, at the file, of the
 kind asked for, a warning by default; `Rule.changedFiles` builds its own
 skips' text in the same place:
@@ -389,7 +389,7 @@ Rule.changedFiles("Licence header", in: "Sources/**/*.swift") { file, log in
 - **The reason is Markdown, as written,** after a comma, so an
   appositive reads best: "a generated file", "with syntax errors". Text
   from the pull request in it goes through `Markdown.escaped` first; the
-  rule's name is escaped and the path is a code span, as in C8.
+  rule's name is escaped and the path is a code span, as in the skip message above.
 - **No log line.** A factory with a side effect would surprise; a check
   that logs its skips, as the rule does, writes the line itself.
 
@@ -444,7 +444,7 @@ public struct Context: Sendable, Equatable {
 public protocol LocalRepository: Sendable {
     func contents(ofFileAt path: String, in commit: String, limit: Int) async throws -> FileContents
     func contents(ofFilesAt paths: [String], in commit: String, limit: Int) async throws -> [FileContents]
-    // Step C7: the diagnostics rule's `builtAt:` commits, without running git itself.
+    // The diagnostics rule's `builtAt:` commits, without running git itself.
     func commit(named name: String) async throws -> String?
     func lineMap(from built: String, to head: String, attributesFrom mergeBase: String) async throws -> LineMap
 }                                         // defaults: single reads in turn; no commits; only the identity map
@@ -518,7 +518,7 @@ Where each part comes from (step 4.2):
   includes `pull_request_target`, which runs in the context of the
   default branch, so its checkout isn't the pull request at all.
   **Decided 2026-10-26 (question 12):** `ready_for_review` joins the
-  list. Other events such as `labeled` are refused. `stacked`, which GitHub
+  list. Other activity types such as `labeled` are refused. `stacked`, which GitHub
   sends when a pull request joins a stack, joins the list and runs as
   `synchronize` does.
 - **`git`** from the local checkout: `git diff` from the merge base to
@@ -538,7 +538,7 @@ Where each part comes from (step 4.2):
   from the user's or the system's attributes file: a pull request could
   mark its own files `-diff`, and git would show none of their lines. The
   log is read with NUL-separated `--format` fields, so any subject parses.
-- **`localRepository`**, through git (Phase 6, step C1).
+- **`localRepository`**, through git.
   `git ls-tree` gives each path's mode, object, and size at the commit.
   Paths reach it through `xargs -0`, on standard input, because macOS's
   `Process` rewrites its arguments to their canonical decomposition
@@ -894,7 +894,7 @@ Evaluating rules and posting their results are separate stages joined by
 one value:
 
 ```swift
-/// The findings from one run of a Dangerfile.
+/// The versioned findings and pull request metadata for one run.
 public struct Report: Sendable, Hashable, Codable {
     public var schemaVersion: Int     // 1; bumped on any breaking change
     public var repository: String     // owner/name of the base repository
@@ -950,8 +950,9 @@ with write permissions must enforce all of these constraints.
   number of findings and on each text before rendering, and the summary's
   own size limit (section 5).
 
-Never execute pull request code in a privileged `pull_request_target`
-job. It can expose base repository secrets. A versioned report keeps
+Never check out or execute pull request code in a privileged job,
+including jobs triggered by `workflow_run` or `pull_request_target`.
+Doing so can expose base repository secrets. A versioned report keeps
 data separate from execution and lets readers reject incompatible schemas.
 
 ## 5. The summary comment (S5)
@@ -1384,7 +1385,7 @@ comment on a pull request. The REST docs list `issues: write` as enough
 for issue comments too, but on a pull request it isn't: with it alone,
 creating a comment failed with 403, "Resource not accessible by
 integration", in steward-action#1's CI, while `pull-requests: write`
-alone created, updated, and deleted one (see [Checks](#checks)). The Action can ship separately.
+alone created, updated, and deleted one (see [Checks](#checks)). The Action ships separately.
 
 | | A. `action.yml` at swift-steward's root | B. A separate `marosoaie/steward-action` |
 |---|---|---|
@@ -1602,21 +1603,21 @@ changed-line checks and the comment cap independently.
 
 For setup see the [quickstart](quickstart.md). For fixtures see
 [testing rules](rule-tests.md).
+
 ## Answered questions
 
 The numbers are stable references. Where decisions changed, the newer
 answer takes precedence. Examples in this section can use earlier names.
+
 1. **Rule shape (S1). Answered 2026-10-26: pure closures**. Rules are pure `(Context) async throws -> [Finding]`
    closures composed with a result builder, not an `inout` report.
-2. **Broken rules and order (S1). Answered 2026-10-26: yes to both**
-  . A rule that throws becomes a failure of that rule
+2. **Broken rules and order (S1). Answered 2026-10-26: yes to both**. A rule that throws becomes a failure of that rule
    while the others still run, and rules run one at a time in
    declaration order.
 3. **Line numbers (S3). Answered 2026-10-26: head coordinates**. Everything is in head coordinates, and build-log lines are
    mapped from the built tree (the merge commit by default) before
    matching.
-4. **Posting failures (S6). Answered 2026-10-26: findings decide**
-  . A failed post leaves the exit
+4. **Posting failures (S6). Answered 2026-10-26: findings decide**. A failed post leaves the exit
    code to the findings and warns; `--fail-on-post-error` opts into
    failing the job.
 5. **Nothing to report (S5). Answered 2026-10-26: all clear**. An existing summary is updated to "all clear"; a clean pull
@@ -1628,10 +1629,12 @@ answer takes precedence. Examples in this section can use earlier names.
    built from the head commit (subject as title, body as description,
    git user as author, no labels, sizes from the local diff), and the
    printed summary says it's a placeholder.
-7. **Several Dangerfiles (S5).** Give each posting job a distinct `--id`
+7. **Several Dangerfiles (S5).** Originally only one job could post.
+   Give each posting job a distinct `--id`
    to avoid replacing another job's comments (question 114).
 8. **Where the Action lives (S8).** Pin an exact release of
-   `steward-action` or a commit SHA (question 69).
+   `steward-action` or a commit SHA (question 69). The Action lives in
+   a separate repository.
 9. **Paths in the DSL (S2).** The file lists and `Location`
    use `String`, decoded lossily from the model's `DiffPath` bytes;
    rules that must be exact use `DiffPath` in `diff`.
@@ -1657,8 +1660,7 @@ answer takes precedence. Examples in this section can use earlier names.
     Action (4.8) sets it for the workspace, and the quickstart (4.7) and
     the docs (4.10) cover workflows without the Action. `pr.yml`'s Linux
     job keeps setting it.
-15. **When `Steward` becomes a product (S8). Answered 2026-10-26: in 4.6,
-    with `StewardTesting`**. Step 4.3 adds no product.
+15. **Products (S8).** The package exposes both `Steward` and `StewardTesting`.
 16. **Re-exports (S8). Answered 2026-10-26: yes.** `Steward` re-exports
     `GitDiffKit` and `PullRequestHosting` with `@_exported import`, so a
     Dangerfile needs only `import Steward`, with `MemberImportVisibility`
@@ -1700,8 +1702,7 @@ answer takes precedence. Examples in this section can use earlier names.
     request's skipped post is a `::notice title=Steward::` annotation, not
     a warning: nothing is wrong, and a warning on every fork pull request
     would teach people to ignore Steward's warnings.
-26. **Diagnostic sources (S3). Answered 2026-10-27: a struct, as built**
-   .
+26. **Diagnostic sources (S3). Answered 2026-10-27: a struct, as built**.
     `DiagnosticSource` has static factories, not public cases, so kinds
     and options can be added without breaking a `switch`.
 27. **SwiftLint's reporter (S3). Answered 2026-10-27: the default
@@ -1792,8 +1793,7 @@ answer takes precedence. Examples in this section can use earlier names.
     plus the size counting, the damage sentence, and GitHub's summary
     size it shares with the runner, not public API on `Runner`.
 45. **Where the template lives (S8). Answered 2026-10-27:
-    `Templates/Dangerfile`, as built** ("Go with your recommendations",
-    for all seven of #32's questions). Users copy it with the one
+    `Templates/Dangerfile`.** Users copy it with the one
     `curl | tar` line the quickstart gives, which needs only curl and tar.
     The root `Dangerfile/` checks this repository's own pull requests.
 46. **Template version (S8).** The quickstart downloads a tagged template.
@@ -1820,8 +1820,7 @@ answer takes precedence. Examples in this section can use earlier names.
     cache, as steward-action's main branch keeps none
     ([steward-action#19](https://github.com/marosoaie/steward-action/pull/19)).
 52. **Which rules each repository gets (S8). Answered 2026-10-28: rules
-    that each enforce a line of the repository's AGENTS.md, as built**
-   . swift-steward: the diagnostics rule, a
+    that each enforce a line of the repository's AGENTS.md, as built**. swift-steward: the diagnostics rule, a
     warning when `Release.version` changes, and a warning when a licence
     or notice file arrives without an entry in `THIRD_PARTY_NOTICES.md`.
     git-diff-parser: the diagnostics rule, a failure at each dependency
@@ -1897,7 +1896,7 @@ answer takes precedence. Examples in this section can use earlier names.
     until 1.0.** swift-steward restarts at 0.1.0 and withdraws
     v1.0.0–v2.0.0, and the Action's first release is `v0.1.0`. Under 0.x
     a minor release may break, so workflows pin an exact tag such as
-    `@v0.1.0`, or a SHA (question 62).
+    `@v0.1.0`, or a SHA (question 62). There is no moving `v1` tag.
 70. **`DiffParser` and `ChangedLines.lines(in:)` (R1). Answered
     2026-11-08: removed**, in GitDiffKit 0.3.0. `ChangedLines(diff:)` stays, and
     streaming goes through `DiffEventParser(consumer:
@@ -1924,7 +1923,7 @@ answer takes precedence. Examples in this section can use earlier names.
     parameter,** `diagnosticsOnChangedLines(in:failingOn:named:)`,
     defaulting to "Diagnostics on changed lines", so two such rules can
     be told apart.
-77. **Location (S6, R8).** A path can include a line number but no column.
+77. **Location (S6, R8).** A `Location` has a path and an optional line, but no column.
 78. **Enums that will grow (R9). Answered 2026-11-08: `@nonexhaustive`**
     on `Finding.Kind`, `Run.Mode`, `PullRequestHostError.Kind` and
     `FakePullRequestHost.Request`. `DiagnosticSeverity`,
