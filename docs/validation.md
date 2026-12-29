@@ -1,21 +1,27 @@
 # Validating Steward
 
+<a id="the-maintainers-private-app"></a>
+
+<a id="findings"></a>
+
 ## At a glance
 
 Use the [quickstart](quickstart.md) for a local run and the comparisons
 below to interpret CI output. The [original validation evidence](https://github.com/marosoaie/swift-steward/blob/9a9476d2852bb8df1901c343e9499c2f486bd22c/docs/validation.md)
-includes the per-run results and reproduction details.
+includes the per-run results and reproduction details. The counts
+below describe 24 pull requests checked by November 2, 2026, before
+the changes described in B4 and B5. The private app and a separate
+fork posting test were skipped. The fork section describes current
+behavior.
 
 ## steward-playground
 
 Seven pull requests exercised 14 runs with Python diagnostics converted
-to SonarQube responses. Every reported finding matched a changed line.
+to SonarQube responses. Every located finding matched a changed line.
 
 ## Clean installs
 
 Run `steward --version` and check the version against the intended release.
-
-<a id="the-maintainers-private-app"></a>
 
 ## How each run was checked
 
@@ -52,8 +58,6 @@ See the [migration guide](migrating-from-danger-swift.md) and
 
 Read the log and job summary. Steward skips posting to fork pull requests.
 See [report handling](danger.md#4-the-report-s4).
-
-<a id="findings"></a>
 
 ## Questions
 
