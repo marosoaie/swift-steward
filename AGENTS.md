@@ -279,5 +279,4 @@ iteration), never narration of the next line.
   its tag.
   Versions restarted at 0.1.0 on 2026-11-02 (v1.0.0–v2.0.0 were
   withdrawn). Under 0.x a minor release may break, so workflows pin an
-  exact tag such as `@v0.1.1`, or a SHA; a moving `v1` tag waits for 1.0,
-  which follows the maintainer's own external testing.
+  exact tag such as `@v0.1.1`, or a SHA.
