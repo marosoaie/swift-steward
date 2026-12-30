@@ -12,18 +12,18 @@ for SwiftPM. The local run needs no remote, token or GitHub permissions.
 
 Run these commands in one terminal outside GitHub Actions. They create
 a temporary repository with one function on `main` and add a second
-function on `add-load`. Stop if any command fails. Stay in the temporary
-directory for the rest of the guide.
+function on `add-load`. Continue only if setup succeeded and
+`git branch --show-current` prints `add-load`. Stay in this directory.
 
 ```sh
-demo=$(mktemp -d) && cd "$demo"
-git init -q -b main
-printf 'func existing() {}\n' > App.swift
-git add App.swift
-git commit -qm 'Start with one function'
-git switch -c add-load
-printf 'func load() {}\n' >> App.swift
-git add App.swift
+demo=$(mktemp -d) && cd "$demo" &&
+git init -q -b main &&
+printf 'func existing() {}\n' > App.swift &&
+git add App.swift &&
+git commit -qm 'Start with one function' &&
+git switch -c add-load &&
+printf 'func load() {}\n' >> App.swift &&
+git add App.swift &&
 git commit -qm 'Add load'
 ```
 
@@ -43,7 +43,7 @@ let package = Package(
     name: "Dangerfile",
     platforms: [.macOS(.v26)],
     dependencies: [
-        .package(url: "https://github.com/marosoaie/swift-steward.git", exact: "0.6.1"),
+        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.6.0")),
     ],
     targets: [
         .executableTarget(

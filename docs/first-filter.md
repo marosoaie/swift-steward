@@ -10,35 +10,36 @@ Filtering local files needs no token, GitHub permissions or network access.
 
 ## Get the command
 
-If `steward --version` already prints `0.6.1`, skip this step. Otherwise
+Use one terminal throughout so it keeps the same `PATH`. If you have
+`steward filter` already, skip this step. Otherwise
 use the [installation options](../README.md#installation) or build the
 example version in a temporary directory. Building needs network access
 and Swift 6.2 or later on macOS 26 or later or Linux.
 
 ```sh
-tool=$(mktemp -d)
-git clone --depth 1 --branch v0.6.1 https://github.com/marosoaie/swift-steward.git "$tool/swift-steward"
-swift build --package-path "$tool/swift-steward" --product steward
-export PATH="$(swift build --package-path "$tool/swift-steward" --show-bin-path):$PATH"
+tool=$(mktemp -d) &&
+git clone --depth 1 --branch v0.6.1 https://github.com/marosoaie/swift-steward.git "$tool/swift-steward" &&
+swift build --package-path "$tool/swift-steward" --product steward &&
+export PATH="$(swift build --package-path "$tool/swift-steward" --show-bin-path):$PATH" &&
 steward --version
 ```
 
 ## Change one line in a sample repository
 
-Run these commands in one terminal outside GitHub Actions. They create
+These commands create
 a temporary repository with one function on `main` and add a second
-function on `add-load`. Stop if any command fails. Stay in the temporary
-directory for the rest of the guide.
+function on `add-load`. Continue only if setup succeeded and
+`git branch --show-current` prints `add-load`. Stay in this directory.
 
 ```sh
-demo=$(mktemp -d) && cd "$demo"
-git init -q -b main
-printf 'func existing() {}\n' > App.swift
-git add App.swift
-git commit -qm 'Start with one function'
-git switch -c add-load
-printf 'func load() {}\n' >> App.swift
-git add App.swift
+demo=$(mktemp -d) && cd "$demo" &&
+git init -q -b main &&
+printf 'func existing() {}\n' > App.swift &&
+git add App.swift &&
+git commit -qm 'Start with one function' &&
+git switch -c add-load &&
+printf 'func load() {}\n' >> App.swift &&
+git add App.swift &&
 git commit -qm 'Add load'
 ```
 
@@ -65,10 +66,14 @@ you edit its line. It doesn't need a previous build log.
 ## Check the result
 
 Compare the head with itself. This time the diff is empty, so the same
-log should produce no output.
+log should produce no output and exit 0. Then edit only line 1 in the
+working tree and compare it with `HEAD`. Expect just the `existing`
+warning on line 1 and exit 0.
 
 ```sh
 git diff HEAD HEAD | steward filter build.log --diff - --format text
+printf 'func existing() { }\nfunc load() {}\n' > App.swift
+git diff HEAD -- App.swift | steward filter build.log --diff - --format text
 ```
 
 If the first run was also empty, run `git diff main...HEAD -- App.swift`.
