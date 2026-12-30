@@ -75,14 +75,23 @@ you edit its line. It doesn't need a previous build log.
 ## Check the result
 
 Compare the head with itself. This time the diff is empty, so the same
-log should produce no output and exit 0. Then edit only line 1 in the
-working tree and compare it with `HEAD`. Expect just the `existing`
-warning on line 1 and exit 0.
+log should produce no output and exit 0.
 
 ```sh
 git diff HEAD HEAD | steward filter build.log --diff - --format text
+```
+
+Now edit only line 1 in the working tree and compare it with `HEAD`.
+
+```sh
 printf 'func existing() { }\nfunc load() {}\n' > App.swift
 git diff HEAD -- App.swift | steward filter build.log --diff - --format text
+```
+
+Expect exit 0 and just the warning on line 1.
+
+```text
+App.swift:1:6: warning: existing
 ```
 
 ## Use your own log

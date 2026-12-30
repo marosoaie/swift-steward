@@ -273,7 +273,9 @@ iteration), never narration of the next line.
   with the quickstart tarball. The quickstart and `docs/first-swift-rule.md`
   use steward-lang-swift's latest minor release. Update both only after
   steward-lang-swift releases a version requiring the new Steward minor.
-  After the release publishes, run all three walkthroughs against the tags.
+  After publication, run all three walkthroughs. The Swift source example
+  gets Steward through steward-lang-swift and may still use the previous
+  minor. Rerun it after updating the steward-lang-swift requirement.
   The quickstart's two pins of steward-action and `pr.yml`'s name the
   Action's latest release, `@v0.3.0`, as git-diff-parser's and
   steward-lang-swift's do; a new release of the Action moves them all to
