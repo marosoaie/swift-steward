@@ -42,8 +42,9 @@ Run `steward --version` and check the version against the intended release.
 
 ## NetNewsWire
 
-In 38 runs on 16 app changes, the comparison found 406 findings on the
-expected lines. Steward now [reports errors off changed lines](#b4-a-broken-build-whose-errors-arent-on-changed-lines).
+Steward ran 38 times across 16 pull requests. Counting only the final
+run of each pull request, all 406 findings appeared on the expected lines.
+Steward now [reports errors off changed lines](#b4-a-broken-build-whose-errors-arent-on-changed-lines).
 Keep the build step's exit status too. A failed build can leave no
 parseable error in the log.
 

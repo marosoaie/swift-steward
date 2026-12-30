@@ -25,7 +25,7 @@ replaced.
 | S3 | Line numbers | **Decided 2026-10-26; the built-in rule's paths and severities 2026-10-27.** Head coordinates everywhere: `context.git` is `base...head`, and build-log lines are mapped from the built tree (the merge commit by default, or the head when only the head is checked out) to the head before matching; Steward leaves `safe.directory` to the workflow. The built-in rule resolves a path the checkout has exactly before trying suffixes, and fails on diagnostics at or above a severity, errors by default | Merge coordinates throughout; build the head instead; two diffs |
 | S4 | Report | A versioned `Codable` report carries findings with fixed snake-case keys. The generator is `Steward <version>`, using the CLI version. Runs evaluate, render and post in one process, skipping posting for forks. | Pre-rendered Markdown in the artifact or `pull_request_target` |
 | S5 | Summary comment | **Clean case, markers, the headline's notes, and the size budget's step decided 2026-10-26; the author option and the budget's API 2026-10-27; a run's id 2026-12-09.** The marker on the first line, keyed by a run's `--id` when it has one, only the token's own comments (`--summary-author` names another account); danger-style tables per kind with head-commit links; 65,536 UTF-8 bytes, cut from the end, everything in the job summary or the report artifact; "all clear" in place of a resolved summary; skip posting when the head moved | Lists instead of tables; deleting or always posting when clean |
-| S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, each finding with a location is also an annotation on its head line, unless its review comment is posted (section 9); a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
+| S6 | Posting failures | **Decided 2026-10-26; the wait's API and the fork notice 2026-10-27; the annotations 2026-10-28; shared rule names 2026-11-13.** Findings alone decide the exit code (0 clean, 1 failures, 2 Steward broken); a posting failure is a warning annotation plus the job summary, one retry for transient errors, waiting as long as `retryAfter` says, and `--fail-on-post-error` opts into failing; on fork pull requests the rules run and posting is skipped with a notice; in CI, located failures, warnings and messages receive annotations unless their review comments are present after the run (section 9). Markdown findings can have review comments but never annotations; a run whose rules share a name warns once, before they run | Always fail; fail on configuration errors only; refusing to run on forks |
 | S7 | danger-swift mapping | Same vocabulary, reshaped: static factories for the four kinds, `context.git` and `context.pullRequest` for `danger.git` and `danger.github.pullRequest`, packages instead of `fileImport`/inline deps; no suggestions or API access, and opt-in review comments | Source compatibility |
 | S8 | Packaging and the Action | A separate Dangerfile package uses `Steward` and `StewardTesting`. Steward re-exports `GitDiffKit` and `PullRequestHosting`. CI tests the template against the checkout. The Action ships separately. | Bundling `action.yml` with the package |
 | S9 | Review comments | **Decided 2026-12-07.** Opt-in on a rule or a list of rules such as a group (`postingReviewComments()`), or on a single finding (`postingReviewComment()`), resolved into the findings when a rule is evaluated and carried in the report as `review_comment`; posted after the summary comment, on lines the pull request adds or rewrites, at most 25 a run, in one review, or one per file when GitHub refuses that; kept in step with the findings, a fixed finding's comment deleted | A parameter on the factories; a destination type; new kinds; resolving threads through GraphQL |
@@ -1155,13 +1155,14 @@ section 9 says what hasn't been tried for their reviews.
    `GITHUB_TOKEN`; a step without it warns and sends no request. After
    the summary comment come the review comments the findings ask for
    (section 9).
-6. **Annotate**, in CI only: each finding with a location becomes a
+6. **Annotate** in CI. A located failure, warning or message becomes a
    workflow command at its path and head line, titled `Steward`, so it
    shows on that line in Files changed. A failure is an `::error`, a
    warning a `::warning`, and a message a `::notice`. A location
    without a line annotates the whole file, which the check run lists
-   but Files changed doesn't show. Findings without a location, and
-   `markdown` ones, are in the summary only. A finding whose review
+   but Files changed doesn't show. Findings without a location and
+   `markdown` findings never receive annotations. A `markdown` finding
+   on a changed line can still get a review comment. A finding whose review
    comment is on the pull request after the run gets none (section 9,
    2026-12-07). Annotations need no token, so a fork's pull request,
    which skips posting, gets them too. The text is plain: an annotation
@@ -1418,7 +1419,7 @@ posted as a review comment on its line in Files changed, where people
 reply to it and resolve it. It's opt-in, and the summary doesn't change.
 A finding whose review comment is on the pull request after the run,
 posted, edited or left as it was, gets no annotation, since the comment
-shows it on that line already; every other finding keeps its annotation
+shows it on that line already; other eligible findings keep their annotations
 (questions 109–113).
 
 ### Opting in
@@ -1855,7 +1856,9 @@ answer takes precedence. Examples in this section can use earlier names.
 56. **`pr.yml`'s `steward filter` steps (S3). Answered 2026-10-28:
     removed**, once Steward's findings equalled the steps' on #36's own
     runs and `DiagnosticsRuleOracleTests` held the two equal on recorded
-    logs. Steward annotates located findings subject to question 113.
+    logs. In CI, Steward annotates located failures, warnings and
+    messages unless a review comment already shows the finding
+    (question 113). Markdown findings never receive annotations.
 57. **`ActionsRunTests` (S2). Answered 2026-10-28: kept.** The Action's
     runs prove a context is built and posted from, but only the suite
     compares it with git, and only it reaches the Linux job's depth-1
@@ -2241,10 +2244,9 @@ answer takes precedence. Examples in this section can use earlier names.
 113. **A finding's annotation beside its review comment (S9). Decided
      2026-12-07.** A finding with a review comment also had its
      annotation on the same line in Files changed, so its message showed
-     twice. A
-     finding whose review comment is on the pull request after the run,
-     posted, edited or left as it was, gets no annotation. Every other
-     finding keeps its annotation: those of a fork's pull request, those
+     twice. A finding whose review comment is on the pull request after
+     the run, posted, edited or left as it was, gets no annotation.
+     Other eligible findings keep their annotations: those of a fork's pull request, those
      past the 25, and every finding of a run whose posting doesn't
      finish, for a newer head, a summary comment by another account than
      `--summary-author`, a review GitHub refuses for a line or a file, or
