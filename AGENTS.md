@@ -269,11 +269,11 @@ iteration), never narration of the next line.
   new minor release moves them all to it. The quickstart's tarball URL
   names the latest release's tag; every release's version-bump PR moves
   it to the new tag, so each tag's quickstart copies that tag's template.
-  Update the clone tag and example version in `docs/first-filter.md`
+  Update the clone tag in `docs/first-filter.md`
   with the quickstart tarball. The quickstart and `docs/first-swift-rule.md`
   use steward-lang-swift's latest minor release. Update both only after
   steward-lang-swift releases a version requiring the new Steward minor.
-  Run all three walkthroughs against published tags to verify the examples.
+  After the release publishes, run all three walkthroughs against the tags.
   The quickstart's two pins of steward-action and `pr.yml`'s name the
   Action's latest release, `@v0.3.0`, as git-diff-parser's and
   steward-lang-swift's do; a new release of the Action moves them all to

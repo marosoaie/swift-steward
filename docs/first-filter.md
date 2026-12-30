@@ -60,6 +60,15 @@ Expect exit 0 and exactly one line.
 App.swift:2:6: warning: new
 ```
 
+If `steward filter build.log --diff change.diff --format text` prints
+nothing, inspect `change.diff` before continuing. Look for `+func load() {}`
+under `+++ b/App.swift`. If the change is missing, commit the addition
+of `load` on `add-load` and regenerate `change.diff`. If Git produced
+custom output, add `--no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/`
+to each `git diff` command. Check that the log names the same file.
+For absolute paths, pass `--repo-root "$PWD"` to `steward filter` when
+the compiler ran in this checkout.
+
 The filter matches line numbers, so even an old warning will appear if
 you edit its line. It doesn't need a previous build log.
 
@@ -75,11 +84,6 @@ git diff HEAD HEAD | steward filter build.log --diff - --format text
 printf 'func existing() { }\nfunc load() {}\n' > App.swift
 git diff HEAD -- App.swift | steward filter build.log --diff - --format text
 ```
-
-If the first run was also empty, run `git diff main...HEAD -- App.swift`.
-If `load` is missing, commit the edit on `add-load` and regenerate
-`change.diff`. Check that the log names the same file. For absolute paths,
-pass `--repo-root "$PWD"` when the compiler ran in this checkout.
 
 ## Use your own log
 
