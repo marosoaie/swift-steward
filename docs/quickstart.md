@@ -7,6 +7,10 @@ There's no Node and no separate binary: the package's executable is the
 runner. This page sets one up for GitHub Actions.
 [danger.md](danger.md) is the design behind it.
 
+To try a check locally first, [filter a build log](first-filter.md),
+[ask for tests](first-policy.md) or
+[check a Swift declaration](first-swift-rule.md).
+
 You need Swift 6.2 or later, on macOS 26 or Linux, git 2.41 or later,
 an `xargs` with `-0` (macOS's, GNU's, and BusyBox's all have it), and
 GitHub Actions `pull_request` workflows.

@@ -14,6 +14,15 @@ line also shows there in Files changed. It's a pure-Swift
   the pull request's context to its findings, so a test calls it on a
   context built from a diff and checks what it returns, with `swift test`.
 
+**Try one check locally** in a temporary Git repository. Each walkthrough
+shows the expected output and how to verify it without a GitHub token.
+
+| I want to… | Start with |
+| --- | --- |
+| See only warnings on changed lines | [Filter a sample build log](docs/first-filter.md) with the CLI |
+| Ask for tests when a file changes | [Write a pull request rule](docs/first-policy.md) in Swift |
+| Check only the Swift declarations I changed | [Inspect a function](docs/first-swift-rule.md) with StewardSwift |
+
 A built-in rule reports the build and lint diagnostics that land on the
 lines a pull request changes:
 
