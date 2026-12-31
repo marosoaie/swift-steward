@@ -99,5 +99,5 @@ App.swift:1:6: warning: existing
 Keep the build's exit status. A failed build can leave no diagnostics on
 changed lines. In GitHub Actions, checkout needs `contents: read`.
 The filter itself needs no write permission, even for
-`--format github` annotations. See the [CI recipes](../README.md#ci-recipes)
+`--format github` annotations. See the [CI recipes](cli.md#ci-recipes)
 for choosing the diff when CI builds a merge commit.
