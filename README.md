@@ -4,7 +4,7 @@
 locally or let GitHub Actions update one summary comment as you push.
 
 Suppose a pull request edits `App.swift` and leaves `AppTests.swift`
-alone. This rule in a Dangerfile’s `rules` block asks for a test.
+alone. This rule in a Dangerfile's `rules` block asks for a test.
 
 ```swift
 Rule("Source changes need tests") { context in
@@ -28,7 +28,7 @@ satisfies it, so keep running your tests.
 
 Each walkthrough uses a temporary Git repository and needs no GitHub token.
 
-| What do you want to check? | Try it locally | What you’ll see |
+| What do you want to check? | Try it locally | What you'll see |
 | --- | --- | --- |
 | Which build warnings land on lines I changed? | [Filter a sample log](docs/first-filter.md) with the `steward` CLI | Only the warning on line 2 |
 | Did the pull request include a test file? | [Write a rule](docs/first-policy.md) with Steward | The warning above, then a clean run |
@@ -58,7 +58,7 @@ comments. [Fork runs skip posting](docs/quickstart.md#permissions).
 or [inline review comments](docs/quickstart.md#2-write-the-rules).
 A warning alone leaves the check green. You can
 [combine build and lint checks with your own rules](docs/diagnostics.md#combine-diagnostics-and-policy-rules).
-Keep the build’s exit status too. A build can fail outside the changed lines.
+Keep the build's exit status too. A build can fail outside the changed lines.
 
 ## The `steward` command
 
@@ -73,7 +73,8 @@ for this path.
 
 ### Installation
 
-On macOS, install from the [Homebrew tap](https://github.com/marosoaie/homebrew-tap).
+The [Homebrew formula](https://github.com/marosoaie/homebrew-tap/blob/HEAD/Formula/steward.rb)
+builds from source and requires macOS 26+ and Xcode 26+.
 
 ```sh
 brew tap marosoaie/tap
@@ -89,12 +90,15 @@ that call the old name need updating.
 arm64 macOS binaries and SHA-256 checksums. The binaries are unnotarized,
 so Gatekeeper may block a browser download. To download the latest
 archive with GitHub CLI and verify its checksum, run these commands
-in an empty directory. Check for `OK` before extracting the archive.
+in an empty directory.
 
 ```sh
 gh release download -R marosoaie/swift-steward -p '*macos-arm64.zip*'
 shasum -a 256 -c *.zip.sha256
 ```
+
+Look for the ZIP filename followed by `OK`. Only then run `unzip *.zip`.
+The executable is `./steward`.
 
 To build from a checkout with Swift 6.2+ on Linux or macOS 26+, run
 `swift build -c release` and use `.build/release/steward`.
@@ -104,6 +108,7 @@ To build from a checkout with Swift 6.2+ on Linux or macOS 26+, run
 
 ### CI recipes
 
+For GitHub annotations, pass `--format github` to `steward filter`.
 Use a diff that matches the checkout you built. See
 [choosing the diff](docs/cli.md#getting-the-right-diff),
 [CI recipes](docs/cli.md#ci-recipes) and

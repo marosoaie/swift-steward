@@ -109,7 +109,9 @@ If CI built a merge commit, generate the diff locally for that commit.
 checkout (`fetch-depth: 0`), Bash, Git 2.41+ and the CLI built at
 `.build/release/steward`. Replace `xcodebuild build ...` with your build
 command. The build step fails the job if the build fails. The filter
-runs after a successful build to annotate changed lines. The base
+runs after a successful build to annotate changed lines. Even when the
+build exits 0, `--fail-on error` fails the step if the log contains an
+error on a changed line. An invalid diff can also fail the step. The base
 branch's name reaches the scripts through `env:` rather than `${{ }}`
 inside `run:`, so no branch name can become part of a script:
 
