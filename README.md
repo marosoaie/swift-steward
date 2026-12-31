@@ -88,16 +88,16 @@ that call the old name need updating.
 
 [Releases](https://github.com/marosoaie/swift-steward/releases) include
 arm64 macOS binaries and SHA-256 checksums. The binaries are unnotarized,
-so Gatekeeper may block a browser download. To download the latest
-archive with GitHub CLI and verify its checksum, run these commands
-in an empty directory.
+so Gatekeeper may block a browser download. Download the ZIP and its
+`.sha256` file from the release with `curl`, or use GitHub CLI in an
+empty directory. The checksum checks the download for corruption.
 
 ```sh
 gh release download -R marosoaie/swift-steward -p '*macos-arm64.zip*'
 shasum -a 256 -c *.zip.sha256
 ```
 
-Look for the ZIP filename followed by `OK`. Only then run `unzip *.zip`.
+Expect the ZIP filename followed by `OK`. Extract it with `unzip *.zip`.
 The executable is `./steward`.
 
 To build from a checkout with Swift 6.2+ on Linux or macOS 26+, run

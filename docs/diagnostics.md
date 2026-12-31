@@ -124,11 +124,10 @@ can map diagnostics from the merge commit to the pull request head.
   one that quotes a whole diff, or several such patches concatenated,
   can be read wrongly; `git show` and `git log -p` indent the message,
   and are read.
-- The CLI streams diffs and text logs. It truncates text log lines
-  to 1 MiB. The
-  `filter` command retains diagnostics in memory, so memory use grows
-  with their count. For SonarQube, Steward buffers the entire JSON
-  report before decoding it.
+- The CLI streams diffs and text logs, truncating individual lines to
+  1 MiB. It keeps changed paths and line ranges in memory. `filter`
+  also retains parsed diagnostics, so memory use grows with their count.
+  For SonarQube, Steward buffers the entire JSON report before decoding it.
 - `remark:` (clang) is treated as `note`; clang's `fatal error:` is an
   `error`.
 

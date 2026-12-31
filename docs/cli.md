@@ -101,7 +101,9 @@ whatever `.gitmodules` or git's settings say.
 On GitHub you can also download the PR's diff directly
 (`https://github.com/OWNER/REPO/pull/N.diff`, or
 `gh pr diff N > pr.diff`) when the log was built at the PR head.
-If CI built a merge commit, generate the diff locally for that commit.
+If CI built a merge commit, generate the diff in that checkout with
+the [GitHub Actions recipe](#ci-recipes). It compares the checked-out
+`HEAD` to the merge base with the pull request's base branch.
 
 ## CI recipes
 
