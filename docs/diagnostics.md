@@ -124,9 +124,10 @@ can map diagnostics from the merge commit to the pull request head.
   one that quotes a whole diff, or several such patches concatenated,
   can be read wrongly; `git show` and `git log -p` indent the message,
   and are read.
-- Inputs stream in constant memory, with two caveats: single lines are
-  processed truncated to 1 MiB, and `filter`'s memory scales with the number
-  of diagnostics in the log (not the log's size).
+- Steward streams text logs and truncates each line to 1 MiB. The
+  `filter` command retains diagnostics in memory, so memory use grows
+  with their count. For SonarQube, Steward buffers the entire JSON
+  report before decoding it.
 - `remark:` (clang) is treated as `note`; clang's `fatal error:` is an
   `error`.
 

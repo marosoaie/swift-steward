@@ -196,10 +196,8 @@ through steward-action, which fails on build and SwiftLint warnings on the
 lines a pull request changes, lists them in its comment, and annotates
 each on its line.
 
-**SonarQube.** Steward buffers the JSON report and skips issues with a
-`resolution` or with neither `line` nor `textRange.startLine`. The scanner doesn't print per-issue diagnostics, so after
-your pipeline uploads the analysis, fetch the open issues back from the
-server and filter them like any other input:
+**SonarQube.** After your pipeline uploads the analysis, fetch open
+issues from the server and filter them against your diff.
 
 ```sh
 curl -sf -u "$SONAR_TOKEN:" \
@@ -217,6 +215,10 @@ a `:` in a file's first directory reads as part of the key, so
 top-level `a:b.swift` is also reported on a changed top-level `b.swift`.
 Past 500 issues the API pages (`&p=2`, …) — merge pages with
 `jq -s '[.[].issues[]]' page*.json`, a shape the parser also accepts.
+
+Steward buffers the whole JSON report. After decoding it, Steward skips
+issues with a non-null `resolution` or with neither `line` nor
+`textRange.startLine`. These issues are valid and produce no diagnostics.
 
 Both `{"issues":[]}` and `[]` are valid empty reports. If the JSON is
 broken, the API returns an error body, or any issue fails to decode,

@@ -86,9 +86,18 @@ existing `git-diff-parser` install over to `steward`. Scripts and workflows
 that call the old name need updating.
 
 [Releases](https://github.com/marosoaie/swift-steward/releases) include
-arm64 macOS binaries and SHA-256 checksums. The binaries are not yet
-notarized. To build from a checkout with Swift 6.2+ on Linux or macOS 26+,
-run `swift build -c release` and use `.build/release/steward`.
+arm64 macOS binaries and SHA-256 checksums. The binaries are unnotarized,
+so Gatekeeper may block a browser download. To download the latest
+archive with GitHub CLI and verify its checksum, run these commands
+in an empty directory. Check for `OK` before extracting the archive.
+
+```sh
+gh release download -R marosoaie/swift-steward -p '*macos-arm64.zip*'
+shasum -a 256 -c *.zip.sha256
+```
+
+To build from a checkout with Swift 6.2+ on Linux or macOS 26+, run
+`swift build -c release` and use `.build/release/steward`.
 
 <a name="getting-the-right-diff"></a>
 <a name="matching-semantics-the-fine-print"></a>
