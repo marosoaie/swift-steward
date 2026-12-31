@@ -110,12 +110,13 @@ the [GitHub Actions recipe](#ci-recipes). It compares the checked-out
 **GitHub Actions.** This example assumes a macOS runner with a full
 checkout (`fetch-depth: 0`), Bash, Git 2.41+ and the CLI built at
 `.build/release/steward`. Replace `xcodebuild build ...` with your build
-command. The build step fails the job if the build fails. The filter
-runs after a successful build to annotate changed lines. Even when the
-build exits 0, `--fail-on error` fails the step if the log contains an
-error on a changed line. An invalid diff can also fail the step. The base
-branch's name reaches the scripts through `env:` rather than `${{ }}`
-inside `run:`, so no branch name can become part of a script:
+command. If the build fails, the job fails and GitHub skips the filter
+step, so the build errors get no annotations from Steward. If the build
+exits 0, the filter annotates changed lines and `--fail-on error` fails
+the step for any matching error. An invalid diff can also fail the step.
+
+The workflow passes the base branch name through `env:` to keep it
+out of the script text.
 
 ```yaml
 - env:
