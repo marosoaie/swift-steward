@@ -102,10 +102,28 @@ GIT_DIFF_PARSER_SKIP_NETWORK_TESTS=1 swift test   # offline subset
 xcodebuild test -scheme swift-steward-Package -destination platform=macOS
 swift build -c release            # for benchmarks — never benchmark debug builds
 scripts/style                     # formatting and strict lint must pass
+scripts/check-doc-links           # relative links in tracked Markdown
+scripts/test-guides --checkout    # run local walkthroughs against this checkout
 Tooling/generate-github-api.sh    # regenerate the GitHub client from Specs/github
 swift test --package-path Tooling # the spec-fix engine and the fix list
 swift test --package-path Dangerfile   # this repository's PR checks' rules
 ```
+
+The link check covers inline links to tracked paths, Markdown headings
+and explicit anchors outside fenced examples. It runs on every PR.
+Keep new links in that form.
+
+`scripts/test-guides` executes the `sh` blocks in `docs/first-*.md`.
+Only run it on trusted changes. Each guide gets a temporary directory
+and a local Git identity. The script compares the output to the `text`
+blocks and checks the empty diff and both clean reruns. It needs Python
+3.8+, Bash, Git 2.41+, Swift 6.2+ and network access. The PR workflow runs
+when sources, the package manifest or lockfile, the guides, the script
+or its workflow change. `--checkout` builds
+the CLI here and points the policy package at this checkout. The Swift
+rule uses its published StewardSwift dependency in both modes. After
+publication, run `scripts/test-guides` without flags or start the
+Documentation walkthroughs workflow manually to test the published pins.
 
 Run `scripts/style` on macOS before committing and in CI. Use `scripts/style fix` to
 apply formatting and check lint. Run `scripts/test-style` to verify the rules.

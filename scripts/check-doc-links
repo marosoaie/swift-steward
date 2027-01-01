@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Check repository-relative Markdown links against Git's case-sensitive paths."""
+
+import posixpath
+import re
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+root = Path(__file__).resolve().parents[1]
+files = set(subprocess.check_output(
+    ["git", "ls-files", "-z"], cwd=root, encoding="utf-8",
+).rstrip("\0").split("\0"))
+paths = files | {str(parent) for name in files for parent in Path(name).parents}
+
+
+def prose(name):
+    """The guides use fenced examples and inline links."""
+    fence = None
+    for number, line in enumerate((root / name).read_text(encoding="utf-8").splitlines(), 1):
+        if fence:
+            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                fence = None
+        elif opening := re.match(r"^ *(`{3,}|~{3,})", line):
+            fence = opening[1]
+        else:
+            yield number, line
+    if fence:
+        raise SystemExit(f"{name}: unclosed code fence")
+
+
+def anchors(lines):
+    headings = set()
+    for _, line in lines:
+        if heading := re.match(r"^#{1,6}\s+(.+)", line):
+            text = re.sub(r"!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)", r"\1", heading[1])
+            slug = re.sub(r"[^\w -]", "", text.lower().strip()).replace(" ", "-")
+            anchor = slug
+            index = 0
+            while anchor in headings:
+                index += 1
+                anchor = f"{slug}-{index}"
+            headings.add(anchor)
+        headings.update(re.findall(r'<a (?:id|name)="([^"]+)"', line))
+    return headings
+
+
+pages = {name: list(prose(name)) for name in sorted(files)
+         if name.endswith(".md") and not (root / name).is_symlink()}
+targets = {name: anchors(lines) for name, lines in pages.items()}
+errors = []
+for name, lines in pages.items():
+    for number, line in lines:
+        line = re.sub(r"`[^`]+`", "", line)
+        for enclosed, bare in re.findall(r"\]\((?:<([^>]+)>|([^\s)>]+))", line):
+            destination = enclosed or bare
+            url = urlsplit(destination)
+            if url.scheme or url.netloc:
+                continue
+            path = unquote(url.path)
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
+            if target not in paths:
+                errors.append(f"{name}:{number}: missing path {destination}")
+            elif url.fragment and target in targets and unquote(url.fragment) not in targets[target]:
+                errors.append(f"{name}:{number}: missing anchor {destination}")
+if errors:
+    raise SystemExit("\n".join(errors))
+print(f"Checked relative links in {len(pages)} Markdown files.")
