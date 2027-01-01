@@ -33,7 +33,8 @@ def anchors(lines):
     headings = set()
     for _, line in lines:
         if heading := re.match(r"^#{1,6}\s+(.+)", line):
-            slug = re.sub(r"[^\w -]", "", heading[1].lower().strip()).replace(" ", "-")
+            text = re.sub(r"!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)", r"\1", heading[1])
+            slug = re.sub(r"[^\w -]", "", text.lower().strip()).replace(" ", "-")
             anchor = slug
             index = 0
             while anchor in headings:
@@ -51,7 +52,8 @@ errors = []
 for name, lines in pages.items():
     for number, line in lines:
         line = re.sub(r"`[^`]+`", "", line)
-        for destination in re.findall(r"\]\(<?([^\s)>]+)", line):
+        for enclosed, bare in re.findall(r"\]\((?:<([^>]+)>|([^\s)>]+))", line):
+            destination = enclosed or bare
             url = urlsplit(destination)
             if url.scheme or url.netloc:
                 continue
