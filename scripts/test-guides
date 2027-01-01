@@ -36,11 +36,18 @@ def run(steps):
         }
         result = subprocess.run(
             ["bash", "-c", "\n".join(commands)], cwd=directory, env=env,
-            encoding="utf-8", stderr=subprocess.PIPE,
+            encoding="utf-8", errors="replace", stderr=subprocess.PIPE,
         )
         output = sorted(Path(directory).glob("[0-9]"))
         if result.returncode or len(output) != len(steps):
-            raise SystemExit(f"Shell block {len(output)} failed\n{result.stderr[-3000:]}")
+            # SwiftPM can write compiler diagnostics to stdout. Preserve
+            # both tails before cleaning up the guide's temporary directory.
+            stdout = output[-1].read_text(encoding="utf-8", errors="replace") if output else ""
+            message = (
+                f"Shell block {len(output)} failed\n"
+                f"stdout:\n{stdout[-3000:]}\nstderr:\n{result.stderr[-3000:]}"
+            )
+            raise SystemExit(message.replace("::", r"\u003A:").replace("##[", r"#\u0023["))
         return [path.read_text(encoding="utf-8").strip() for path in output]
 
 
