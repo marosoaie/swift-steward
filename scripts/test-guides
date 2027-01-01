@@ -20,6 +20,10 @@ def run(steps):
     # An early failure in an && list does not trigger errexit.
     commands = ["set -euo pipefail"]
     for index, step in enumerate(steps):
+        # Each setup chain must run through the end of its block so
+        # a later command cannot mask its exit status.
+        if "&&" in step and not all(line.endswith("&&") for line in step.strip().splitlines()[:-1]):
+            raise SystemExit(f"Use one && chain for all of shell block {index + 1}")
         commands += [f'exec > "$OUTPUT/{index}"', step, 'test "$?" -eq 0']
     with tempfile.TemporaryDirectory() as directory:
         # Keep dry runs out of Actions mode and commits independent of the
@@ -32,17 +36,17 @@ def run(steps):
         }
         result = subprocess.run(
             ["bash", "-c", "\n".join(commands)], cwd=directory, env=env,
-            text=True, stderr=subprocess.PIPE,
+            encoding="utf-8", stderr=subprocess.PIPE,
         )
         output = sorted(Path(directory).glob("[0-9]"))
         if result.returncode or len(output) != len(steps):
             raise SystemExit(f"Shell block {len(output)} failed\n{result.stderr[-3000:]}")
-        return [path.read_text().strip() for path in output]
+        return [path.read_text(encoding="utf-8").strip() for path in output]
 
 
 def check(name, checkout):
     print(f"Testing docs/{name}.md", flush=True)
-    document = (root / "docs" / f"{name}.md").read_text()
+    document = (root / "docs" / f"{name}.md").read_text(encoding="utf-8")
     steps = blocks(document, "sh")
     expected = [block.strip() for block in blocks(document, "text")]
     cli = name == "first-filter"
@@ -73,7 +77,7 @@ def check(name, checkout):
 
     output = run(steps)
     if cli:
-        if not output[0].endswith(clone[1]):
+        if not output[0] or output[0].splitlines()[-1] != clone[1]:
             raise SystemExit(f"Expected version {clone[1]} from steward --version")
         actual = output[2:]
         wanted = [expected[0], "", expected[1]]

@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 
 root = Path(__file__).resolve().parents[1]
 files = set(subprocess.check_output(
-    ["git", "ls-files", "-z"], cwd=root, text=True,
+    ["git", "ls-files", "-z"], cwd=root, encoding="utf-8",
 ).rstrip("\0").split("\0"))
 paths = files | {str(parent) for name in files for parent in Path(name).parents}
 
@@ -17,7 +17,7 @@ paths = files | {str(parent) for name in files for parent in Path(name).parents}
 def prose(name):
     """The guides use fenced examples and inline links."""
     fence = None
-    for number, line in enumerate((root / name).read_text().splitlines(), 1):
+    for number, line in enumerate((root / name).read_text(encoding="utf-8").splitlines(), 1):
         if fence:
             if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
                 fence = None

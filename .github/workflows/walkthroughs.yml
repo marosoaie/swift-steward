@@ -3,6 +3,9 @@ name: Documentation walkthroughs
 on:
   pull_request:
     paths:
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'Package.resolved'
       - 'docs/first-*.md'
       - 'scripts/test-guides'
       - '.github/workflows/walkthroughs.yml'

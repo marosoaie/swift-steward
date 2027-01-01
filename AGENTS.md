@@ -118,7 +118,8 @@ Only run it on trusted changes. Each guide gets a temporary directory
 and a local Git identity. The script compares the output to the `text`
 blocks and checks the empty diff and both clean reruns. It needs Python
 3.8+, Bash, Git 2.41+, Swift 6.2+ and network access. The PR workflow runs
-when those guides, the script or its workflow change. `--checkout` builds
+when sources, the package manifest or lockfile, the guides, the script
+or its workflow change. `--checkout` builds
 the CLI here and points the policy package at this checkout. The Swift
 rule uses its published StewardSwift dependency in both modes. After
 publication, run `scripts/test-guides` without flags or start the
