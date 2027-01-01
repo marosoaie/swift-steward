@@ -1,0 +1,40 @@
+name: Documentation walkthroughs
+
+on:
+  pull_request:
+    paths:
+      - 'docs/first-*.md'
+      - 'scripts/test-guides'
+      - '.github/workflows/walkthroughs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walkthroughs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walkthroughs:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(printf '%s\n' /Applications/Xcode*.app | sort -V | tail -1)"
+          swift --version
+
+      # A version bump can name an unreleased tag. A manual run after
+      # publication verifies the original downloads and package pins too.
+      - name: Exercise all three walkthroughs
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            scripts/test-guides --checkout
+          else
+            scripts/test-guides
+          fi
